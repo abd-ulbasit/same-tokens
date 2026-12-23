@@ -102,6 +102,8 @@ func Write(w io.Writer, r Record) error
 func Read(rd io.Reader) (Record, error)
 func WriteSpeed(w io.Writer, s Speed) error
 func ReadSpeed(rd io.Reader) (Speed, error)
+// Clean makes a log or error text fit for a file: paths become "(path)", the host name "(host)".
+func Clean(text string) string
 ```
 
 ```go
@@ -326,6 +328,7 @@ Notes for single tasks:
 - **1.** Coverage: `go test -race` with a script that fails under 85% for any package except `main`. Mutants: our own `internal/tools/mutate`, on `internal/judge` only, run by `make mutants`; a survivor needs a reason in `internal/judge/mutants.txt`. We tried [Gremlins](https://github.com/go-gremlins/gremlins) v0.10.1: it found the planted `>=` survivor but changes no constant, so a limit of 2 loosened to 1 would go unnoticed.
 - **2.** The converter needs `sentencepiece` 0.2.3: give it its own group, pinned by `uv.lock`. The model file holds a name, taken from the input folder unless told otherwise, so its sha256 depends on that folder. Pass `--model-name SmolLM2-135M`, then record the new sha256. If Linux makes other bytes, publish the Mac's files as a release and download those everywhere. `--model-name` does not set everything: `general.finetune` still takes the name of the input folder, which is the model's commit. Linux made the same bytes as the Mac ([run](https://github.com/abd-ulbasit/same-tokens/actions/runs/51345409034)).
 - **3.** Copy the texts under "The questions" below, do not invent any.
+- **9.** Call `record.Clean` on a text before storing it in `Problem`. Write the head once right after the first server starts (to `io.Discard` will do), so that a refusal shows up before the long run and not after it.
 - **14.** `gate evidence DIR` is for every machine: all files there, all from one build and one set of questions, no row and no speed result refused. `gate milestone-1 DIR` is for the Mac only and adds the PRD's numbers. `gate tables DIR` makes every table again and compares; it fails on an empty folder.
 - **17.** One table at a time everywhere: the server uses 4 threads and the runner has 4 cores. One job per format; normal, one token and speed in the same job, because two runners can have different processors. Files are uploaded even when a row is refused.
 - **18.** Adds `gate tables results` to `make check`. The three pull requests of wave 8 merge one after the other.
