@@ -3,6 +3,7 @@ package main
 // What a run measured must not be lost, and no file may take the place of another.
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -53,6 +54,20 @@ func TestBothWritesFail(t *testing.T) {
 	}
 }
 
+// The logs folder may be on the same full disk. A part of a result reads like
+// a broken run at best, so nothing of it may stay.
+func TestAHalfWrittenFileIsNotKept(t *testing.T) {
+	logs := t.TempDir()
+	half := func(w io.Writer) error {
+		_, err := io.WriteString(w, "meas")
+		return errors.Join(err, errors.New("no space left"))
+	}
+	err := full(t).keep(half, logs)
+	if left, _ := os.ReadDir(logs); err == nil || len(left) != 0 {
+		t.Errorf("left in the logs folder: %v, error: %v", left, err)
+	}
+}
+
 func TestAFileThatAppearsIsNotOverwritten(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "out.json")
 	file, err := reserve(path)
@@ -92,5 +107,21 @@ func TestTheDefaultsAreTheDesigns(t *testing.T) {
 		len(p.Cuts) != 3 || p.Cuts[0] != 32 || p.Cuts[1] != 64 || p.Cuts[2] != 96 ||
 		p.StartLimit.Minutes() != 5 || p.AnswerLimit.Minutes() != 10 {
 		t.Errorf("%+v %v", o, err)
+	}
+}
+
+func TestExactlyEnoughMemoryIsEnough(t *testing.T) {
+	o, err := parseOptions("run", []string{"-o", "f", "-limit", "8", "-memory", "133", "-low-memory", "8", "--",
+		"x", "{port}", "{memory}", "{limit}"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := [][]int{{1, 2, 3}, {1, 2, 3, 4, 5}} // 5 and an answer of 128
+	if err := checkStart(o, asked); err != nil {
+		t.Error(err)
+	}
+	o.plan.Memory--
+	if err := checkStart(o, asked); err == nil || !strings.Contains(err.Error(), "-memory 132") {
+		t.Errorf("one too few: %v", err)
 	}
 }

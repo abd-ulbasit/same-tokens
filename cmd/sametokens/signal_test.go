@@ -47,6 +47,14 @@ func interrupt(t *testing.T, b bench, signal syscall.Signal) {
 	if err := syscall.Kill(-cmd.Process.Pid, signal); err != nil {
 		t.Fatal(err)
 	}
+	// Whoever waits presses again. That must not end the tool before its servers.
+	for range 20 {
+		select {
+		case <-ended:
+		case <-time.After(5 * time.Millisecond):
+			_ = syscall.Kill(-cmd.Process.Pid, signal) // it may have ended just now
+		}
+	}
 	// The limits of the run are minutes. Far longer than a stop takes, also on
 	// a loaded machine, and shorter than any of them.
 	select {
