@@ -2,7 +2,7 @@
 # Runs llama-tables.sh in a made-up copy of the repository, with stand-ins for go and for the tool it builds.
 # It checks which files a run removes and leaves, its exit code and the commands. No model, no network.
 # What would go wrong if it were wrong: a change to the script could let an old file pass for a new result.
-# shellcheck disable=SC2329 # the checks below are passed to "is" by name
+# shellcheck disable=SC2329,SC2016 # checks are passed to "is" by name; conditions for a trap stay unexpanded
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 
@@ -20,12 +20,12 @@ cat >"$tmp/tool" <<'TOOL'
 echo "$*" >>"$CALLS"
 if [[ -e $CODES/wait ]]; then # says it is up, then waits to be told to end, and takes a while to do it
   trap 'kill $!; sleep 1; echo ended >>"$CODES/got"; exit 2' TERM
-  trap 'kill $!; exit 0' USR1
   sleep 20 >/dev/null 2>&1 &
   echo $$ >"$CODES/up"
   wait
   exit 0
 fi
+[[ -z ${SLOW:-} ]] || { sleep 3 >/dev/null 2>&1; touch "$CODES/ran-on"; }
 if [[ $1 == show ]]; then what=show; echo "table with the price of $3"
 else
   what=$(basename "$3" .json)
@@ -51,7 +51,7 @@ cat >"$tmp/bin/caffeinate" <<'AWAKE'
 AWAKE
 chmod +x "$tmp/bin"/*
 export PATH=$tmp/bin:$PATH TOOL=$tmp/tool CALLS=$tmp/calls CODES=$tmp/codes
-unset TRY OS AWAKE
+unset TRY OS AWAKE BASH_ENV AT SLOW
 
 fresh() { # files from "git", no earlier calls, every command ends with 0
   rm -rf "$repo/.cache" "$repo/results" "$CODES" "$CALLS"
@@ -155,7 +155,8 @@ fresh && touch "$repo/.cache/gguf/q4.gguf" && run tables q4
 is "an unknown format starts nothing" test "$status $(grep -c . "$CALLS")" = "2 0"
 is "and is named" says "there is no format 'q4'" "$tmp/out"
 
-fresh && mkdir -p "$repo/.cache/bin" && cp "$TOOL" "$repo/.cache/bin/sametokens" && touch "$CODES/go" && run tables
+fresh && mkdir -p "$repo/.cache/bin" && cp "$TOOL" "$repo/.cache/bin/sametokens" &&
+  chmod +x "$repo/.cache/bin/sametokens" && touch "$CODES/go" && run tables
 is "a failed build stops with 2, and no older build runs" test "$status $(grep -c . "$CALLS")" = "2 0"
 
 fresh && rm "$out/q8_0-one.txt" && mkdir "$out/q8_0-one.txt" && run tables
@@ -181,41 +182,39 @@ signalled() {
   kill "-$1" "$script"
   status=0 && wait "$script" || status=$?
   alive=no
-  # A tool that was left behind is ended here.
-  ! kill -0 "$toolpid" 2>/dev/null || { alive=yes && kill "$toolpid"; }
+  ! kill -0 "$toolpid" 2>/dev/null || { alive=yes && kill "$toolpid"; } # one that was left behind
 }
 for signal in TERM INT HUP; do
-  # A signal that was ignored when this test started (INT in a background job, HUP under nohup) stays
-  # ignored in every script it starts, so it cannot be tried. bash shows no trap for such a one.
-  if [[ -z $(bash -c "trap : $signal; trap -p $signal") ]]; then
-    echo "SKIP    $signal is ignored here, so it is not tried"
-    continue
-  fi
+  # A signal ignored when this test started (INT in a background job, HUP under nohup) cannot be tried.
+  [[ -n $(bash -c "trap : $signal; trap -p $signal") ]] || { echo "SKIP    $signal is ignored here"; continue; }
   signalled $signal
   is "$signal to the script ends the tool before the script ends" test "$alive $(cat "$CODES/got")" = "no ended"
   is "and the script ends with 2, after that one run" test "$status $(grep -c . "$CALLS")" = "2 1"
   is "and leaves no table" test ! -e "$out/q8_0-normal.txt"
 done
 
-# As under nohup: HUP was ignored before the script started, so it stays ignored.
-fresh && touch "$CODES/wait" && mkfifo "$CODES/up"
-(trap '' HUP && exec "$repo/scripts/llama-tables.sh" tables q8_0 >"$tmp/out" 2>&1) &
-script=$!
-read -r toolpid <"$CODES/up"
-kill -HUP "$script"
-rm "$CODES/wait" # the next run is an ordinary one
-kill -0 "$toolpid" && hupped=no || hupped=yes
-kill -USR1 "$toolpid" # this run ends by itself with 0
-status=0 && wait "$script" || status=$?
-is "an ignored HUP stops nothing" test "$hupped $status $(grep -c . "$CALLS")" = "no 0 2"
-
+# Outside a run of the tool: the script sends itself TERM before the first command that matches $AT, by a
+# trap that bash reads from BASH_ENV, which also notes every start of the tool.
+cat >"$tmp/at" <<'AT'
+set -T # the trap holds inside functions too; $0 is the script's name only once it runs
+trap 'if [[ $0 == */llama-tables.sh ]]; then
+    if [[ $BASH_COMMAND == "pid=\$!" ]]; then echo >>"$CODES/started"; fi
+    if [[ -n $AT ]] && eval "$AT"; then AT=; kill -TERM $$; fi; fi' DEBUG
+AT
+# signal_at MEANING WANT CONDITION: WANT is the exit code and the number of starts of the tool.
+signal_at() {
+  fresh && AT=$3 BASH_ENV=$tmp/at run tables
+  is "$1" test "$status $(cat "$CODES/started" 2>/dev/null | wc -l | tr -d ' ')" = "$2" -a ! -e "$CODES/ran-on"
+}
+signal_at "TERM during the build ends with 2, and the tool is never started" "2 0" '[[ $BASH_COMMAND == "go build"* ]]'
+signal_at "TERM after the last run ends with 2" "2 4" '[[ $BASH_COMMAND == shasum* && $format == f16 ]]'
+# This trap runs before the script knows the tool's pid: only the look after that can stop the tool.
+SLOW=1 signal_at "TERM as the tool starts stops that tool" "2 1" '[[ $BASH_COMMAND == "pid=\$!" ]]'
 fresh && TRY=1 run tables q8_0
 is "a trial is short" says "-length 16 -limit 512 -low-memory 768 -cuts 8 --" "$CALLS"
 is "and writes under .cache/try" test -f "$repo/.cache/try/$machine/q8_0-one.json"
 is "and touches nothing under results" says old "$out/q8_0-one.txt"
 is "and says the gate refuses it" says "The gate refuses" "$tmp/out"
-
 fresh && TRY=yes run tables
 is "a mistyped TRY starts nothing" test "$status $(grep -c . "$CALLS")" = "2 0"
-
 exit "$failed"

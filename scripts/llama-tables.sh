@@ -71,11 +71,11 @@ rm -f "${mine[@]}" || stop "removing the old files failed"
 pid='' halted=''
 halt() {
   halted=1
-  [[ -z $pid ]] || kill -TERM "$pid" 2>/dev/null || :
+  # Twice: a child that was only just forked still has this trap, and loses a signal that comes at once.
+  [[ -z $pid ]] || { kill -TERM "$pid" && sleep 1 && kill -TERM "$pid"; } 2>/dev/null || :
 }
 trap halt INT TERM HUP
 unhalted() { [[ -z $halted ]] || stop "stopped by a signal."; }
-
 tool=.cache/bin/sametokens
 made=.cache/made # the sum of each one-token file that was made here
 mkdir -p "$out" .cache/bin "$made/$out" || stop "making the folders for the results and the tool failed"
