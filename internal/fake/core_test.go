@@ -244,3 +244,39 @@ func TestDropWhileWaiting(t *testing.T) {
 		t.Errorf("answers of %d, %d and %d tokens", len(first.answer()), len(second.answer()), len(third.answer()))
 	}
 }
+
+// A younger question does not go ahead of an older one that is waiting for room,
+// also when the younger one would fit. The older one could wait for ever.
+func TestNoOvertaking(t *testing.T) {
+	c := newCore(3, 13, 8)
+	first := newRequest([]int{1}, 10)
+	long := newRequest(make([]int, 12), 1) // it needs 13, and 12 are free beside first
+	short := newRequest([]int{2}, 2)
+	for _, r := range []*request{first, long, short} {
+		c.add(r)
+	}
+	for c.hasWork() {
+		c.turn()
+		if len(short.answer()) > 0 && len(long.answer()) == 0 {
+			t.Fatal("the younger question went ahead")
+		}
+	}
+	if len(long.answer()) != 1 || len(short.answer()) != 2 {
+		t.Errorf("answers of %d and %d tokens", len(long.answer()), len(short.answer()))
+	}
+}
+
+// Two answers of 4 tokens to questions of 1 hold 8 tokens at their largest.
+func TestMemoryThatIsJustEnough(t *testing.T) {
+	for memory, pushes := range map[int]bool{8: false, 7: true} {
+		c := newCore(2, memory, 8)
+		c.add(newRequest([]int{1}, 4))
+		c.add(newRequest([]int{2}, 4))
+		for c.hasWork() {
+			c.turn()
+		}
+		if (c.pushed > 0) != pushes {
+			t.Errorf("memory %d: pushed %d", memory, c.pushed)
+		}
+	}
+}
