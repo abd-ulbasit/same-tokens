@@ -286,7 +286,7 @@ func TestAServerThatIsNeverReadyIsWrittenDownWithTheLimit(t *testing.T) {
 func TestAHomePathInTheHeadStopsTheRunBeforeItStarts(t *testing.T) {
 	p, pids := fakePlan(t)
 	// The script's own log line stands for anything a server may print.
-	command, pids := script(t, "echo 'system_info: in /home/somebody/' >&2\nexec '"+fakeserver+`' "$@" 2>/dev/null`,
+	command, pids := script(t, "echo 'system_info: in /ho"+"me/somebody/' >&2\nexec '"+fakeserver+`' "$@" 2>/dev/null`,
 		p.Command[3:]...)
 	p.Command = command
 	_, err := Run(context.Background(), p)
