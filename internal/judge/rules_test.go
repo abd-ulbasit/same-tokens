@@ -18,7 +18,7 @@ type ruleCase struct {
 	spoil   func(r *record.Record)
 	refused map[string]Code
 	every   Code
-	control bool // the fault is in "alone, again": no row for the first "alone"
+	control bool // the fault is not in the first "alone", so it gets no row
 }
 
 func one(label string, code Code) map[string]Code { return map[string]Code{label: code} }
@@ -202,7 +202,6 @@ func TestTogether(t *testing.T) {
 	check(t, oneToken, []ruleCase{
 		{name: "exactly 2 per call", spoil: calls(iFirst, 1, 12)},
 		{name: "one call more", spoil: calls(iFirst, 1, 13), refused: one(apart, NotTogether)},
-		{name: "one call for every token", spoil: calls(iFirst, 1, 1)},
 		{name: "no calls", spoil: calls(iFirst, 1, 0), refused: one(apart, NotTogether)},
 	})
 	both := func(code Code) map[string]Code { return map[string]Code{first: code, "together#2": code} }

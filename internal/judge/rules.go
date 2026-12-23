@@ -18,12 +18,21 @@ type subject struct {
 	want   []record.Answer // the questions asked, and what had to be sent for each
 	cut    int
 	length int
-	server record.Server
-	known  bool // the run's server is in the list
-	alone  record.Server
+	// earlier are the runs before this one in the file, none for half a kill.
+	earlier []record.Run
+	server  record.Server
+	known   bool // the run's server is in the list
+	alone   record.Server
 }
 
-func (b base) subject(run record.Run, want []record.Answer, cut int) subject {
+// subject is the run at this place in the file.
+func (b base) subject(at int, want []record.Answer, cut int) subject {
+	s := b.hold(b.record.Runs[at], want, cut)
+	s.earlier = b.record.Runs[:at]
+	return s
+}
+
+func (b base) hold(run record.Run, want []record.Answer, cut int) subject {
 	s := subject{run: run, want: want, cut: cut, length: b.record.Length, alone: b.server}
 	s.server, s.known = findServer(b.record, run.Before.Start)
 	return s
@@ -37,10 +46,11 @@ type rule func(s subject) *refusal
 // adds its own rules after these.
 //
 // A run that stopped comes before what it then lacks, or the time limit would
-// never be said. What made the counts of tokens wrong (cache, drafts, a restart)
-// comes before the counts.
+// never be said; its counters may not have been read at all. Of the rules about
+// counters a restart comes first, because after one they say anything: drafts,
+// cache or traffic that never were.
 func everyRun() []rule {
-	return []rule{stopped, missing, wrongLength, cached, drafts, restarted, noServer, otherTraffic}
+	return []rule{stopped, missing, wrongLength, restarted, ownRun, cached, drafts, noServer, otherTraffic}
 }
 
 func firstRefusal(s subject, rules ...rule) *refusal {
@@ -74,8 +84,7 @@ func missing(s subject) *refusal {
 
 func wrongLength(s subject) *refusal {
 	for _, a := range s.run.Answers {
-		// A length of 0 would make every answer the same.
-		if s.length < 1 || len(a.Tokens) != s.length-s.cut {
+		if len(a.Tokens) != s.length-s.cut {
 			return refuse(WrongLength, "question %d: %d new tokens, want %d", a.Question, len(a.Tokens), s.length-s.cut)
 		}
 	}
@@ -112,18 +121,52 @@ func restarted(s subject) *refusal {
 	return nil
 }
 
+// ownRun refuses a run that was counted over the same work as an earlier one,
+// such as one run stored twice: on one server a run starts where the last ended.
+func ownRun(s subject) *refusal {
+	for i, other := range s.earlier {
+		b, a := s.run.Before, other.After
+		if b.Start == a.Start && (b.Calls < a.Calls || b.Read < a.Read || b.Cached < a.Cached || b.Written < a.Written ||
+			b.Pushed < a.Pushed || b.Lost < a.Lost || b.Drafts < a.Drafts) {
+			return refuse(Missing, "the counters overlap those of run %d of the file, %q: this is not a run of its own, make the run again",
+				i+1, other.Situation)
+		}
+	}
+	return nil
+}
+
 // noServer refuses a run whose server's settings are not known, or are not those
 // of the server that answered alone: then two settings would be compared.
 func noServer(s subject) *refusal {
 	if !s.known {
 		return refuse(NoSettings, "the server of this run is not in the list of servers: make the run again")
 	}
-	other := s.server
-	other.Start, other.Memory = s.alone.Start, s.alone.Memory
-	if other != s.alone {
-		return refuse(NoSettings, "the server's log does not show the same build and settings as alone")
+	if field := differing(s.server, s.alone); field != "" {
+		return refuse(NoSettings, "the %s of this server differs from that of the one that answered alone", field)
 	}
 	return nil
+}
+
+// differing names what two servers of one table must share and do not. The start
+// mark differs by nature, and the memory is what "too little" changes.
+func differing(s, alone record.Server) string {
+	switch {
+	case s.Build != alone.Build:
+		return "build"
+	case s.Info != alone.Info:
+		return "system info"
+	case s.Backend != alone.Backend:
+		return "CPU library"
+	case s.Limit != alone.Limit:
+		return "limit"
+	case s.LargestStep != alone.LargestStep:
+		return "largest step"
+	case s.SharedMemory != alone.SharedMemory:
+		return "shared memory"
+	case s.Streams != alone.Streams:
+		return "number of streams"
+	}
+	return ""
 }
 
 // otherTraffic holds the server's counts against ours. Ours are never 0 here,
@@ -136,7 +179,7 @@ func otherTraffic(s subject) *refusal {
 	}
 	gotRead, gotWritten := s.run.After.Read-s.run.Before.Read, s.run.After.Written-s.run.Before.Written
 	if gotRead != read || gotWritten != written {
-		return refuse(OtherTraffic, "the server read %d and wrote %d tokens, we sent %d and got %d: nobody else may use it",
+		return refuse(OtherTraffic, "the server counted %d read and %d written, we sent %d and got %d: if more, somebody else used it; if fewer, it did not work on or count all of ours",
 			gotRead, gotWritten, read, written)
 	}
 	return nil

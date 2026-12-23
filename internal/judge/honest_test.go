@@ -19,7 +19,7 @@ const (
 var cuts = []int{2, 4, 6}
 
 func question(q int) []int {
-	sent := make([]int, []int{2, 5, longest}[q-1])
+	sent := make([]int, []int{2, longest, 5}[q-1])
 	for i := range sent {
 		sent[i] = 100*q + i
 	}

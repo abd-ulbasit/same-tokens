@@ -25,13 +25,8 @@ func (b base) killed(row Row) (Row, *refusal) {
 		}
 		answers = append(answers, k.Rest)
 	}
-	for _, k := range b.record.Kills {
-		if k.Cut == row.Cut && (k.Question < 1 || k.Question > len(b.alone)) {
-			return row, refuse(Missing, "a kill of question %d, which was not asked: make the run again", k.Question)
-		}
-	}
-	b.compare(&row, answers)
-	return row, nil
+	why := b.compare(&row, answers)
+	return row, why
 }
 
 func (b base) oneKill(question, cut int) (record.Kill, *refusal) {
@@ -61,7 +56,7 @@ func (b base) judgeKill(k record.Kill, question []int) *refusal {
 	// What arrived after the cut is not sent: the control did not send it either.
 	want := []record.Answer{{Question: k.Question, Sent: slices.Concat(question, k.Received[:k.Cut])}}
 	rest := record.Run{Before: k.Before, After: k.After, Answers: []record.Answer{k.Rest}}
-	return firstRefusal(b.subject(rest, want, k.Cut), append(everyRun(), notAlone, pushedOut)...)
+	return firstRefusal(b.hold(rest, want, k.Cut), append(everyRun(), notAlone, pushedOut)...)
 }
 
 // stoppedBeforeAnyToken comes before the rules about the kill: a server that
@@ -79,11 +74,23 @@ func stoppedKill(k record.Kill) *refusal {
 	return stopped(subject{run: record.Run{Problem: k.Problem}})
 }
 
+// notKilled says how the server ended: server.Kill gives the signal, -1 when no
+// signal ended the program, and 0 is left when Kill never ran.
 func notKilled(k record.Kill) *refusal {
-	if k.Signal != killSignal {
-		return refuse(NotKilled, "the server ended by itself (signal %d): see its log", k.Signal)
+	if k.Signal == killSignal {
+		return nil
 	}
-	return nil
+	how := fmt.Sprintf("signal %d ended the server, not our kill", k.Signal)
+	switch k.Signal {
+	case -1:
+		how = "the server ended by itself, no signal ended it"
+	case 0:
+		how = "the server was never killed, Kill did not run"
+	}
+	if k.Problem != "" {
+		return refuse(NotKilled, "%s: see its log. The run noted: %s", how, k.Problem)
+	}
+	return refuse(NotKilled, "%s: see its log", how)
 }
 
 func stillAnswers(k record.Kill) *refusal {
@@ -100,7 +107,13 @@ func cachedKill(k record.Kill) *refusal {
 	return nil
 }
 
+// killedTooLate first looks for a lost token: with an incomplete character the
+// answer ends before enough has arrived, and "replace this question" is what
+// helps then.
 func (b base) killedTooLate(k record.Kill) *refusal {
+	if n := len(k.Counts); n > 0 && k.Counts[n-1] > len(k.Received) {
+		return lostToken(k)
+	}
 	if k.Final || len(k.Received) >= b.record.Length {
 		return refuse(KilledTooLate, "the answer had finished before the kill")
 	}
@@ -133,16 +146,23 @@ func (b base) killedServer(k record.Kill) *refusal {
 	return noServer(s)
 }
 
-// sameStart wants a new server afterwards, and a server can be killed only once.
+// sameStart wants a server to be killed only once, and the second half answered
+// by one that had not been killed: not for this question, not for an earlier one
+// at this cut, and not anywhere earlier in the file.
 func (b base) sameStart(k record.Kill) *refusal {
-	killed := 0
+	killed, before := 0, true
 	for _, other := range b.record.Kills {
 		if other.Start == k.Start {
 			killed++
 		}
+		before = before && !(other.Question == k.Question && other.Cut == k.Cut)
+		if other.Start == k.Before.Start && (before || other.Cut == k.Cut && other.Question <= k.Question) {
+			return refuse(SameStart, "the second half was answered by the server of start mark %s, killed for question %d at cut %d: that server was not ended",
+				other.Start, other.Question, other.Cut)
+		}
 	}
-	if k.Before.Start == k.Start || killed > 1 {
-		return refuse(SameStart, "the start mark %s is seen again after the kill: that server was not ended", k.Start)
+	if killed > 1 {
+		return refuse(SameStart, "the server of start mark %s is listed as killed twice", k.Start)
 	}
 	return nil
 }

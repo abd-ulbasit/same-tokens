@@ -8,7 +8,7 @@ import (
 )
 
 func (b base) finished(row Row) (Row, *refusal) {
-	runs, why := onlyRuns(b.record, record.Finished, row.Cut, 1)
+	at, why := onlyRuns(b.record, record.Finished, row.Cut, 1)
 	if why != nil {
 		return row, why
 	}
@@ -17,25 +17,21 @@ func (b base) finished(row Row) (Row, *refusal) {
 		sent := slices.Concat(a.Sent, a.Tokens[:row.Cut])
 		want = append(want, record.Answer{Question: a.Question, Sent: sent})
 	}
-	s := b.subject(runs[0], want, row.Cut)
+	s := b.subject(at[0], want, row.Cut)
 	if why := firstRefusal(s, append(everyRun(), notAlone, pushedOut)...); why != nil {
 		return row, why
 	}
-	b.compare(&row, runs[0].Answers)
-	return row, nil
+	why = b.compare(&row, s.run.Answers)
+	return row, why
 }
 
 func (b base) together(row Row) (Row, *refusal) {
-	runs, why := onlyRuns(b.record, record.Together, 0, 2)
+	at, why := onlyRuns(b.record, record.Together, 0, 2)
 	if why != nil {
 		return row, why
 	}
-	run := runs[row.Run-1]
-	s := b.subject(run, b.alone, 0)
-	// One token per step is never called together, whichever server it was.
-	if s.server.LargestStep == 1 {
-		row.Name = apartName
-	}
+	s := b.subject(at[row.Run-1], b.alone, 0)
+	run := s.run
 	if why := firstRefusal(s, append(everyRun(), pushedOut, noSettings, notTogether)...); why != nil {
 		return row, why
 	}
@@ -48,8 +44,8 @@ func (b base) together(row Row) (Row, *refusal) {
 		step, calculated := float64(s.server.LargestStep), written+run.After.Read-run.Before.Read
 		row.PerStep = float64(written) * step / (float64(calls)*step + float64(calculated))
 	}
-	b.compare(&row, run.Answers)
-	return row, nil
+	why = b.compare(&row, run.Answers)
+	return row, why
 }
 
 // noSettings is what requests per step need from the log: the largest step, and
@@ -68,12 +64,17 @@ func noSettings(s subject) *refusal {
 // With a largest step of 1 two requests in a step are impossible, and it asks for
 // 2 tokens written per call instead. It comes after pushedOut, so nothing was
 // lost and calculated is read + written.
+//
+// A request writes at most one token per call, so there are at least as many
+// calls as an answer has tokens. Fewer cannot be, and would flatter the formula.
+// This also keeps requests per step at or below the number of questions:
+// written / calls is then at most written / length.
 func notTogether(s subject) *refusal {
 	a, b := s.run.After, s.run.Before
 	calls, written := a.Calls-b.Calls, a.Written-b.Written
 	step := int64(s.server.LargestStep)
 	// First, so that nothing below can overflow or divide by 0.
-	together := calls > 0 && calls <= written/2
+	together := calls >= int64(s.length) && calls <= written/2
 	if together && step > 1 {
 		// The same as: written - 2*calls >= 2*calculated/step, rounded up.
 		twice := 2 * (a.Read - b.Read + written)
@@ -90,18 +91,18 @@ func notTogether(s subject) *refusal {
 }
 
 func (b base) lowMemory(row Row) (Row, *refusal) {
-	runs, why := onlyRuns(b.record, record.LowMemory, 0, 1)
+	at, why := onlyRuns(b.record, record.LowMemory, 0, 1)
 	if why != nil {
 		return row, why
 	}
-	s := b.subject(runs[0], b.alone, 0)
+	s := b.subject(at[0], b.alone, 0)
 	longest := len(slices.MaxFunc(b.alone, func(x, y record.Answer) int { return cmp.Compare(len(x.Sent), len(y.Sent)) }).Sent)
 	if why := firstRefusal(s, append(everyRun(), notPushedOut, pushedTooEarly(longest))...); why != nil {
 		return row, why
 	}
-	row.Pushed = runs[0].After.Pushed - runs[0].Before.Pushed
-	b.compare(&row, runs[0].Answers)
-	return row, nil
+	row.Pushed = s.run.After.Pushed - s.run.Before.Pushed
+	why = b.compare(&row, s.run.Answers)
+	return row, why
 }
 
 func notPushedOut(s subject) *refusal {

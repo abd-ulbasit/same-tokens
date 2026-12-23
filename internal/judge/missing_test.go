@@ -1,9 +1,9 @@
 package judge
 
 import (
-	"maps"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/abd-ulbasit/same-tokens/internal/record"
@@ -36,22 +36,22 @@ func TestMissingAndUnexpected(t *testing.T) {
 		{name: "a question killed twice", spoil: func(r *record.Record) { r.Kills = append(r.Kills, *kill(r, 2)) }, refused: one(killed, Missing)},
 		{name: "question 0 killed", spoil: func(r *record.Record) {
 			r.Kills = append(r.Kills, record.Kill{Question: 0, Cut: 4})
-		}, refused: one(killed, Missing)},
+		}, every: Missing, control: true},
 		{name: "an unknown question killed", spoil: func(r *record.Record) {
 			k := *kill(r, 2)
 			k.Question, k.Start = 4, "s0"
 			r.Kills = append(r.Kills, k)
-		}, refused: one(killed, Missing)},
+		}, every: Missing, control: true},
 		{name: "kills at another cut", spoil: func(r *record.Record) {
 			r.Kills = append(r.Kills, record.Kill{Question: 1, Cut: 3}, record.Kill{Question: 2, Cut: 3})
 		},
-			refused: one("killed@3", Missing)},
+			every: Missing, control: true},
 		{name: "a run at another cut", spoil: func(r *record.Record) {
 			r.Runs = append(r.Runs, record.Run{Situation: record.Finished, Cut: 3}, record.Run{Situation: record.Finished, Cut: 3})
-		}, refused: one("finished by a new request@3", Missing)},
-		{name: "a run of another name", spoil: func(r *record.Record) { r.Runs = append(r.Runs, record.Run{Situation: "tired"}) }, refused: one("tired", Missing)},
-		{name: "kills as a run", spoil: func(r *record.Record) { r.Runs = append(r.Runs, record.Run{Situation: record.Killed, Cut: 4}) }, refused: one(killed, Missing)},
-		{name: "alone with a cut", spoil: func(r *record.Record) { r.Runs = append(r.Runs, record.Run{Situation: record.Alone, Cut: 4}) }, refused: one("alone@4", Missing)},
+		}, every: Missing, control: true},
+		{name: "a run of another name", spoil: func(r *record.Record) { r.Runs = append(r.Runs, record.Run{Situation: "tired"}) }, every: Missing, control: true},
+		{name: "kills as a run", spoil: func(r *record.Record) { r.Runs = append(r.Runs, record.Run{Situation: record.Killed, Cut: 4}) }, every: Missing, control: true},
+		{name: "alone with a cut", spoil: func(r *record.Record) { r.Runs = append(r.Runs, record.Run{Situation: record.Alone, Cut: 4}) }, every: Missing, control: true},
 		// The question as sent when alone is what every other run must have sent.
 		{name: "another question", spoil: func(r *record.Record) { a := &r.Runs[iFirst].Answers[1]; a.Sent = change(a.Sent, 1) }, refused: one(first, Missing)},
 		{name: "another first part", spoil: func(r *record.Record) { a := &r.Runs[iFinished4].Answers[1]; a.Sent = change(a.Sent, 9) }, refused: one(finished, Missing)},
@@ -76,7 +76,7 @@ func TestHeadWithoutSense(t *testing.T) {
 			for i := range r.Runs[iAlone].Answers {
 				r.Runs[iAlone].Answers[i].Tokens = nil
 			}
-		}, WrongLength},
+		}, Missing},
 		"empty": {func(r *record.Record) { *r = record.Record{} }, Missing},
 	} {
 		r := honest()
@@ -93,18 +93,33 @@ func TestHeadWithoutSense(t *testing.T) {
 	}
 }
 
+// A file whose cuts make no sense refuses every row.
 func TestCuts(t *testing.T) {
-	bad := func(cut int) map[string]Code {
-		return map[string]Code{label(Row{Name: record.Finished, Cut: cut}): Missing, label(Row{Name: record.Killed, Cut: cut}): Missing}
+	bad := func(name string, spoil func(r *record.Record)) {
+		r := honest()
+		spoil(&r)
+		rows := Table(r)
+		if len(rows) != 4+2*len(r.Cuts) {
+			t.Errorf("%s: rows %v", name, labels(rows))
+		}
+		for _, row := range rows {
+			if row.Code != Missing || !strings.Contains(row.Refused, "the cuts must be listed once each") {
+				t.Errorf("%s: %s: %q %q", name, label(row), row.Code, row.Refused)
+			}
+		}
 	}
-	with := func(cut int) func(r *record.Record) {
-		return func(r *record.Record) { r.Cuts = append(r.Cuts, cut) }
+	with := func(cuts ...int) func(r *record.Record) {
+		return func(r *record.Record) { r.Cuts = cuts }
 	}
-	check(t, honest, []ruleCase{
-		{name: "a cut at the end", spoil: with(length), refused: bad(length)},
-		{name: "a cut below 0", spoil: with(-1), refused: bad(-1)},
-		{name: "a cut without its runs", spoil: with(length - 1), refused: bad(length - 1)},
-	})
+	bad("a cut at the end", with(2, 4, 6, length))
+	bad("a cut of 0", with(0, 2, 4, 6))
+	bad("a cut below 0", with(2, -1, 4, 6))
+	bad("a cut twice", with(2, 4, 6, 4))
+	// No cut at all must not be a table without the kill.
+	bad("no cuts", func(r *record.Record) { r.Cuts, r.Runs, r.Kills = nil, r.Runs[:iFinished2], nil })
+
+	check(t, honest, []ruleCase{{name: "a cut without its runs", spoil: func(r *record.Record) { r.Cuts = append(r.Cuts, length-1) },
+		refused: map[string]Code{"finished by a new request@7": Missing, "killed@7": Missing}}})
 	for _, cut := range []int{1, length - 1} {
 		r := honest()
 		r.Cuts = append(r.Cuts, cut)
@@ -118,63 +133,12 @@ func TestCuts(t *testing.T) {
 			t.Errorf("a cut of %d: %v", cut, got)
 		}
 	}
-	r := honest()
-	r.Cuts = []int{2, 4, 6, 4}
-	want := map[string]Code{finished: Missing, killed: Missing}
-	rows := Table(r)
-	if got := refusals(t, rows); !maps.Equal(got, want) || !slices.Equal(labels(rows), expected) {
-		t.Errorf("a cut twice: %v in %v", got, labels(rows))
-	}
-	// No cut at all must not be a table without the kill.
-	r = honest()
-	r.Cuts, r.Runs, r.Kills = nil, r.Runs[:iFinished2], nil
-	want = map[string]Code{record.Finished: Missing, record.Killed: Missing}
-	if got := refusals(t, Table(r)); !maps.Equal(got, want) {
-		t.Errorf("no cuts: %v", got)
-	}
-	// A cut of 0 has no first part. It gets rows that are refused.
-	r = honest()
-	r.Cuts = append(r.Cuts, 0)
-	got := Table(r)
-	if n := len(refusals(t, got)); n != 2 || len(got) != len(expected)+2 {
-		t.Errorf("a cut of 0: %v", refusals(t, got))
-	}
-}
-
-// Many runs nobody asked for, of one kind, make one row.
-func TestOneRowForWhatWasNotAskedFor(t *testing.T) {
-	r := honest()
-	r.Runs = append(r.Runs, record.Run{Situation: "tired"}, record.Run{Situation: "tired"})
-	r.Kills = append(r.Kills, record.Kill{Cut: 3}, record.Kill{Cut: 3})
-	want := append(slices.Clone(expected), "tired", "killed@3")
-	if got := labels(Table(r)); !slices.Equal(got, want) {
-		t.Errorf("rows %v", got)
-	}
-}
-
-// Answers of one token leave no cut, but the other rows can count.
-func TestAnswersOfOneToken(t *testing.T) {
-	r := honest()
-	r.Length = 1
-	for i := range r.Runs[:iFinished2] {
-		run := &r.Runs[i]
-		for q := range run.Answers {
-			run.Answers[q].Tokens = run.Answers[q].Tokens[:1]
-		}
-		run.After.Written = run.Before.Written + 3
-	}
-	r.Runs[iFirst].After.Calls, r.Runs[iSecond].After.Calls = r.Runs[iFirst].Before.Calls+1, r.Runs[iSecond].Before.Calls+1
-	r.Cuts, r.Runs, r.Kills = nil, r.Runs[:iFinished2], nil
-	want := map[string]Code{record.Finished: Missing, record.Killed: Missing}
-	if got := refusals(t, Table(r)); !maps.Equal(got, want) {
-		t.Errorf("refused %v", got)
-	}
 }
 
 // Nothing asked and nothing answered must not look like nothing changed.
 func TestNothingAsked(t *testing.T) {
 	r := honest()
-	r.Questions = 0
+	r.Questions, r.Kills = 0, nil // a kill of any question would be one nobody asked for
 	for i := range r.Runs {
 		r.Runs[i].Answers = nil
 		r.Runs[i].After = r.Runs[i].Before
