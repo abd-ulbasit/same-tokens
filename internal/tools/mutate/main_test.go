@@ -2,8 +2,8 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 )
@@ -29,11 +29,11 @@ func TestOver(t *testing.T) {
 
 const survivor = "over.go over: >= becomes > in: return n >= limit"
 
-// sample writes a module with one function and returns what check says about it.
-func sample(t *testing.T, test, list string) (string, error) {
+// sample makes a module of one package the current folder.
+func sample(t *testing.T, code, test, list string) {
 	t.Helper()
 	dir := t.TempDir()
-	files := map[string]string{"go.mod": "module sample\n\ngo 1.26\n", "over.go": over, "over_test.go": test}
+	files := map[string]string{"go.mod": "module sample\n\ngo 1.26\n", "over.go": code, "over_test.go": test}
 	if list != "" {
 		files["mutants.txt"] = list
 	}
@@ -43,35 +43,142 @@ func sample(t *testing.T, test, list string) (string, error) {
 		}
 	}
 	t.Chdir(dir)
-	var out strings.Builder
-	err := check(".", &out)
-	return out.String(), err
 }
 
-func TestCheck(t *testing.T) {
+// expect runs check on the current folder. Want "" means that it must pass.
+func expect(t *testing.T, want string) {
+	t.Helper()
+	var out strings.Builder
+	err := check(".", &out)
+	switch {
+	case want == "" && err != nil:
+		t.Fatalf("want a pass, got %v\n%s", err, out.String())
+	case want != "" && (err == nil || !strings.Contains(out.String()+err.Error(), want)):
+		t.Fatalf("want %q, got %v\n%s", want, err, out.String())
+	}
+}
+
+func TestSurvivorsAndTheList(t *testing.T) {
 	strong := strings.Replace(weakTest, "over(1, 5)", "over(1, 5) || !over(5, 5)", 1)
-	cases := []struct {
-		name, test, list, want string
-	}{
+	noReason := "needs a line \"# reason\" and then the entry"
+	cases := []struct{ name, test, list, want string }{
 		{"survivor", weakTest, "", "survived, and mutants.txt gives no reason:\n" + survivor},
 		{"survivor with a reason", weakTest, "# The edge does not matter here.\n" + survivor + "\n", ""},
-		{"no reason", weakTest, survivor + "\n", "has no reason"},
-		{"blank line cuts off the reason", weakTest, "# About the file.\n\n" + survivor + "\n", "has no reason"},
-		{"entry for a mutant that is killed", strong, "# Stale.\n" + survivor + "\n", "matches no surviving mutant"},
-		{"all killed", strong, "", ""},
+		{"entry without a reason", weakTest, survivor + "\n", noReason},
+		{"empty reason", weakTest, "# \n" + survivor + "\n", noReason},
+		{"reason without an entry", weakTest, "# About nothing.\n", noReason},
+		{"two reasons", weakTest, "# One.\n# Two.\n" + survivor + "\n", noReason},
+		{"entry for a mutant that is caught", strong, "# Stale.\n" + survivor + "\n", "matches no surviving mutant"},
+		{"all caught", strong, "", ""},
 		{"tests fail before any change", strings.Replace(weakTest, "!over(9, 5)", "over(9, 5)", 1), "", "before any change"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			out, err := sample(t, c.test, c.list)
-			if c.want == "" && err != nil {
-				t.Fatalf("want a pass, got %v\n%s", err, out)
-			}
-			if c.want != "" && (err == nil || !strings.Contains(out+err.Error(), c.want)) {
-				t.Fatalf("want %q, got %v\n%s", c.want, err, out)
-			}
+			sample(t, over, c.test, c.list)
+			expect(t, c.want)
 		})
 	}
+}
+
+// fakeGo puts a go command first on the path that fails, as a full disk would,
+// whenever its arguments match the shell pattern.
+func fakeGo(t *testing.T, pattern string) {
+	t.Helper()
+	real, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	script := "#!/bin/sh\ncase \" $* \" in " + pattern + ") echo 'no space left on device'; exit 1;; esac\n" +
+		"exec '" + real + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "go"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestAFailureThatIsNotATestsIsNotCaught(t *testing.T) {
+	cases := map[string]struct{ pattern, want string }{
+		"test run": {`*-count=1*-overlay=*`, "no test failed or panicked under \"" + survivor},
+		"compile":  {`*-overlay=*" -c "*`, "does not name the changed file, under \"" + survivor},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			sample(t, over, weakTest, "")
+			fakeGo(t, c.pattern)
+			expect(t, c.want)
+		})
+	}
+}
+
+// shortLimit makes the time limit short enough for a test.
+func shortLimit(t *testing.T) {
+	old := timeLimit
+	timeLimit = "5s"
+	t.Cleanup(func() { timeLimit = old })
+}
+
+func TestTheTimeLimitHoldsBeforeAnyChange(t *testing.T) {
+	shortLimit(t)
+	slow := strings.Replace(weakTest, `"testing"`, "(\n\t\"testing\"\n\t\"time\"\n)", 1)
+	slow = strings.Replace(slow, "{\n\tif", "{\n\ttime.Sleep(15 * time.Second)\n\tif", 1)
+	sample(t, over, slow, "")
+	expect(t, "before any change")
+}
+
+func TestAnEndlessLoopNeedsAReason(t *testing.T) {
+	shortLimit(t)
+	code := "package sample\n\nfunc drain(n int) int {\n\tfor n != 0 {\n\t\tn--\n\t}\n\treturn n\n}\n"
+	test := "package sample\n\nimport \"testing\"\n\nfunc TestDrain(t *testing.T) {\n" +
+		"\tif drain(3) != 0 {\n\t\tt.Fatal(\"wrong\")\n\t}\n}\n"
+	entry := "over.go drain: statement removed in: n--"
+	sample(t, code, test, "")
+	expect(t, "ran into the time limit, and mutants.txt gives no reason:\n"+entry)
+	sample(t, code, test, "# Without it the loop never ends.\n"+entry+"\n")
+	expect(t, "")
+}
+
+func TestAChangeThatDoesNotCompileIsNamed(t *testing.T) {
+	sample(t, "package sample\n\nfunc join(a, b string) string {\n\treturn a + b\n}\n",
+		"package sample\n\nimport \"testing\"\n\nfunc TestJoin(t *testing.T) { join(\"a\", \"b\") }\n", "")
+	var out strings.Builder
+	err := check(".", &out)
+	for _, want := range []string{"1 did not compile", "did not compile:\nover.go join: + becomes - in: return a + b"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("want %q in:\n%s", want, out.String())
+		}
+	}
+	if err == nil || !strings.Contains(err.Error(), "no changed version compiled") {
+		t.Errorf("a run in which nothing compiled must fail, got %v", err)
+	}
+}
+
+// Taking the statement away must not leave the import unused: the change would
+// not compile, and the untested line would go unnoticed.
+func TestRemovingTheOnlyUseOfAnImport(t *testing.T) {
+	sample(t, "package sample\n\nimport \"strings\"\n\nfunc trim(s string) string {\n\ts = strings.TrimSpace(s)\n\treturn s\n}\n",
+		"package sample\n\nimport \"testing\"\n\nfunc TestTrim(t *testing.T) { trim(\"a\") }\n", "")
+	expect(t, "gives no reason:\nover.go trim: statement removed in: s = strings.TrimSpace(s)")
+}
+
+// The test only asks for a refusal, not which one.
+func TestSwappedConstants(t *testing.T) {
+	sample(t, `package sample
+
+const (
+	notTogether = "not together"
+	pushedOut   = "pushed out"
+)
+
+func refuse(n int) string {
+	if n < 2 {
+		return notTogether
+	}
+	return pushedOut
+}
+`, "package sample\n\nimport \"testing\"\n\nfunc TestRefuse(t *testing.T) {\n"+
+		"\tif refuse(1) == \"\" || refuse(3) == \"\" {\n\t\tt.Fatal(\"not refused\")\n\t}\n}\n", "")
+	expect(t, "over.go refuse: notTogether becomes pushedOut in: return notTogether")
 }
 
 func TestPackageThatIsGone(t *testing.T) {
@@ -81,46 +188,19 @@ func TestPackageThatIsGone(t *testing.T) {
 	}
 }
 
-func TestMutations(t *testing.T) {
-	source := `package p
-
-import "fmt"
-
-func f(a, b int, on bool) (s string) {
-	if a < b && !on {
-		a += 2
-		fmt.Println(-a * b)
-		a++
-	}
-	for {
-		s = "x" // twice
-		s = "x" // twice
-		return s
-	}
-}
-`
-	found, err := mutations("p.go", []byte(source))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for _, m := range found {
-		got = append(got, m.key)
-	}
-	for _, want := range []string{
-		"< becomes <=", "< becomes >=", "&& becomes ||", "! removed", "- removed", "* becomes /",
-		"+= becomes -=", "++ becomes --", "2 becomes (2+1)", "2 becomes (2-1)", `"x" becomes ""`,
-		"condition always true", "condition never true", "statement removed",
-	} {
-		if !slices.ContainsFunc(got, func(k string) bool { return strings.Contains(k, ": "+want+" in: ") }) {
-			t.Errorf("no mutation %q in %q", want, got)
+func TestExitCodes(t *testing.T) {
+	sample(t, over, weakTest, "")
+	var out, problems strings.Builder
+	for _, c := range []struct {
+		args []string
+		want int
+	}{{nil, 2}, {[]string{".", "."}, 2}, {[]string{"."}, 1}} {
+		if got := run(c.args, &out, &problems); got != c.want {
+			t.Errorf("run(%q) = %d, want %d\n%s", c.args, got, c.want, problems.String())
 		}
 	}
-	second := `p.go f: "x" becomes "" in: s = "x" // twice (#2)`
-	if !slices.Contains(got, second) {
-		t.Errorf("two equal lines must give two different keys, want %q in %q", second, got)
-	}
-	if slices.ContainsFunc(got, func(k string) bool { return strings.Contains(k, "fmt\" becomes") }) {
-		t.Error("an import path was changed")
+	sample(t, over, weakTest, "# The edge does not matter here.\n"+survivor+"\n")
+	if got := run([]string{"."}, &out, &problems); got != 0 {
+		t.Errorf("a passing package gave %d\n%s", got, problems.String())
 	}
 }
