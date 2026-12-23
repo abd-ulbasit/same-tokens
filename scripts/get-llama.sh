@@ -7,6 +7,8 @@
 #
 # A file gets its real name only after its sum matched, so an interrupted run leaves nothing a later run trusts.
 # A file that does not match is deleted and the script fails. Run it again to fetch or make it afresh.
+# One run at a time: everything temporary lives in .cache/get-llama.lock, which is also the lock. The
+# unpacked program is not checked but replaced, every run, by a fresh unpacking of the checked archive.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -38,69 +40,60 @@ check() {
   echo "ok      $found  ${name#"$ROOT"/}"
 }
 
-# fetch URL DEST WANT: downloads only when DEST is not there.
+# A rename onto an existing folder would put the new thing inside it, so that is refused.
+rename() {
+  if [[ -d $2 ]]; then
+    echo "get-llama: cannot rename ${1#"$ROOT"/} to ${2#"$ROOT"/}: a folder is there" >&2
+    return 1
+  fi
+  mv "$1" "$2"
+}
+
+# fetch URL DEST WANT: downloads only when DEST is not there. The half file lives in $work.
 fetch() {
+  local part
+  part=$work/$(basename "$2").part
   if [[ -f $2 ]]; then
     check "$2" "$3"
     return
   fi
-  if ! curl -fsSL --retry 3 -o "$2.part" "$1"; then
-    rm -f "$2.part"
+  if ! curl -fsSL --retry 3 -o "$part" "$1"; then
     echo "get-llama: download of $1 failed" >&2
     return 1
   fi
-  check "$2.part" "$3" "$2" && mv "$2.part" "$2"
+  check "$part" "$3" "$2" && rename "$part" "$2"
 }
 
 # produce DEST WANT COMMAND...: like fetch, but COMMAND writes the file whose name is added as its last word.
 produce() {
-  local dest=$1 want=$2
+  local dest=$1 want=$2 part
+  part=$work/$(basename "$1").part
   shift 2
   if [[ -f $dest ]]; then
     check "$dest" "$want"
     return
   fi
-  if ! "$@" "$dest.part"; then
-    rm -f "$dest.part"
-    echo "get-llama: making $dest failed" >&2
+  if ! "$@" "$part"; then
+    echo "get-llama: making ${dest#"$ROOT"/} failed" >&2
     return 1
   fi
-  check "$dest.part" "$want" "$dest" && mv "$dest.part" "$dest"
+  check "$part" "$want" "$dest" && rename "$part" "$dest"
 }
 
-tree_sums() {
-  (
-    cd "$1" || exit 1
-    find . \( -type f -o -type l \) ! -name .DS_Store | LC_ALL=C sort | while read -r f; do
-      if [[ -L $f ]]; then echo "link to $(readlink "$f")  $f"; else shasum -a 256 "$f"; fi
-    done
-  )
-}
-
-# same_tree WANT GOT: names every file of GOT that differs, with the sum expected (<) and found (>).
-same_tree() {
-  local differences
-  differences=$(diff <(tree_sums "$1") <(tree_sums "$2")) && return
-  echo "WRONG   ${2#"$ROOT"/} is not what the archive holds (< expected, > found):" >&2
-  echo "$differences" >&2
-  return 1
-}
-
-# The unpacked program is compared with a fresh unpacking of the checked archive.
-unpack_program() { # ARCHIVE FRESH_DIR KEPT_DIR
-  mkdir -p "$2" && tar -xzf "$1" -C "$2" || return 1
-  if [[ -d $3 ]]; then
-    same_tree "$2/llama-$TAG" "$3" && return
-    rm -rf "$3"
-    echo "get-llama: ${3#"$ROOT"/} deleted" >&2
+# unpack_program ARCHIVE KEPT_DIR: the old folder goes, whatever it holds, and a fresh one takes its place.
+unpack_program() {
+  mkdir "$work/program" || return 1
+  if ! tar -xzf "$1" -C "$work/program"; then
+    echo "get-llama: unpacking ${1#"$ROOT"/} failed" >&2
     return 1
   fi
-  mkdir -p "$(dirname "$3")" && mv "$2/llama-$TAG" "$3"
+  rm -rf "$2" && mkdir -p "$(dirname "$2")" && rename "$work/program/llama-$TAG" "$2"
 }
 
+# Not the environment of make reference: sentencepiece must not be importable there.
 uv_python() {
   UV_CACHE_DIR=${UV_CACHE_DIR:-$ROOT/.cache/uv} \
-    UV_PROJECT_ENVIRONMENT=${UV_PROJECT_ENVIRONMENT:-$ROOT/.cache/venv} \
+    UV_PROJECT_ENVIRONMENT=$ROOT/.cache/venv-convert \
     UV_PYTHON_INSTALL_DIR=${UV_PYTHON_INSTALL_DIR:-$ROOT/.cache/python} \
     UV_PYTHON_PREFERENCE=only-managed PYTHONDONTWRITEBYTECODE=1 \
     uv run --project "$ROOT/reference" --locked --group convert python "$@"
@@ -133,14 +126,21 @@ main() {
       ;;
   esac
   local llama=$ROOT/.cache/llama gguf=$ROOT/.cache/gguf
-  mkdir -p "$llama/dl" "$gguf"
-  work=$(mktemp -d "$ROOT/.cache/get-llama.XXXXXX")
+  mkdir -p "$llama/dl" "$gguf" || return 1
+  work=$ROOT/.cache/get-llama.lock
+  if ! mkdir "$work" 2>/dev/null; then
+    echo "get-llama: cannot make ${work#"$ROOT"/}. Another run is busy, or an earlier one was killed." >&2
+    echo "get-llama: if no run is busy, delete that folder and run again." >&2
+    return 1
+  fi
   trap 'rm -rf "$work"' EXIT
+  # Without this, bash drops a Ctrl-C when the running command handles it and exits by itself.
+  trap 'exit 130' INT
 
   source_archive=$llama/dl/llama.cpp-$TAG.tar.gz
   fetch "$REPO/releases/download/$TAG/$asset" "$llama/dl/$asset" "$asset_sum" || return 1
   fetch "$REPO/archive/refs/tags/$TAG.tar.gz" "$source_archive" "$SOURCE_SUM" || return 1
-  unpack_program "$llama/dl/$asset" "$work/program" "$llama/bin/llama-$TAG" || return 1
+  unpack_program "$llama/dl/$asset" "$llama/bin/llama-$TAG" || return 1
 
   # reference.py holds the model's pin and checks the model file. It fetches only what is missing.
   model=$(uv_python -c 'import sys; sys.path.insert(0, sys.argv[1]); from reference import download; print(download())' \
