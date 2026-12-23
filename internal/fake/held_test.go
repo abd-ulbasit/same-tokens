@@ -58,3 +58,16 @@ func (s *server) release(t *testing.T, n int) {
 	s.until(t, "the requests to arrive", func() bool { return len(s.core.waiting)+len(s.core.running) == n })
 	go s.work()
 }
+
+// The tests that hold the first call do not see whether an idle server waits for
+// requests that are about to arrive. The tool depends on it: what it sends
+// together must share a call.
+func TestTheFirstCallWaitsForMore(t *testing.T) {
+	t.Parallel()
+	f := serve(t, Options{})
+	asked := time.Now()
+	ask(t, f, questions(1, 5)[0], 1)
+	if took := time.Since(asked); took < gatherPause {
+		t.Errorf("one token took %v, want %v at least", took, gatherPause)
+	}
+}

@@ -13,7 +13,8 @@ import (
 func TestMain(m *testing.M) {
 	flag.Parse()
 	told := false
-	flag.Visit(func(f *flag.Flag) { told = told || f.Name == "test.parallel" })
+	// -fuzz takes the same number for its workers, and those do not wait.
+	flag.Visit(func(f *flag.Flag) { told = told || f.Name == "test.parallel" || f.Name == "test.fuzz" })
 	if !told {
 		if err := flag.Set("test.parallel", "48"); err != nil {
 			panic(err)
