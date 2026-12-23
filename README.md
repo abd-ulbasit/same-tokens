@@ -50,7 +50,7 @@ This is a busy area, and most of the pieces already exist.
   low-memory row uses that; [vLLM's own test](https://github.com/vllm-project/vllm/blob/main/tests/v1/e2e/general/test_async_scheduling.py)
 - Finishing a killed answer: [undead](https://github.com/Pessimist228/undead),
   [NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo/blob/main/docs/fern/pages/kubernetes/fault-tolerance/request-migration.md),
-  its [test of every token after a kill](https://github.com/ai-dynamo/dynamo/pull/19831),
+  an [open pull request for it](https://github.com/ai-dynamo/dynamo/pull/19831) that compares every token after a kill,
   [LiteLLM](https://github.com/BerriAI/litellm/pull/41127), [Mesh-LLM](https://github.com/Mesh-LLM/mesh-llm/pull/3395)
 - Small CPU engines that combine requests: [LLM-INFERENCE-ENGINE](https://github.com/siddhaantxsingh/LLM-INFERENCE-ENGINE),
   [invariant](https://github.com/esh-07/invariant),
