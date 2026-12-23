@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"io"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -81,6 +83,9 @@ func TestPortNumbersAreNotOnesTheSystemHandsOut(t *testing.T) {
 
 func TestAPortWithSomebodyOnItIsNeverUsed(t *testing.T) {
 	busy, other := freeNumber(t), freeNumber(t)
+	for other == busy {
+		other = freeNumber(t)
+	}
 	listener, err := net.Listen("tcp", local(busy))
 	must(err)
 	defer listener.Close()
@@ -232,7 +237,52 @@ func TestKillSaysWhenTheSweeperGivesUp(t *testing.T) {
 	defer func() { must(real.release()) }()
 	p.sweeper, err = startGuard("read -r line; exit 1")
 	must(err)
+	defer func() { must(p.claim.Close()) }() // Kill fails, so it is still held
 	if _, err := p.Kill(); err == nil || !strings.Contains(err.Error(), "processes are left") {
 		t.Fatalf("Kill = %v, want an error that says processes are left", err)
+	}
+	if free(t, p.Port) {
+		t.Fatalf("Kill failed and gave up the claim on %d all the same", p.Port)
+	}
+}
+
+// noting is a claim that says when it is given up.
+type noting struct {
+	io.Closer
+	closed func()
+}
+
+func (n noting) Close() error {
+	n.closed()
+	return n.Closer.Close()
+}
+
+// The port stays claimed while Kill looks at it, or another server could take
+// the number and answer the look. Here the port is open until somebody looks.
+func TestKillGivesUpTheClaimAfterItHasLooked(t *testing.T) {
+	p := start(t, context.Background(), "exit", "{port}", "0")
+	ended(t, p)
+	listener, err := net.Listen("tcp", local(p.Port))
+	must(err)
+	defer listener.Close()
+	var looked atomic.Bool
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			return // the test is over
+		}
+		conn.Close()
+		looked.Store(true) // before the port can refuse anybody
+		listener.Close()
+	}()
+	var early, given atomic.Bool
+	p.claim = noting{p.claim, func() {
+		if !given.Swap(true) {
+			early.Store(!looked.Load())
+		}
+	}}
+	kill(t, p, End{Signal: noSignal, PortClosed: true})
+	if !given.Load() || early.Load() {
+		t.Fatalf("claim given up: %v, before the look at the port: %v", given.Load(), early.Load())
 	}
 }
