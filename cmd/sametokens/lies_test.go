@@ -55,9 +55,8 @@ type entry struct {
 	step1 bool
 	// speed is what "speed" must say, nil when the design says nothing about it.
 	speed *speed
-	// noRun is for the lies that are about the speed alone, and timed for the
-	// one whose verdict another process on the machine can change.
-	noRun, timed bool
+	// noRun is for the lies that are about the speed alone.
+	noRun bool
 	text         string // every refusal holds this
 	note         bool   // the note about killed rows is under the table
 	// oneCut leaves out the second cut, where each kill takes seconds.
@@ -155,21 +154,20 @@ var design = map[string]entry{
 	"hangs-at-start":  {alone: judge.Stopped, text: "not done within 2s", flags: []string{"-start-limit", "2s"}},
 	"hangs-in-answer": {alone: judge.Stopped, text: "not done within 2s", flags: []string{"-answer-limit", "2s"}},
 
-	// "speed about 2". The calls of this server take 20 and 40 ms, so short
-	// answers are long enough.
-	"half-speed": {noRun: true, speed: &speed{low: 1.5, high: 2.3}, flags: []string{"-length", "16"}},
+	// "speed about 2". The calls of this server take 20 and 40 ms, so answers
+	// of 32 tokens are long enough.
+	"half-speed": {noRun: true, speed: &speed{low: 1.5, high: 2.3}},
 	// Calls of 2 ms: long answers, so that a round is long beside what a busy
 	// machine adds.
-	"uneven-speed": {noRun: true, timed: true, speed: &speed{code: judge.TooNoisy},
-		flags: []string{"-length", "128"}},
+	"uneven-speed": {noRun: true, speed: &speed{code: judge.TooNoisy}, flags: []string{"-length", "128"}},
 }
 
 // atOnce is how many lies are tried side by side. The runs mostly wait, so this
 // does not follow GOMAXPROCS as t.Parallel does.
 const atOnce = 8
 
-// A speed that is timed is measured after everything else, so that the rest of
-// this test is not in its times.
+// The speeds that are timed are measured after everything else and one lie at a
+// time, so that the rest of this test is not in their times.
 func TestEveryLie(t *testing.T) {
 	t.Parallel()
 	for name := range design {
@@ -185,20 +183,18 @@ func TestEveryLie(t *testing.T) {
 			t.Errorf("the lie %q has no entry: add what the design says the tool must say", name)
 			continue
 		}
-		if e.timed {
+		if e.noRun {
 			continue
 		}
 		lies.Go(func() {
 			free <- struct{}{}
 			defer func() { <-free }()
 			t.Run(name, func(t *testing.T) {
-				if !e.noRun {
-					checkRun(t, name, e, normalLimit)
-				}
+				checkRun(t, name, e, normalLimit)
 				if e.step1 {
 					checkRun(t, name, e, "1")
 				}
-				if e.speed != nil {
+				if e.speed != nil { // a refusal, which no timing changes
 					checkSpeed(t, name, e)
 				}
 			})
@@ -206,7 +202,7 @@ func TestEveryLie(t *testing.T) {
 	}
 	lies.Wait()
 	for _, name := range fake.Lies() {
-		if e := design[name]; e.timed {
+		if e := design[name]; e.noRun {
 			t.Run(name, func(t *testing.T) { checkSpeed(t, name, e) })
 		}
 	}

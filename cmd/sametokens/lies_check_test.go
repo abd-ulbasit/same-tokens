@@ -30,7 +30,27 @@ func runLie(t *testing.T, verb, name, limit string, e entry) (bench, result) {
 	}
 	// The ghosts of the lie survives are outside what the tool can kill.
 	t.Cleanup(func() { endGhosts(b) })
+	// The logs go with the folder, and a server that ended by itself says why
+	// only there.
+	t.Cleanup(func() {
+		if t.Failed() {
+			serversSaid(t, b)
+		}
+	})
 	return b, b.call(append(b.args(verb, "out.json", more...), "-lie", name)...)
+}
+
+// serversSaid prints what the fake servers said when they could not go on.
+func serversSaid(t *testing.T, b bench) {
+	logs, _ := filepath.Glob(b.path("logs/*.log"))
+	for _, log := range logs {
+		text, _ := os.ReadFile(log)
+		for line := range strings.Lines(string(text)) {
+			if strings.HasPrefix(line, "fakeserver:") || strings.HasPrefix(line, "panic:") {
+				t.Logf("%s: %s", filepath.Base(log), strings.TrimSpace(line))
+			}
+		}
+	}
 }
 
 // endGhosts ends the processes that the lie survives leaves outside the server's
