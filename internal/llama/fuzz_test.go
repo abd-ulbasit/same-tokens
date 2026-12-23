@@ -37,7 +37,7 @@ func FuzzReadLog(f *testing.F) {
 	f.Add(saved(f, "server-sep.log"))
 	f.Add(backend)
 	f.Fuzz(func(t *testing.T, log string) {
-		s, err := ReadLog(strings.NewReader(log))
+		s, _, err := ReadLog(strings.NewReader(log))
 		if err == nil && (s.LargestStep < 0 || s.Streams < 0 || strings.ContainsAny(s.Backend, "/\\\n")) {
 			t.Errorf("from %q: %+v", log, s)
 		}

@@ -131,7 +131,7 @@ func (c Client) Ready(ctx context.Context) bool
 func (c Client) Ask(ctx context.Context, send []int, length int) (tokens []int, cached int, err error)
 func (c Client) Stream(ctx context.Context, send []int, length int, each func(Event)) error
 func (c Client) Counters(ctx context.Context) (record.Counters, error)
-func ReadLog(log io.Reader) (record.Server, error)
+func ReadLog(log io.Reader) (s record.Server, complete bool, err error) // complete: the line "model loaded" is there
 
 // package situations
 type Plan struct {
@@ -227,6 +227,7 @@ What the names leave open:
 - `server.Files` skips links and hashes the files themselves.
 - `Client.Counters` returns an error that names a missing counter. `situations` writes errors into `Problem` and goes on where it can.
 - `llama.ReadLog` fills only what the log knows: build, info, backend, largest step, shared memory, streams. `situations` fills `Start`, `Memory` and `Limit`.
+- llama.cpp b13647 says it is ready just before it logs `model loaded`, and one thread writes its log in order. `situations` reads the log until that line is there, within the limit for starting. Without it the settings are not trusted.
 - The length of a question is that of `Alone.Sent`. `Finished` sends it plus the first `Cut` tokens of the "alone" answer. `Tokens` never repeats what was sent.
 - The first "alone" gets a row only when it is refused. Then every other row gets the same code, because there is nothing to compare with. Every other expected run always gets a row, also when it is missing.
 - `Speed` runs the rounds normal, 1, 1, normal, normal, 1, 1, normal. Pairs are rounds 1 and 2, 3 and 4, 5 and 6, 7 and 8. The middle of four numbers is the mean of the two middle ones. Each round is a run of `together` at cut 0 on a new server with the same memory. Round 1 is the measure for what was sent. Whether an answer changed between rounds is left to the tables.
@@ -246,7 +247,7 @@ Files in `results/`: `mac/` and `runner/` each hold, for `q8_0` and `f16`, `-nor
 | `POST /completion`, sent | `prompt` (numbers), `n_predict`, `temperature` 0, `ignore_eos` true, `return_tokens` true, `cache_prompt` false, `stream`, `timings_per_token` true |
 | answer, and each event `data: {...}` | `tokens`, `tokens_predicted` (the count), `timings.cache_n`, `stop` (true in the final event, which has no tokens) |
 | `GET /metrics` | Header `Process-Start-Time-Unix` is the start mark. `llamacpp:` + `n_decode_total` (calls that succeeded; with a full memory one turn of the scheduler can make several), `prompt_tokens_total` (read), `prompt_tokens_cached_total`, `tokens_predicted_total` (written, added when an answer ends), `kv_preemptions_total` (pushed), `kv_preempted_tokens_total` (lost), `spec_decode_num_drafts_total` |
-| log with `-lv 4` | `build ...`, `system_info: ...`, `loaded CPU backend from ...` (Linux only, and only when `-lv 4` stands before `-ngl`), `llama_context: n_ubatch = 1`, `kv_unified = true`, `llama_kv_cache: ... 8/1 seqs` (the second number is the streams) |
+| log with `-lv 4` | `build ...`, `system_info: ...`, `loaded CPU backend from ...` (Linux only, and only when `-lv 4` stands before `-ngl`), `llama_context: n_ubatch = 1`, `kv_unified = true`, `llama_kv_cache: ... 8/1 seqs` (the second number is the streams), then `model loaded` |
 
 Not used: `n_busy_slots_per_decode`. It is an average since the start and counts paused requests.
 

@@ -43,10 +43,13 @@ func (p Plan) start(ctx context.Context, memory, limit int, log string) *running
 		return r
 	}
 	r.process, r.done, r.client = process, process.Done(), llama.Client{Port: process.Port}
-	if r.failed = r.ready(ctx, p.StartLimit); r.failed != nil {
+	// One limit for all of starting: until ready, and until the log is complete.
+	starting, cancel := r.within(ctx, p.StartLimit)
+	defer cancel()
+	if r.failed = r.ready(starting); r.failed != nil {
 		return r
 	}
-	r.doubt = r.describe(ctx, path, p.AnswerLimit)
+	r.doubt = r.describe(ctx, starting, path, p.AnswerLimit)
 	return r
 }
 
@@ -57,9 +60,7 @@ func (r *running) gone() bool {
 
 // ready asks until the server answers that it is ready. There is nothing else
 // to wait on than its answer.
-func (r *running) ready(ctx context.Context, limit time.Duration) error {
-	ctx, cancel := r.within(ctx, limit)
-	defer cancel()
+func (r *running) ready(ctx context.Context) error {
 	again := time.NewTicker(20 * time.Millisecond)
 	defer again.Stop()
 	for !r.client.Ready(ctx) {
@@ -72,18 +73,48 @@ func (r *running) ready(ctx context.Context, limit time.Duration) error {
 	return nil
 }
 
-// describe fills info from the log and the start mark.
-func (r *running) describe(ctx context.Context, log string, limit time.Duration) error {
+// describe fills info from the log and the start mark. starting ends when the
+// server has taken too long to start or has ended.
+func (r *running) describe(ctx, starting context.Context, log string, limit time.Duration) error {
 	counters, err := r.counters(ctx, limit)
-	file, openErr := os.Open(log)
-	if openErr != nil {
-		return errors.Join(err, openErr)
-	}
-	defer file.Close()
-	info, logErr := llama.ReadLog(file)
+	info, logErr := r.settings(starting, log)
 	info.Start, info.Memory, info.Limit = counters.Start, r.info.Memory, r.info.Limit
 	r.info = info
 	return errors.Join(err, logErr)
+}
+
+// settings reads the log until it holds the line that comes after the settings.
+// There is nothing else to wait on than the file. When the line does not come,
+// nothing that was read is kept: it could be a part of the settings.
+func (r *running) settings(starting context.Context, log string) (record.Server, error) {
+	again := time.NewTicker(20 * time.Millisecond)
+	defer again.Stop()
+	for {
+		// Asked before the log is read: a server that has ended writes no more, so
+		// a reading that began after that is the last one worth making.
+		over := starting.Err() != nil
+		info, complete, err := readLog(log)
+		if err != nil || complete {
+			return info, err
+		}
+		if over {
+			return record.Server{}, fmt.Errorf("the server's log has no line \"model loaded\", "+
+				"so its settings may not all be there: %w", context.Cause(starting))
+		}
+		select {
+		case <-starting.Done():
+		case <-again.C:
+		}
+	}
+}
+
+func readLog(path string) (record.Server, bool, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return record.Server{}, false, err
+	}
+	defer file.Close()
+	return llama.ReadLog(file)
 }
 
 // within gives a context that ends after limit, or as soon as the server has

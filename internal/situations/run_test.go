@@ -284,7 +284,8 @@ func TestAServerThatEndsBeforeItIsReadyStopsTheRunAtOnce(t *testing.T) {
 func TestAServerThatIsNeverReadyIsWrittenDownWithTheLimit(t *testing.T) {
 	p, pids := fakePlan(t)
 	p.Command, pids = script(t, "exec sleep 60")
-	p.StartLimit, p.Cuts = 100*time.Millisecond, []int{8}
+	// Time enough for each script to write its id, on a busy machine too.
+	p.StartLimit, p.Cuts = 2*time.Second, []int{8}
 	got, err := Run(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
@@ -295,7 +296,7 @@ func TestAServerThatIsNeverReadyIsWrittenDownWithTheLimit(t *testing.T) {
 		t.Fatalf("%d servers, %d runs", len(got.Servers), len(got.Runs))
 	}
 	for _, run := range got.Runs {
-		if !strings.Contains(run.Problem, "not done within 100ms") || len(run.Answers) != 0 {
+		if !strings.Contains(run.Problem, "not done within 2s") || len(run.Answers) != 0 {
 			t.Errorf("%s: %q", run.Situation, run.Problem)
 		}
 	}
@@ -303,8 +304,9 @@ func TestAServerThatIsNeverReadyIsWrittenDownWithTheLimit(t *testing.T) {
 
 func TestAHomePathInTheHeadStopsTheRunBeforeItStarts(t *testing.T) {
 	p, pids := fakePlan(t)
-	// The script's own log line stands for anything a server may print.
-	command, pids := script(t, "echo 'system_info: in /ho"+"me/somebody/' >&2\nexec '"+fakeserver+`' "$@" 2>/dev/null`,
+	// The script's own log lines stand for anything a server may print.
+	command, pids := script(t, "echo 'system_info: in /ho"+"me/somebody/' >&2\necho 'model loaded' >&2\n"+
+		"exec '"+fakeserver+`' "$@" 2>/dev/null`,
 		p.Command[3:]...)
 	p.Command = command
 	_, err := Run(context.Background(), p)
