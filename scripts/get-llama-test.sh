@@ -122,8 +122,72 @@ rm -f "$tmp/calls" && touch "$tmp/calls"
 expect "a second run stops at the lock" fail "Another run is busy" steps none
 expect "and leaves the other run's lock alone" ok "" test -d "$lock"
 
+expect "without the word nothing of the larger model is made" ok "" absent "$tmp/repo/.cache/large-model"
+# "larger", with the real fetch, produce and convert: only curl, tar and uv are stand-ins. A download writes
+# its own address, so the sums of the model's files are made up to match. $1 is the address that fails.
+run_larger() (
+  # shellcheck disable=SC2034 # main reads ROOT
+  ROOT=$tmp/repo failing=${1:-}
+  rm -f "$tmp/calls" && touch "$tmp/calls"
+  fetch_real=$(declare -f fetch) && eval "${fetch_real/fetch/real_fetch}"
+  fetch() { case $1 in *huggingface*) echo "$3 $1" >>"$tmp/pins" && real_fetch "$1" "$2" "$(echo "$1" | shasum -a 256 | cut -d' ' -f1)" ;; esac; }
+  curl() {
+    while [[ $1 != -o ]]; do shift; done
+    echo "curl ${3##*/}" >>"$tmp/calls"
+    [[ $3 != *"$failing" || -z $failing ]] || return 18
+    echo "$3" >"$2"
+  }
+  tar() { :; }
+  unpack_program() { :; }
+  uv_python() {
+    echo "uv $*" >>"$tmp/calls"
+    [[ $failing != converter ]] || return 1
+    while [[ $1 != --outfile ]]; do shift; done
+    echo converted >"$2"
+  }
+  # shellcheck disable=SC2034 # get-llama.sh reads it
+  LARGE_SUM=${SUM:-$(echo converted | shasum -a 256 | cut -d' ' -f1)}
+  main larger
+)
+large=$tmp/repo/.cache/gguf/large.gguf weights=$tmp/repo/.cache/large-model/model.safetensors
+fresh_larger() { rm -rf "$tmp/repo" "$tmp/pins"; }
+asked() { grep -c "^$1" "$tmp/calls" || :; }
+
+fresh_larger
+expect "larger makes large.gguf" ok "ok      " run_larger
+cp "$tmp/out" "$tmp/said"
+expect "and says before it starts what it takes" ok "" grep -q 'downloads 3.4 GB.*disk' "$tmp/said"
+expect "from eight files" ok "8" asked curl
+expect "as q8_0 under the model's own name" ok "" grep -qE -- '--model-name SmolLM2-1.7B --outtype q8_0 ' "$tmp/calls"
+expect "and leaves the small model alone" ok "0" asked 'uv -c'
+expect "and then deletes the 3.4 GB file" ok "" absent "$weights"
+# The pins, spelled out: the commit, and the sum of the model that docs/milestones/1-interfaces.md has.
+hf=https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B/resolve/effd688a12921b4cc83e3312b6feb579f70f9c71
+expect "every file is asked for at the pinned commit" ok "8" grep -c " $hf/" "$tmp/pins"
+expect "the model with the sum of the design" ok "" grep -qx \
+  "1193528982f4ac0c0b707ce36fd7dc03a0ef6f3e1a432deb886dce2e90c300c0 $hf/model.safetensors" "$tmp/pins"
+expect "a second run only checks large.gguf" ok "ok      " run_larger
+expect "it downloads and converts nothing" ok "0" asked '\(curl\|uv\)'
+flip "$large"
+expect "a changed large.gguf is refused" fail "large.gguf: sha256 expected" run_larger
+expect "and deleted" ok "" absent "$large"
+
+fresh_larger
+SUM=$wrong expect "a converted file with another sum is not kept" fail "found " run_larger
+expect "not as large.gguf" ok "" absent "$large"
+expect "and the download stays for another try" ok "" test -f "$weights"
+fresh_larger
+expect "a failed download stops before converting" fail "vocab.json failed" run_larger vocab.json
+expect "nothing is converted" ok "0" asked uv
+expect "and no large.gguf" ok "" absent "$large"
+fresh_larger
+expect "a failed conversion fails the run" fail "making .cache/gguf/large.gguf failed" run_larger converter
+expect "and keeps the download" ok "" test -f "$weights"
+
 uname() { if [[ $1 == -s ]]; then echo Linux; else echo aarch64; fi; }
 expect "another kind of machine is refused" fail "no llama.cpp build for 'Linux aarch64'" main
+# Asked on that machine, so that a script which took the word would stop here and fetch nothing.
+expect "an unknown word is refused" fail "usage: get-llama.sh [larger]" main large
 unset -f uname
 
 exit "$failed"

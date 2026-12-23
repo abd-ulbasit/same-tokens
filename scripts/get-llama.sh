@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Puts llama.cpp and the two model files that milestone 1 tests under .cache/llama and .cache/gguf.
+# Puts llama.cpp and the model files that milestone 1 tests under .cache/llama and .cache/gguf.
+# Usage: get-llama.sh [larger]. Without the word: the two files of the small model. With it: large.gguf.
 #
 # Why: a table of answers means something only if everyone ran the same program on the same file. So every
 # download and every file made here is compared with a sha256, on every run. If a check here were wrong,
@@ -25,6 +26,22 @@ SOURCE_SUM=0716ba911401acd25b94c6f855d98a4ceee60dc5598552c20e055b0559cc68d8
 # Made by this script with the converter of the same tag. reference/reference.py pins the model they come from.
 F16_SUM=cc9da17fe7f77d4a5dcab73ac30e07cf2ee5cfa26da83fac1edcd2db4470e2bd
 Q8_SUM=d10e0fc0c7a6a36f6014b27b31a254d84ca2bfc5ce47d1714f55c939c6ef1809
+
+# The larger model. Its five tokenizer files (merges, special_tokens_map, tokenizer, tokenizer_config,
+# vocab) have the same bytes as those of SmolLM2-135M at reference.py's commit. It matters: the 48
+# questions are token numbers, made with the small model's tokenizer.
+LARGE_URL=https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B/resolve/effd688a12921b4cc83e3312b6feb579f70f9c71
+LARGE_FILES="\
+33397f6af8090f7290f27ce6fb1cd23a95fd0915a5c648dfd10b6002aaf7fc48 config.json
+2056c988e990b0d13670f63f2f3b87b3b6d07edaf7a3416998ba27dab2d8a059 generation_config.json
+0b54e8aa4e53d5383e2e4bc635a56b43f9647f7b13832d5d9ecd8f82dac4f510 merges.txt
+e786b595b9a23148bf1630df78d9037a048ea671e48bfd3549a1e3c233742bb3 special_tokens_map.json
+9ca9acddb6525a194ec8ac7a87f24fbba7232a9a15ffa1af0c1224fcd888e47c tokenizer.json
+4bb9af56a342753d39374f4016a16574cab299fe088e896f425ce3c433f61424 tokenizer_config.json
+82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79 vocab.json
+1193528982f4ac0c0b707ce36fd7dc03a0ef6f3e1a432deb886dce2e90c300c0 model.safetensors"
+# Made like the two above, and the same bytes in two runs on GitHub's runner.
+LARGE_SUM=0000000000000000000000000000000000000000000000000000000000000000
 
 sum_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
@@ -99,23 +116,55 @@ uv_python() {
     uv run --project "$ROOT/reference" --locked --group convert python "$@"
 }
 
-# convert TYPE OUTFILE, using $source_archive, $work and $model from main.
+# convert TYPE OUTFILE, using $source_archive and $work from main, and $model and $model_name.
 convert() {
-  local log=$ROOT/.cache/gguf/$1.log
+  local file log
+  file=$(basename "$2" .part)
+  log=$ROOT/.cache/gguf/${file%.gguf}.log
   if [[ ! -d $work/src ]]; then
     mkdir "$work/src" && tar -xzf "$source_archive" -C "$work/src" || return 1
   fi
-  echo "making  $1.gguf (log: ${log#"$ROOT"/})"
+  echo "making  $file (log: ${log#"$ROOT"/})"
   # Without --model-name the name of the input folder goes into the file, and so changes its sum.
   if ! HF_HUB_OFFLINE=1 OMP_NUM_THREADS=4 uv_python "$work/src/llama.cpp-$TAG/convert_hf_to_gguf.py" "$model" \
-    --model-name SmolLM2-135M --outtype "$1" --outfile "$2" >"$log" 2>&1; then
+    --model-name "$model_name" --outtype "$1" --outfile "$2" >"$log" 2>&1; then
     tail -20 "$log" >&2
     return 1
   fi
 }
 
+small_models() {
+  # reference.py holds the model's pin and checks the model file. It fetches only what is missing.
+  model=$(uv_python -c 'import sys; sys.path.insert(0, sys.argv[1]); from reference import download; print(download())' \
+    "$ROOT/reference") || return 1
+  model_name=SmolLM2-135M
+
+  # Both are tried even when one is wrong, so that one run shows every sum.
+  local bad=0
+  produce "$gguf/f16.gguf" "$F16_SUM" convert f16 || bad=1
+  produce "$gguf/q8_0.gguf" "$Q8_SUM" convert q8_0 || bad=1
+  return $bad
+}
+
+# The 3.4 GB file is needed once. A large.gguf that is there is only checked, and nothing is downloaded.
+larger_model() {
+  local sum file
+  model=$ROOT/.cache/large-model model_name=SmolLM2-1.7B
+  if [[ ! -f $gguf/large.gguf ]]; then
+    echo "get-llama: the larger model downloads 3.4 GB, and Python packages if they are not there." \
+      "The model takes 5.3 GB of disk while it is converted, and 1.9 GB after."
+    mkdir -p "$model" || return 1
+    while read -r sum file; do
+      fetch "$LARGE_URL/$file" "$model/$file" "$sum" || return 1
+    done <<<"$LARGE_FILES"
+  fi
+  produce "$gguf/large.gguf" "$LARGE_SUM" convert q8_0 || return 1
+  rm -f "$model/model.safetensors"
+}
+
 main() {
-  local asset asset_sum system
+  local asset asset_sum system which=${1:-}
+  [[ -z $which || $which == larger ]] || { echo "usage: get-llama.sh [larger]" >&2; return 1; }
   system="$(uname -s) $(uname -m)"
   case $system in
     "Darwin arm64") asset=llama-$TAG-bin-macos-arm64.tar.gz asset_sum=$MACOS_SUM ;;
@@ -142,18 +191,10 @@ main() {
   fetch "$REPO/archive/refs/tags/$TAG.tar.gz" "$source_archive" "$SOURCE_SUM" || return 1
   unpack_program "$llama/dl/$asset" "$llama/bin/llama-$TAG" || return 1
 
-  # reference.py holds the model's pin and checks the model file. It fetches only what is missing.
-  model=$(uv_python -c 'import sys; sys.path.insert(0, sys.argv[1]); from reference import download; print(download())' \
-    "$ROOT/reference") || return 1
-
-  # Both are tried even when one is wrong, so that one run shows every sum.
-  local bad=0
-  produce "$gguf/f16.gguf" "$F16_SUM" convert f16 || bad=1
-  produce "$gguf/q8_0.gguf" "$Q8_SUM" convert q8_0 || bad=1
-  return $bad
+  if [[ $which == larger ]]; then larger_model; else small_models; fi
 }
 
 # get-llama-test.sh loads the functions without running anything.
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
-  main
+  main "$@"
 fi

@@ -1,8 +1,9 @@
 # The tables of milestone 1 made with llama.cpp on GitHub's runner. The files are uploaded as artifacts, to be
-# put under results/runner by hand. A refused row ends the job red, and its files are uploaded all the same.
+# put under results/runner and results/larger by hand. A refused row ends the job red, and its files are uploaded all the same.
 #
 # It takes long, so it starts by hand or by a push to the branch runner-table, never on a pull request.
 # For a trial of a few minutes, tick "try", or push a commit whose message starts with "try:".
+# "[larger only]" in the message of a pushed commit leaves out the two small formats.
 name: runner-table
 
 on:
@@ -20,13 +21,14 @@ permissions:
 
 jobs:
   # One job for each format, and everything of that format in it: two runners can have different processors.
+  # And one for the larger model, which has one table and no speed.
   table:
     strategy:
       fail-fast: false
       matrix:
-        format: [q8_0, f16]
+        format: ${{ fromJSON(contains(github.event.head_commit.message, '[larger only]') && '["larger"]' || '["q8_0","f16","larger"]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: ${{ matrix.format == 'larger' && 360 || 180 }}
     env:
       TRY: ${{ (inputs.try || startsWith(github.event.head_commit.message, 'try:')) && '1' || '' }}
     steps:
@@ -43,21 +45,25 @@ jobs:
           # There is no go.sum: the module has no dependencies.
           cache-dependency-path: go.mod
       # Results that are already in git must not be uploaded as this run's.
-      - run: rm -rf results/runner
+      - run: rm -rf results/runner results/larger
       - run: lscpu
+      # The larger model takes 5.3 GB while it is converted. The log says how much there was.
+      - run: df -h .
       # No actions/cache: every file is downloaded and made here.
       - id: models
-        run: make models
-      - run: scripts/llama-tables.sh tables ${{ matrix.format }}
+        run: scripts/get-llama.sh ${{ matrix.format == 'larger' && 'larger' || '' }}
+      - run: df -h . && ls -l .cache/gguf
+      - run: scripts/llama-tables.sh ${{ matrix.format == 'larger' && 'larger' || format('tables {0}', matrix.format) }}
       # Also after a refused table: the price is asked for on its own.
       - run: scripts/llama-tables.sh speed ${{ matrix.format }}
-        if: ${{ !cancelled() && steps.models.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.models.outcome == 'success' && matrix.format != 'larger' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
           name: runner-table-${{ matrix.format }}
           path: |
             results/runner
+            results/larger
             .cache/try
             .cache/logs
           # .cache is a hidden folder.
