@@ -98,3 +98,36 @@ func TestTheSettingsAreReadOnceTheLineIsThere(t *testing.T) {
 		t.Errorf("a complete log after the wait is over: %+v, %v", info, err)
 	}
 }
+
+// Waiting for the line is part of starting: one StartLimit covers both. The
+// server here takes most of it to be ready and then never logs the line, so a
+// second limit of its own for the log would show.
+func TestWaitingForTheLineHasTheLimitForStarting(t *testing.T) {
+	p, _ := fakePlan(t)
+	// sleep is the slow start itself. The fake's log goes nowhere.
+	command, pids := script(t, "sleep 5\nexec '"+fakeserver+`' "$@" 2>/dev/null`, p.Command[3:]...)
+	p.Command, p.StartLimit, p.Logs = command, 8*time.Second, t.TempDir()
+	// So that a wait without any limit fails here instead of hanging.
+	ctx, cancel := context.WithTimeout(context.Background(), patience)
+	defer cancel()
+
+	began := time.Now()
+	r := p.start(ctx, 1024, 512, "log")
+	took := time.Since(began)
+	if err := r.stop(); err != nil {
+		t.Error(err)
+	}
+	noneLeft(t, pids)
+	if r.failed != nil || r.doubt == nil || !strings.Contains(r.doubt.Error(), `no line "model loaded"`) ||
+		!strings.Contains(r.doubt.Error(), "not done within 8s") {
+		t.Errorf("failed %v, doubt %v", r.failed, r.doubt)
+	}
+	// One limit ends after 8 s, a second one not before 13 s. The room between
+	// is for a busy machine.
+	if took >= 12*time.Second {
+		t.Errorf("starting took %v with a limit of 8s", took)
+	}
+	if want := (record.Server{Start: r.info.Start, Memory: 1024, Limit: 512}); r.info != want || r.info.Start == "" {
+		t.Errorf("settings %+v", r.info)
+	}
+}
