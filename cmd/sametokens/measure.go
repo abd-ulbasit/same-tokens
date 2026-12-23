@@ -60,15 +60,17 @@ func prepare(o options, stderr io.Writer) (job, error) {
 }
 
 // interruptible ends the context on Ctrl-C, TERM and HUP, which a closed
-// terminal sends. The servers are killed with it, and a second signal changes
-// nothing.
-func interruptible() (context.Context, context.CancelFunc) {
+// terminal sends. The servers are killed with it. The signals are caught until the
+// process ends: given back before that, a second one would end it without a word
+// and with another exit code.
+func interruptible() context.Context {
 	signals := []os.Signal{os.Interrupt, syscall.SIGTERM}
 	// nohup starts a program with HUP ignored, so that it goes on.
 	if !signal.Ignored(syscall.SIGHUP) {
 		signals = append(signals, syscall.SIGHUP)
 	}
-	return signal.NotifyContext(context.Background(), signals...)
+	ctx, _ := signal.NotifyContext(context.Background(), signals...)
+	return ctx
 }
 
 func explain(err error) error {
@@ -84,8 +86,7 @@ func runCommand(args []string, stdout, stderr io.Writer) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	ctx, stop := interruptible()
-	defer stop()
+	ctx := interruptible()
 	j, err := prepare(o, stderr)
 	if err != nil {
 		return false, err
@@ -109,8 +110,7 @@ func speedCommand(args []string, stdout, stderr io.Writer) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	ctx, stop := interruptible()
-	defer stop()
+	ctx := interruptible()
 	j, err := prepare(o, stderr)
 	if err != nil {
 		return false, err
