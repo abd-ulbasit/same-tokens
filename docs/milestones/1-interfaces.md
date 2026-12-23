@@ -243,7 +243,7 @@ Files in `results/`: `mac/` and `runner/` each hold, for `q8_0` and `f16`, `-nor
 | `POST /completion`, sent | `prompt` (numbers), `n_predict`, `temperature` 0, `ignore_eos` true, `return_tokens` true, `cache_prompt` false, `stream`, `timings_per_token` true |
 | answer, and each event `data: {...}` | `tokens`, `tokens_predicted` (the count), `timings.cache_n`, `stop` (true in the final event, which has no tokens) |
 | `GET /metrics` | Header `Process-Start-Time-Unix` is the start mark. `llamacpp:` + `n_decode_total` (calls that succeeded; with a full memory one turn of the scheduler can make several), `prompt_tokens_total` (read), `prompt_tokens_cached_total`, `tokens_predicted_total` (written, added when an answer ends), `kv_preemptions_total` (pushed), `kv_preempted_tokens_total` (lost), `spec_decode_num_drafts_total` |
-| log with `-lv 4` | `build ...`, `system_info: ...`, `loaded CPU backend from ...` (read in the source; the Mac build does not print it), `llama_context: n_ubatch = 1`, `kv_unified = true`, `llama_kv_cache: ... 8/1 seqs` (the second number is the streams) |
+| log with `-lv 4` | `build ...`, `system_info: ...`, `loaded CPU backend from ...` (Linux only, and only when `-lv 4` stands before `-ngl`), `llama_context: n_ubatch = 1`, `kv_unified = true`, `llama_kv_cache: ... 8/1 seqs` (the second number is the streams) |
 
 Not used: `n_busy_slots_per_decode`. It is an average since the start and counts paused requests.
 
@@ -291,7 +291,7 @@ words.
 | `same-start-mark` | killed refused: `same-start` |
 | `short`, `long` | refused: 1 token too few or too many |
 | `uses-cache`, `drafts`, `no-counter`, `resets-counters`, `other-traffic` | refused, each with its own reason |
-| `traffic-in-first-half` | **not caught.** Killed counts as usual, and the note under the row is there |
+| `traffic-in-first-half` | **not caught.** Killed counts as usual, and the note under the table is there |
 | `loses-stream-token`, `all-at-once`, `dies-early`, `survives` | killed refused, each with its own reason |
 | `hangs-at-start`, `hangs-in-answer` | refused, with the time limit in the text |
 | `half-speed` (with limit 1) | speed about 2 |
@@ -330,7 +330,10 @@ Notes for single tasks:
 - **2.** The converter needs `sentencepiece` 0.2.3: give it its own group, pinned by `uv.lock`. The model file holds a name, taken from the input folder unless told otherwise, so its sha256 depends on that folder. Pass `--model-name SmolLM2-135M`, then record the new sha256. If Linux makes other bytes, publish the Mac's files as a release and download those everywhere. `--model-name` does not set everything: `general.finetune` still takes the name of the input folder, which is the model's commit. Linux made the same bytes as the Mac ([run](https://github.com/abd-ulbasit/same-tokens/actions/runs/51345409034)).
 - **3.** Copy the texts under "The questions" below, do not invent any.
 - **9.** Call `record.Clean` on a text before storing it in `Problem`. Write the head once right after the first server starts (to `io.Discard` will do), so that a refusal shows up before the long run and not after it.
-- **14.** `gate evidence DIR` is for every machine: all files there, all from one build and one set of questions, no row and no speed result refused. `gate milestone-1 DIR` is for the Mac only and adds the PRD's numbers. `gate tables DIR` makes every table again and compares; it fails on an empty folder.
+- **12.** After a kill `Stream` almost always ends in an error, with every event up to then. That is the normal case, so it does not go into `Problem`. An error of nil does not show that the server lived: `Final`, the signal and the port tell. Kills go in rising order of the questions within a cut, in rising order of cuts: the judge reads "killed earlier" that way. A stream that ended before `Kill` was called is a problem to write down, because with a wrapper script the signal then says nothing about the server.
+- **13.** `uneven-speed` slows the third start in a state folder, so each speed run needs a fresh folder.
+- **14.** `gate evidence DIR` is for every machine: all files there, all from one build and one set of questions, no row and no speed result refused. `gate milestone-1 DIR` is for the Mac only and adds the PRD's numbers. `gate tables DIR` makes every table again and compares; it fails on an empty folder. The judge takes the length of an answer and the cuts from the file, so `gate` checks that they are 128 and 32, 64 and 96 (64 alone for the larger model), and that both "together" runs are there.
+- **16.** Some lies break more than one rule, and the code that is expected is the one named in the table: `short` and `long` also change the written count, and `never-combines` and `claims-busy` also refuse the low-memory row, because nobody is pushed out. The `wrong-...` lies about "together" and `same-text` change one answer in the low-memory row too, since it is asked together as well.
 - **17.** One table at a time everywhere: the server uses 4 threads and the runner has 4 cores. One job per format; normal, one token and speed in the same job, because two runners can have different processors. Files are uploaded even when a row is refused.
 - **18.** Adds `gate tables results` to `make check`. The three pull requests of wave 8 merge one after the other.
 - **20.** SmolLM2-1.7B at commit `effd688a12921b4cc83e3312b6feb579f70f9c71`, Q8_0, normal setting, cut 64 only. 3.4 GB; safetensors sha256 `1193528982f4ac0c0b707ce36fd7dc03a0ef6f3e1a432deb886dce2e90c300c0`.
