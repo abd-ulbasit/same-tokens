@@ -74,6 +74,7 @@ passes all of them.
 - **Together:** averaged over the run, the server worked on at least two requests in each step. The tool reads this from the server's own counters before and after, and refuses to report a result if it is less. llama.cpp counts calls, not steps, so the tool works out a number that can only be too low: tokens written / (calls + tokens calculated / largest step). It holds because a request writes at most one token per step, and because cutting a call into steps takes at most one step more than the division says. The first is false with guessing ahead (speculative decoding), so the tool refuses when the server reports drafts. The second is true on llama.cpp only with `-kvu`. "Tokens calculated" are those read, written, and lost when a request was pushed out.
 - **Sent together, calculated apart:** the name of the row for one token per step, where two requests in a step are impossible. It never counts as "together". It needs its own evidence, or it is refused: the server's log shows the limit of one token per step, and its counters show at least two tokens written per call, so the requests really were there at the same time.
 - **Pushed out:** the server took away the memory of a request that was not finished, and had to calculate it again. The low-memory row counts only if the server's counters show this, and show that the tokens lost per push are, on average, more than the longest question has. Then at least one request had already begun its answer.
+- **Step values:** the numbers inside the model after each part of each layer, for one token, and the scores at the end. The library that gives the reference tokens gives these too. The engine's values may differ from them a little, because the two add in another order. How far one is off is measured against the largest number of the same part.
 - **Changed at:** the position of the first different token. The first token of the answer is position 1. The early files in [evidence](evidence/README.md) count from 0.
 
 ## How it will work
@@ -84,7 +85,8 @@ memory, and killed half way. For the last one it also asks without killing anyth
 
 **The engine** is one Go program for one small open model, [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M).
 It uses 32-bit numbers, takes token numbers in and gives token numbers out, and can return a short fingerprint of all
-scores for every token. We write the sums ourselves instead of using a maths library, because a library may choose a
+scores for every token. Every answer has the length that was asked for: the engine does not stop at the model's
+end-of-text token, because the reference does not either. We write the sums ourselves instead of using a maths library, because a library may choose a
 different method for different group sizes. Four rules:
 
 1. **One way to do each sum.** The same loop in the same order, whatever the group size, and no sum is ever split between threads. Libraries do the opposite, for speed. To prove the rule matters we also build the opposite: a fast path that handles several requests in one loop with another order. The tool must catch it.
@@ -104,7 +106,7 @@ to three times as long.
 |---|---|---|---|
 | **0. Reference** (setup, now) | `make reference`: the pinned model and the exact tokens a well-known library gives for 16 questions | The tokens match the committed list. The model in [specs/](../specs/README.md) passes and catches its three planted mistakes | now |
 | **1. The tool** | A table for llama.cpp in two formats, in all five situations | On this Mac, with the same build: alone twice gives 0, together gives more than 0 for the 8-bit file, and with one token per step everything gives 0. The table also shows what that setting costs in speed. On a GitHub runner it gives a table of its own, whatever that says. A table with a refused row is not a result. One larger model gets a table too: the 8-bit file with the normal setting, whatever it says. A fake server with one wrong token is caught, and so is one that never combines requests | weeks 1 to 2 |
-| **2. One question at a time** | The engine answers, slowly, one request at a time | Tokens match the reference for all 16 questions | weeks 3 to 4 |
+| **2. One question at a time** | The engine answers, slowly, one request at a time | Tokens match the reference for all 16 questions, 64 tokens each. The step values match too, because a wrong constant can leave every token right: within 0.00002 for question 16, at the end of the question and at the end of its answer, and within 0.000005 for a tiny made-up model. The speed rule under [Risks](#risks-and-when-to-stop) has been measured | weeks 3 to 4 |
 | **3. Many at once** | The engine combines requests, shares memory and pushes requests out | 0 changed answers and 0 differing fingerprints, in a run whose counters show shared blocks and pushed-out requests. **On the fast path that breaks rule 1, the fingerprints must differ.** Stories produced by the model also pass against the real code | weeks 5 to 7 |
 | **4. Kill it** | A Pod is killed in the middle of an answer, and the answer finishes | 100 kills without a grace period, each after the first token and before the last, with both Pods having written part of the answer. 100 identical answers and fingerprints, at temperature 0 and at 0.8 with a seed. A version that starts counting positions again after the hand-over must fail | weeks 8 to 9 |
 | **5. The price, and others** | Speed on the safe path and on the fast one, and the tool's table for one more server | Every number links to a run | weeks 10 to 11 |
@@ -120,7 +122,7 @@ Different parts need different kinds of checking. This is the main thing to lear
 | Who may use which block of memory | **A model**, [specs/blocks.qnt](../specs/blocks.qnt): the checker tries every order of events within a small size. It passes as written and catches three planted mistakes. Then the stories it produces are replayed against the real Go code | A full proof exists elsewhere (Vosti). It would take most of the project |
 | Carrying on after a kill | **A second, smaller model**, written in milestone 4: what the reader has received is always the beginning of the full answer, with nothing lost or doubled. Then 100 real kills | The same |
 | The sums | **Testing, bit for bit**, over many group sizes, with one version that must fail | The proof tools we looked at cannot reason about this kind of rounding in Go |
-| The engine as a whole | **An outside reference**: a well-known library must give the same tokens | |
+| The engine as a whole | **An outside reference**: a well-known library must give the same tokens, and nearly the same step values | |
 
 **What this does not show:** a pass means "no difference in these situations, for this model, on this type of
 processor". We write it that way every time.
@@ -151,7 +153,7 @@ every option of other servers, or proving the sums correct.
 
 | Risk | What we do |
 |---|---|
-| The engine is too slow in Go. A quick test of the main sum suggests about 40 tokens a second on one core (spike, an estimate) | If a real answer is under 10 tokens a second in milestone 2, stop and decide about Rust |
+| The engine is too slow in Go. A quick test of the main sum suggests about 40 tokens a second on one core (spike, an estimate) | If a real answer is under 10 tokens a second in milestone 2, stop and decide about Rust. Measured like this: the 16 reference questions one after the other, 64 tokens each, one thread, on this M1 Pro with nothing else running and the load written beside it. Speed is all 1,024 tokens written divided by the 16 times added up, each from sending the question to its last token, so reading the question counts. The speed after the first token and the speed with 4 threads are reported too, but do not decide |
 | 135M is a toy model and larger ones behave differently | Run the tool on one larger model too, as part of milestone 1 |
 | Others get there first; nine close projects appeared since October | Check again before each milestone. If one covers our part, use it and move on to the next |
 | Different types of processor give different answers | Measure Mac against GitHub's Intel or AMD runner in milestone 3, and publish either way |
