@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -21,30 +22,49 @@ const (
 	// A real server takes some milliseconds for a call. Without that the speed
 	// of this one would be the noise of the network.
 	callCost = 2 * time.Millisecond
-	// A call for a stream takes longer: a test that kills the server in the
-	// middle of an answer needs time to do it, also on a busy machine.
-	streamCallCost = 8 * time.Millisecond
 	// Requests sent together do not arrive together. An idle server waits until
 	// none has arrived for this long, so that they share their first call.
 	gatherPause = 20 * time.Millisecond
+	// Before the last token of a stream, so that a test has time to kill the
+	// server in the middle of it, also on a busy machine.
+	lastTokenPause = 2 * time.Second
 )
 
 // server drives the scheduler and puts it behind HTTP.
 type server struct {
-	options Options
-	start   string // the start mark, another one after every start
-	arrived chan struct{}
+	options   Options
+	starts    int    // of a server in this state folder, this one included
+	afterKill bool   // the server before this one ended in the middle of an answer
+	start     string // the start mark, another one after every start
+	arrived   chan struct{}
 
 	mu      sync.Mutex // guards all below
-	core    core
+	core    *core
 	working bool // a goroutine is making calls
 }
 
-// New gives a server that has just started. It does not lie yet, so Lie must be
-// empty or "none".
+// New gives a server that has just started. An empty lie is "none".
 func New(o Options) (http.Handler, error) {
-	if o.Lie != "" && o.Lie != "none" {
-		return nil, fmt.Errorf("starting the fake server: there is no lie %q", o.Lie)
+	s, err := newServer(o)
+	if err != nil {
+		return nil, err
+	}
+	writeLog(o.Log, s.core.logged(logLines(o)))
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", s.health)
+	mux.HandleFunc("GET /metrics", s.metrics)
+	mux.HandleFunc("POST /completion", s.completion)
+	return mux, nil
+}
+
+func newServer(o Options) (*server, error) {
+	if o.Lie == "" {
+		o.Lie = "none"
+	}
+	lie, known := lies[o.Lie]
+	if !known {
+		return nil, fmt.Errorf("starting the fake server: there is no lie %q, only %s",
+			o.Lie, strings.Join(Lies(), ", "))
 	}
 	if o.Slots < 1 || o.Memory < 1 || o.Limit < 1 {
 		return nil, fmt.Errorf("starting the fake server: slots %d, memory %d and limit %d must each be 1 or more",
@@ -57,18 +77,20 @@ func New(o Options) (http.Handler, error) {
 	if err != nil {
 		return nil, fmt.Errorf("starting the fake server: %w", err)
 	}
-	s := &server{
-		options: o,
-		start:   fmt.Sprint(starts),
-		arrived: make(chan struct{}, 1),
-		core:    core{slots: o.Slots, memory: o.Memory, limit: o.Limit},
+	afterKill, err := takeMark(o.State)
+	if err != nil {
+		return nil, fmt.Errorf("starting the fake server: %w", err)
 	}
-	writeLog(o.Log, o)
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", health)
-	mux.HandleFunc("GET /metrics", s.metrics)
-	mux.HandleFunc("POST /completion", s.completion)
-	return mux, nil
+	s := &server{
+		options:   o,
+		starts:    starts,
+		afterKill: afterKill,
+		start:     fmt.Sprint(starts),
+		arrived:   make(chan struct{}, 1),
+		core:      newCore(o.Slots, o.Memory, o.Limit),
+	}
+	lie(s)
+	return s, nil
 }
 
 func (s *server) submit(r *request) {
@@ -128,12 +150,7 @@ func (s *server) gather() {
 func (s *server) call() (cost time.Duration, more bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cost = callCost
-	for _, r := range s.core.running {
-		if r.stream {
-			cost = streamCallCost
-		}
-	}
+	cost = s.core.cost(callCost)
 	got := s.core.turn()
 	// Before the tokens leave: whoever has the last one may kill the server, and
 	// the mark must not say that this happened in the middle of an answer.
@@ -142,6 +159,11 @@ func (s *server) call() (cost time.Duration, more bool) {
 		r.out <- r.tokens[len(r.tokens)-1]
 		if r.done() {
 			close(r.out)
+		}
+	}
+	for _, r := range s.core.running {
+		if r.stream && r.want-len(r.answer()) == 1 { // the next call ends it
+			cost += lastTokenPause
 		}
 	}
 	s.working = s.core.hasWork()

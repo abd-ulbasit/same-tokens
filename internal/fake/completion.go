@@ -11,8 +11,13 @@ import (
 	"slices"
 )
 
-func health(w http.ResponseWriter, _ *http.Request) {
+func (s *server) health(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	if status := s.core.health; status != http.StatusOK {
+		w.WriteHeader(status)
+		io.WriteString(w, `{"error":{"code":503,"message":"Loading model","type":"unavailable_error"}}`)
+		return
+	}
 	io.WriteString(w, `{"status":"ok"}`)
 }
 
@@ -79,9 +84,9 @@ func (s *server) completion(w http.ResponseWriter, hr *http.Request) {
 		})
 		return
 	}
-	r := newRequest(q.Prompt, q.Predict)
+	r := newRequest(q.Prompt, s.core.length(q.Predict))
 	r.stream = q.Stream
-	s.submit(r)
+	s.core.accept(s, r)
 	defer s.cancel(r) // does nothing when the answer is complete
 	if q.Stream {
 		s.stream(w, hr, r)
@@ -103,29 +108,34 @@ func (s *server) completion(w http.ResponseWriter, hr *http.Request) {
 // stream sends one event for each token, and a final one without tokens.
 func (s *server) stream(w http.ResponseWriter, hr *http.Request, r *request) {
 	w.Header().Set("Content-Type", "text/event-stream")
+	out := s.core.events(func(e reply) { send(w, e) })
 	for count := 0; count < r.want; {
 		select {
 		case token := <-r.out:
 			count++
 			e := finished(r, []int{token}, count)
 			e.Stop = false
-			send(w, e)
+			out(e)
 		case <-hr.Context().Done():
 			return
 		}
 	}
-	send(w, finished(r, []int{}, r.want))
+	out(finished(r, []int{}, r.want))
 }
 
 // finished is the reply that carries tokens when count tokens have been written.
 func finished(r *request, tokens []int, count int) reply {
 	content := ""
-	for _, t := range tokens {
+	for i, t := range tokens {
+		if count-len(tokens)+i+1 == r.textAt {
+			t = r.textOf
+		}
 		content += text(t)
 	}
 	return reply{
 		Content: content, Tokens: tokens, Stop: true,
 		Predicted: count,
+		Timings:   timings{CacheN: r.cached},
 	}
 }
 

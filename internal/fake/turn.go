@@ -29,6 +29,7 @@ func (c *core) turn() []*request {
 			}
 		}
 	}
+	c.called(c)
 	for _, r := range got {
 		if r.done() {
 			c.drop(r)
@@ -56,7 +57,8 @@ func (c *core) makeRoom() {
 
 func (c *core) pushOut(r *request) {
 	c.pushed++
-	c.lost += r.inMemory
+	c.lost += c.lose(r)
+	r.pushes++
 	r.inMemory = 0
 }
 
@@ -100,6 +102,6 @@ func (c *core) calculate(r *request) bool {
 	if r.inMemory < len(r.tokens) {
 		return false
 	}
-	r.tokens = append(r.tokens, next(r.tokens))
+	r.tokens = append(r.tokens, c.write(c, r))
 	return true
 }

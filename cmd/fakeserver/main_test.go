@@ -3,20 +3,36 @@ package main
 import (
 	"bufio"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // The test binary is also the server: started with this variable it runs main.
 const asServer = "FAKESERVER_UNDER_TEST"
 
+// With this one too, the server ends when its standard input does: when the test
+// that holds the other end is gone, however it went, Ctrl-C and -timeout too.
+const endsWithInput = "FAKESERVER_ENDS_WITH_ITS_INPUT"
+
 func TestMain(m *testing.M) {
 	if os.Getenv(asServer) != "" {
+		// The second process of the lie survives must not: it waits on its own
+		// input for the server to end, and then ends by itself.
+		if os.Getenv(endsWithInput) != "" && !slices.Contains(os.Args, "-ghost") {
+			go func() {
+				io.Copy(io.Discard, os.Stdin)
+				os.Exit(7)
+			}()
+		}
 		main()
 		return
 	}
@@ -24,15 +40,20 @@ func TestMain(m *testing.M) {
 }
 
 type process struct {
-	cmd *exec.Cmd
-	url string
+	cmd   *exec.Cmd
+	url   string
+	ghost int // the id of the process outside the group, 0 for none
 }
 
 // start runs the server on a free port and waits for the line that names it.
 func start(t *testing.T, args ...string) process {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], append(args, "--port", "0")...)
-	cmd.Env = append(os.Environ(), asServer+"=1")
+	cmd.Env = append(os.Environ(), asServer+"=1", endsWithInput+"=1")
+	if _, err := cmd.StdinPipe(); err != nil { // closed by Wait, or with this process
+		t.Fatal(err)
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	log, err := cmd.StderrPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -45,10 +66,14 @@ func start(t *testing.T, args ...string) process {
 		cmd.Wait()
 	})
 	lines := bufio.NewScanner(log)
+	ghost := 0
 	for lines.Scan() {
+		if _, id, ok := strings.Cut(lines.Text(), ghostLine); ok {
+			ghost, _ = strconv.Atoi(id)
+		}
 		if _, url, ok := strings.Cut(lines.Text(), "listening on "); ok {
 			go io.Copy(io.Discard, log)
-			return process{cmd, url}
+			return process{cmd, url, ghost}
 		}
 	}
 	t.Fatal("the server ended before it listened")
@@ -104,6 +129,24 @@ func TestKilledInTheMiddle(t *testing.T) {
 	}
 }
 
+func TestEndsWithItsInput(t *testing.T) {
+	cmd := exec.Command(os.Args[0], "-state", t.TempDir(), "--port", "0")
+	cmd.Env = append(os.Environ(), asServer+"=1", endsWithInput+"=1")
+	input, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer cmd.Process.Kill()
+	input.Close()
+	cmd.Wait()
+	if code := cmd.ProcessState.ExitCode(); code != 7 {
+		t.Errorf("ended with %v", cmd.ProcessState)
+	}
+}
+
 func TestBadCommandLines(t *testing.T) {
 	state := t.TempDir()
 	for name, args := range map[string][]string{
@@ -116,5 +159,86 @@ func TestBadCommandLines(t *testing.T) {
 		if err := run(args, io.Discard); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+}
+
+func TestDiesEarly(t *testing.T) {
+	p := start(t, "-state", t.TempDir(), "-lie", "dies-early")
+	rest, err := io.ReadAll(stream(t, p))
+	if events := 1 + strings.Count(string(rest), "data: "); events != 2 || strings.Contains(string(rest), `"stop":true`) {
+		t.Errorf("%d events (%v): %s", events, err, rest)
+	}
+	p.cmd.Wait()
+	// It ended by itself, by no signal.
+	if code := p.cmd.ProcessState.ExitCode(); code != 3 {
+		t.Errorf("ended with %v", p.cmd.ProcessState)
+	}
+	if _, err := http.Get(p.url + "/health"); err == nil {
+		t.Error("the port still answers")
+	}
+}
+
+// killGroup does what the tool does: signal 9 for the whole process group.
+func killGroup(t *testing.T, p process) {
+	t.Helper()
+	if err := syscall.Kill(-p.cmd.Process.Pid, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	p.cmd.Wait()
+}
+
+func TestSurvives(t *testing.T) {
+	p := start(t, "-state", t.TempDir(), "-lie", "survives")
+	if p.ghost == 0 {
+		t.Fatal("no process outside the group")
+	}
+	// Whatever happens, nothing is left running.
+	t.Cleanup(func() { syscall.Kill(p.ghost, syscall.SIGKILL) })
+	lines := stream(t, p)
+	killGroup(t, p)
+	if rest, _ := io.ReadAll(lines); strings.Contains(string(rest), `"stop":true`) {
+		t.Error("the stream was finished")
+	}
+	response, err := (&http.Client{Timeout: time.Minute}).Get(p.url + "/health")
+	if err != nil {
+		t.Fatalf("after the kill nobody answers: %v", err)
+	}
+	response.Body.Close()
+	if response.StatusCode != 200 {
+		t.Errorf("status %d", response.StatusCode)
+	}
+}
+
+// Without the lie nothing answers after the same kill.
+func TestAnHonestServerDoesNotSurvive(t *testing.T) {
+	p := start(t, "-state", t.TempDir())
+	killGroup(t, p)
+	if _, err := http.Get(p.url + "/health"); err == nil {
+		t.Error("the port still answers")
+	}
+}
+
+// The process that stays ends by itself, so a forgotten one does not pile up.
+func TestSurvivorEndsByItself(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := serveGhost(listener, strings.NewReader(""), 10*time.Millisecond); err != nil {
+		t.Error(err)
+	}
+	if _, err := http.Get("http://" + listener.Addr().String() + "/health"); err == nil {
+		t.Error("the port still answers")
+	}
+}
+
+func TestListAndUnknownLie(t *testing.T) {
+	out := &strings.Builder{}
+	if err := run([]string{"-list"}, out); err != nil || !strings.Contains(out.String(), "traffic-in-first-half\n") {
+		t.Errorf("%v: %q", err, out.String())
+	}
+	err := run([]string{"-state", t.TempDir(), "-lie", "nonsense"}, io.Discard)
+	if err == nil || !strings.Contains(err.Error(), "nonsense") {
+		t.Errorf("error %v", err)
 	}
 }
