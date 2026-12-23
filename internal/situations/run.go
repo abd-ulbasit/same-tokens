@@ -99,10 +99,14 @@ func (s *session) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return s.onServer(ctx, p.Memory, p.Limit, func(r *running) *string {
+	err = s.onServer(ctx, p.Memory, p.Limit, func(r *running) *string {
 		s.finished(ctx, r)
 		return s.lastProblem()
 	})
+	if err != nil {
+		return err
+	}
+	return s.kills(ctx)
 }
 
 // lastProblem is the Problem of the newest run.
