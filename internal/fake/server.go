@@ -1,0 +1,153 @@
+package fake
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"sync"
+	"time"
+)
+
+// Options say how a fake server behaves.
+type Options struct {
+	Lie                  string
+	Slots, Memory, Limit int
+	State                string // folder that outlives the process
+	Log                  io.Writer
+}
+
+const (
+	// A real server takes some milliseconds for a call. Without that the speed
+	// of this one would be the noise of the network.
+	callCost = 2 * time.Millisecond
+	// A call for a stream takes longer: a test that kills the server in the
+	// middle of an answer needs time to do it, also on a busy machine.
+	streamCallCost = 8 * time.Millisecond
+	// Requests sent together do not arrive together. An idle server waits until
+	// none has arrived for this long, so that they share their first call.
+	gatherPause = 20 * time.Millisecond
+)
+
+// server drives the scheduler and puts it behind HTTP.
+type server struct {
+	options Options
+	start   string // the start mark, another one after every start
+	arrived chan struct{}
+
+	mu      sync.Mutex // guards all below
+	core    core
+	working bool // a goroutine is making calls
+}
+
+// New gives a server that has just started.
+func New(o Options) (http.Handler, error) {
+	if o.Slots < 1 || o.Memory < 1 || o.Limit < 1 {
+		return nil, fmt.Errorf("starting the fake server: slots %d, memory %d and limit %d must each be 1 or more",
+			o.Slots, o.Memory, o.Limit)
+	}
+	if o.State == "" || o.Log == nil {
+		return nil, errors.New("starting the fake server: it needs a state folder and a log")
+	}
+	starts, err := countStart(o.State)
+	if err != nil {
+		return nil, fmt.Errorf("starting the fake server: %w", err)
+	}
+	s := &server{
+		options: o,
+		start:   fmt.Sprint(starts),
+		arrived: make(chan struct{}, 1),
+		core:    core{slots: o.Slots, memory: o.Memory, limit: o.Limit},
+	}
+	writeLog(o.Log, o)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", health)
+	mux.HandleFunc("GET /metrics", s.metrics)
+	mux.HandleFunc("POST /completion", s.completion)
+	return mux, nil
+}
+
+func (s *server) submit(r *request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.core.add(r)
+	select {
+	case s.arrived <- struct{}{}:
+	default: // a signal is already waiting
+	}
+	if !s.working {
+		s.working = true
+		go s.work()
+	}
+}
+
+func (s *server) cancel(r *request) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.core.drop(r)
+	s.mark()
+}
+
+// work makes calls until no request is left.
+func (s *server) work() {
+	s.gather()
+	for {
+		cost, more := s.call()
+		if !more {
+			return
+		}
+		time.Sleep(cost)
+	}
+}
+
+// gather waits for requests that are about to arrive.
+func (s *server) gather() {
+	quiet := time.NewTimer(gatherPause)
+	defer quiet.Stop()
+	for {
+		s.mu.Lock()
+		full := len(s.core.waiting)+len(s.core.running) >= s.core.slots
+		s.mu.Unlock()
+		if full {
+			return
+		}
+		select {
+		case <-s.arrived:
+			quiet.Reset(gatherPause)
+		case <-quiet.C:
+			return
+		}
+	}
+}
+
+// call makes one call and hands each new token to its request.
+func (s *server) call() (cost time.Duration, more bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cost = callCost
+	for _, r := range s.core.running {
+		if r.stream {
+			cost = streamCallCost
+		}
+	}
+	got := s.core.turn()
+	// Before the tokens leave: whoever has the last one may kill the server, and
+	// the mark must not say that this happened in the middle of an answer.
+	s.mark()
+	for _, r := range got {
+		r.out <- r.tokens[len(r.tokens)-1]
+		if r.done() {
+			close(r.out)
+		}
+	}
+	s.working = s.core.hasWork()
+	return cost, s.working
+}
+
+// mark keeps the mark in the state folder while an answer is in progress.
+func (s *server) mark() {
+	if err := setMark(s.options.State, len(s.core.running) > 0); err != nil {
+		// A server that cannot keep its state would mislead the next test.
+		panic(fmt.Sprintf("fake server: %v", err))
+	}
+}
