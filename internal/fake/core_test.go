@@ -143,7 +143,7 @@ func TestScheduler(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c := &core{slots: tc.slots, memory: tc.memory, limit: tc.limit}
+			c := newCore(tc.slots, tc.memory, tc.limit)
 			var all []*request
 			for _, q := range asked {
 				all = append(all, newRequest(q, length))
@@ -178,7 +178,7 @@ func TestSchedulerRandomOrders(t *testing.T) {
 	t.Logf("seed %d", seed)
 	for round := range 400 {
 		rng := rand.New(rand.NewPCG(seed, uint64(round)))
-		c := &core{slots: 1 + rng.IntN(5), memory: 30 + rng.IntN(100), limit: 1 + rng.IntN(8)}
+		c := newCore(1+rng.IntN(5), 30+rng.IntN(100), 1+rng.IntN(8))
 		asked := questions(2+rng.IntN(8), 6)
 		var all, live []*request
 		var count seen
@@ -230,7 +230,7 @@ func TestSchedulerRandomOrders(t *testing.T) {
 
 // A request that is dropped before it has a slot never gets one.
 func TestDropWhileWaiting(t *testing.T) {
-	c := &core{slots: 1, memory: 100, limit: 8}
+	c := newCore(1, 100, 8)
 	first, second, third := newRequest([]int{1}, 4), newRequest([]int{2}, 4), newRequest([]int{3}, 4)
 	for _, r := range []*request{first, second, third} {
 		c.add(r)
@@ -248,7 +248,7 @@ func TestDropWhileWaiting(t *testing.T) {
 // A younger question does not go ahead of an older one that is waiting for room,
 // also when the younger one would fit. The older one could wait for ever.
 func TestNoOvertaking(t *testing.T) {
-	c := &core{slots: 3, memory: 13, limit: 8}
+	c := newCore(3, 13, 8)
 	first := newRequest([]int{1}, 10)
 	long := newRequest(make([]int, 12), 1) // it needs 13, and 12 are free beside first
 	short := newRequest([]int{2}, 2)
@@ -269,7 +269,7 @@ func TestNoOvertaking(t *testing.T) {
 // Two answers of 4 tokens to questions of 1 hold 8 tokens at their largest.
 func TestMemoryThatIsJustEnough(t *testing.T) {
 	for memory, pushes := range map[int]bool{8: false, 7: true} {
-		c := &core{slots: 2, memory: memory, limit: 8}
+		c := newCore(2, memory, 8)
 		c.add(newRequest([]int{1}, 4))
 		c.add(newRequest([]int{2}, 4))
 		for c.hasWork() {

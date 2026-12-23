@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 )
 
 type metric struct {
@@ -21,27 +22,29 @@ func (c counters) metrics() []metric {
 	count := func(name string, n int) metric { return metric{name, "counter", float64(n)} }
 	return []metric{
 		count("prompt_tokens_total", c.read),
-		count("prompt_tokens_cached_total", 0), // it has no prompt cache
+		count("prompt_tokens_cached_total", c.cached),
 		count("tokens_predicted_total", c.written),
 		count("n_decode_total", c.calls),
 		count("kv_preemptions_total", c.pushed),
 		count("kv_preempted_tokens_total", c.lost),
-		count("spec_decode_num_drafts_total", 0), // it never guesses ahead
+		count("spec_decode_num_drafts_total", c.drafts),
 		{"n_busy_slots_per_decode", "gauge", busy},
 	}
 }
 
 func (s *server) metrics(w http.ResponseWriter, _ *http.Request) {
 	s.mu.Lock()
-	all := s.core.metrics()
-	s.mu.Unlock()
+	all := s.core.report(s.core.counters.metrics())
 	w.Header().Set("Process-Start-Time-Unix", s.start)
+	s.mu.Unlock()
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	writeMetrics(w, all)
 }
 
 func writeMetrics(w io.Writer, all []metric) {
 	for _, m := range all {
-		fmt.Fprintf(w, "# TYPE llamacpp:%s %s\nllamacpp:%s %v\n", m.name, m.kind, m.name, m.value)
+		// Written in full: llama.cpp writes no exponent, and the tool takes none.
+		value := strconv.FormatFloat(m.value, 'f', -1, 64)
+		fmt.Fprintf(w, "# TYPE llamacpp:%s %s\nllamacpp:%s %s\n", m.name, m.kind, m.name, value)
 	}
 }
