@@ -7,7 +7,7 @@ export UV_PYTHON_PREFERENCE := only-managed
 UV := uv run --project reference --locked
 TOOL := $(UV) --only-group check
 
-.PHONY: help check check-go mutants check-shell check-python check-text check-tokens specs reference reference-write
+.PHONY: help check check-go mutants check-shell check-python check-text check-tokens specs reference reference-write gate
 
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
@@ -17,9 +17,9 @@ check: check-go check-shell check-python check-text check-tokens ## all the chea
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
 
-mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time
+mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time (PACKAGE=folder for one)
 	scripts/check-go-test.sh
-	scripts/mutants.sh
+	scripts/mutants.sh $(PACKAGE)
 
 check-shell: ## shellcheck every shell script
 	$(TOOL) shellcheck $$(git ls-files --cached --others --exclude-standard "*.sh")
@@ -33,6 +33,16 @@ check-text: ## no em dash, home path, email address or token in text files
 
 check-tokens: ## reference/tokens.json and questions/48.json are well formed
 	$(TOOL) python reference/reference.py form
+
+# A folder that is not there fails: the evidence is all three, those from the
+# runner and of the larger model too. Every check runs, so one call shows all.
+gate: ## are the results of milestone 1 complete, and the ones it asks for
+	@failed=0; \
+	go run ./cmd/gate milestone-1 results/mac || failed=1; \
+	go run ./cmd/gate evidence results/runner || failed=1; \
+	go run ./cmd/gate evidence results/larger || failed=1; \
+	go run ./cmd/gate tables results || failed=1; \
+	exit $$failed
 
 specs: ## check the model in specs/ (needs Java and Node)
 	specs/check.sh
