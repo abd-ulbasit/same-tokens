@@ -28,10 +28,6 @@ func runLie(t *testing.T, verb, name, limit string, e entry) (bench, result) {
 	if e.oneCut {
 		more = append(more, "-cuts", strconv.Itoa(firstCut))
 	}
-	if e.noRun {
-		// Longer answers, so that a round is long beside what a busy machine adds.
-		more = append(more, "-length", "128")
-	}
 	// The ghosts of the lie survives are outside what the tool can kill.
 	t.Cleanup(func() { endGhosts(b) })
 	return b, b.call(append(b.args(verb, "out.json", more...), "-lie", name)...)
