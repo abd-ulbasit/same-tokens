@@ -45,10 +45,17 @@ func printed(t *testing.T, h record.Head, rows []judge.Row, p *judge.Price) stri
 // The rows of the saved tables come from judge, so that each table is one that
 // can occur.
 func TestSavedTables(t *testing.T) {
-	apart, control, unasked := small(1), small(512), small(512)
+	apart, control, alone, mixed := small(1), small(512), small(512), small(512)
 	control.Runs[1].Answers[0].Tokens = []int{10, 11, 99, 13}
-	unasked.Runs[0].After.Read++
-	unasked.Runs = append(unasked.Runs, record.Run{Situation: "a situation with a very long name that nobody asked for"})
+	alone.Runs[0].After.Read++
+	// A different thing is wrong with each situation. The runs stand in the order
+	// of small: alone twice, together twice, too little memory, finished twice.
+	mixed.Runs[2].Answers[0].Cached = 2
+	mixed.Runs[3].After.Calls = mixed.Runs[3].Before.Calls + 12
+	mixed.Runs[4].After.Pushed, mixed.Runs[4].After.Lost = 0, 0
+	mixed.Runs[5].Problem = "time limit of 10m0s for one answer"
+	mixed.Runs[6].After.Read++
+	mixed.Kills[0].Signal = 0
 	for _, c := range []struct {
 		file   string
 		record record.Record
@@ -58,7 +65,8 @@ func TestSavedTables(t *testing.T) {
 		{"one", apart, price()},
 		{"noisy", apart, refusedPrice()},
 		{"control", control, nil},
-		{"refused", unasked, nil},
+		{"alone", alone, nil},
+		{"refused", mixed, nil},
 	} {
 		got := printed(t, c.record.Head, judge.Table(c.record), c.price)
 		path := filepath.Join("testdata", c.file+".txt")

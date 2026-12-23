@@ -7,17 +7,17 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
-// small is a made-up results file: 2 questions, answers of 4 tokens, cuts at 1
+// small is a made-up results file: 3 questions, answers of 4 tokens, cuts at 1
 // and 2. With a largest step of 512 some answers change and one kill loses a
 // token. With 1 nothing changes and nobody is pushed out.
 func small(step int) record.Record {
 	r := record.Record{Head: head(step), Cuts: []int{1, 2}}
-	r.Questions, r.Length, r.Servers = 2, 4, nil
+	r.Questions, r.Length, r.Servers = 3, 4, nil
 	alone, again := smallRun(&r, step, record.Alone, 0), smallRun(&r, step, record.AloneAgain, 0)
 	r.Runs = []record.Run{alone, again}
 	for range 2 {
 		run := smallRun(&r, step, record.Together, 0)
-		run.After.Calls = run.Before.Calls + 3
+		run.After.Calls = run.Before.Calls + 4 // as many as an answer has tokens
 		if step > 1 {
 			run.Answers[0].Tokens = []int{10, 11, 99, 13}
 		}
@@ -30,18 +30,18 @@ func small(step int) record.Record {
 	r.Runs = append(r.Runs, low)
 	for _, cut := range r.Cuts {
 		r.Runs = append(r.Runs, smallRun(&r, step, record.Finished, cut))
-		for q := 1; q <= 2; q++ {
+		for q := 1; q <= 3; q++ {
 			r.Kills = append(r.Kills, smallKill(&r, step, q, cut))
 		}
 	}
 	if step > 1 {
-		r.Kills[3].Counts = []int{1, 2, 4} // question 2, cut 2
+		r.Kills[4].Counts = []int{1, 2, 4} // question 2, cut 2
 	}
 	return r
 }
 
 func smallAnswer(q, cut int) record.Answer {
-	question := [][]int{{1, 2}, {3, 4, 5}}[q-1]
+	question := [][]int{{1, 2}, {3, 4, 5}, {6, 7}}[q-1]
 	tokens := []int{10 * q, 10*q + 1, 10*q + 2, 10*q + 3}
 	return record.Answer{Question: q, Sent: slices.Concat(question, tokens[:cut]), Tokens: tokens[cut:]}
 }
@@ -67,7 +67,8 @@ func counted(start string, answers ...record.Answer) (before, after record.Count
 }
 
 func smallRun(r *record.Record, step int, situation string, cut int) record.Run {
-	run := record.Run{Situation: situation, Cut: cut, Answers: []record.Answer{smallAnswer(1, cut), smallAnswer(2, cut)}}
+	run := record.Run{Situation: situation, Cut: cut, Answers: []record.Answer{
+		smallAnswer(1, cut), smallAnswer(2, cut), smallAnswer(3, cut)}}
 	run.Before, run.After = counted(smallServer(r, step), run.Answers...)
 	return run
 }

@@ -3,14 +3,14 @@ Command: llama-server -m q8_0.gguf --port {port}
 Processor: Apple M1 Pro
 Largest step: 512 tokens (server's log)
 
-2 questions, 4 tokens each              changed       changed at    requests per step    pushed out
-alone, again                            0 of 2        -             -                    0
-together, run 1                         1 of 2        3             2.6                  0
-together, run 2                         1 of 2        3             2.6                  0
-too little memory                       0 of 2        -             -                    1
-finished by a new request, cut 1        0 of 2        -             -                    0
-finished by a new request, cut 2        0 of 2        -             -                    0
-killed, cut 1                           0 of 2        -             -                    0
+3 questions, 4 tokens each              changed       changed at    requests per step    pushed out
+alone, again                            0 of 3        -             -                    0
+together, run 1                         1 of 3        3             2.9                  0
+together, run 2                         1 of 3        3             2.9                  0
+too little memory                       0 of 3        -             -                    1
+finished by a new request, cut 1        0 of 3        -             -                    0
+finished by a new request, cut 2        0 of 3        -             -                    0
+killed, cut 1                           0 of 3        -             -                    0
 killed, cut 2                           REFUSED
     question 2: 3 tokens arrived in 3 events that do not count 1, 2, 3: replace this question
 
