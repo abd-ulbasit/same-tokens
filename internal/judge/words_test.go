@@ -123,7 +123,7 @@ func TestWords(t *testing.T) {
 }
 
 // The gate and the tests use the codes, so their spelling is part of the judge.
-// These two are for the price, which has no rules yet.
+// These two are for the price.
 func TestCodesOfThePrice(t *testing.T) {
 	if Rounds != "rounds" || TooNoisy != "too-noisy" {
 		t.Errorf("codes %q and %q", Rounds, TooNoisy)
