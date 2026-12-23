@@ -51,7 +51,7 @@ func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) err
 		printRow(&out, row)
 	}
 	if price != nil {
-		printPrice(&out, *price)
+		out.WriteString(PriceLines(*price))
 	}
 	out.WriteByte('\n')
 	killed := func(r judge.Row) bool { return r.Name == record.Killed && !isRefused(r.Code, r.Refused) }
@@ -125,14 +125,16 @@ func printRefused(out *bytes.Buffer, name string, code judge.Code, words string)
 	fmt.Fprintf(out, "%-*sREFUSED\n    %s\n", nameWidth, fitName(out, name), plain(words))
 }
 
-// printPrice words every ratio alike, above 1 or below it. The ends of the
-// range are rounded outwards, so that it never looks narrower than it is.
-func printPrice(out *bytes.Buffer, p judge.Price) {
+// PriceLines words the price as it stands under a table, or its refusal. Every
+// ratio is worded alike, above 1 or below it. The ends of the range are rounded
+// outwards, so that it never looks narrower than it is.
+func PriceLines(p judge.Price) string {
 	const name = "speed with 1 token per step"
 	if isRefused(p.Code, p.Refused) {
-		printRefused(out, name, p.Code, p.Refused)
-		return
+		var out bytes.Buffer
+		printRefused(&out, name, p.Code, p.Refused)
+		return out.String()
 	}
 	low, high := math.Floor(p.Low*100)/100, math.Ceil(p.High*100)/100
-	fmt.Fprintf(out, "%s: normal is %.2f times as fast (%.2f to %.2f)\n", name, p.Ratio, low, high)
+	return fmt.Sprintf("%s: normal is %.2f times as fast (%.2f to %.2f)\n", name, p.Ratio, low, high)
 }
