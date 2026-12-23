@@ -57,8 +57,8 @@ type entry struct {
 	speed *speed
 	// noRun is for the lies that are about the speed alone.
 	noRun bool
-	text         string // every refusal holds this
-	note         bool   // the note about killed rows is under the table
+	text  string // every refusal holds this
+	note  bool   // the note about killed rows is under the table
 	// oneCut leaves out the second cut, where each kill takes seconds.
 	oneCut bool
 	flags  []string
