@@ -20,8 +20,9 @@ cat >"$tmp/tool" <<'TOOL'
 echo "$*" >>"$CALLS"
 if [[ -e $CODES/wait ]]; then # says it is up, waits to be told to end, takes a while; more TERMs change nothing
   lost=${LOST:-0} # so many TERMs are lost before
-  trap '((lost-- > 0)) || { trap "" TERM; kill $!; sleep 1; echo ended >>"$CODES/got"; exit 2; }' TERM
-  sleep 20 >/dev/null 2>&1 &
+  trap '((lost-- > 0)) || { trap "" TERM; kill -9 $!; sleep 1; echo ended >>"$CODES/got"; exit 2; }' TERM
+  trap : HUP # as the real tool, it outlives a signal to everything, and so does what it started
+  (trap '' TERM HUP && exec sleep 20) >/dev/null 2>&1 &
   echo $$ >"$CODES/up"
   while kill -0 $! 2>/dev/null; do wait $!; done
   exit 0
@@ -172,7 +173,8 @@ awake= && read -r -t 10 -u 9 awake || true
 is "a Mac is kept awake while the script runs" grep -qE '^-i -w [0-9]+$' <<<"$awake"
 is "and writes to results/mac" test -f "$repo/results/mac/q8_0-one.json"
 
-# signalled SIGNAL: sends it to the script, and only to it, while the tool is at work.
+# signalled SIGNAL [group]: sends it while the tool is at work, to the script alone, or as an impatient reader
+# does with Ctrl-C: several times, and to everything the script has started.
 signalled() {
   fresh && touch "$CODES/wait" && mkfifo "$CODES/up"
   set -m # without it a background script starts with INT ignored
@@ -181,6 +183,9 @@ signalled() {
   set +m
   read -r toolpid <"$CODES/up"
   kill "-$1" "$script"
+  if [[ ${2:-} == group ]]; then
+    for _ in 1 2 3 4 5; do sleep 0.3 && kill "-$1" -- "-$script" 2>/dev/null || :; done
+  fi
   status=0 && wait "$script" || status=$?
   alive=no
   ! kill -0 "$toolpid" 2>/dev/null || { alive=yes && kill "$toolpid"; } # one that was left behind
@@ -192,6 +197,8 @@ for signal in TERM INT HUP; do
   is "$signal to the script ends the tool before the script ends" test "$alive $(cat "$CODES/got")" = "no ended"
   is "and the script ends with 2, after that one run" test "$status $(grep -c . "$CALLS")" = "2 1"
   is "and leaves no table" test ! -e "$out/q8_0-normal.txt"
+  LOST=2 signalled $signal group
+  is "$signal again and again ends neither of them early" test "$status $alive $(cat "$CODES/got")" = "2 no ended"
 done
 LOST=2 signalled TERM
 is "TERM is sent again until the tool has gone" test "$status $alive $(cat "$CODES/got")" = "2 no ended"

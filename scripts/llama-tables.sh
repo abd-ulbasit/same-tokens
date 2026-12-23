@@ -72,7 +72,7 @@ pid='' halted=''
 halt() {
   halted=1
   # Until it has gone: a child that was only just forked still has this trap, and loses a signal.
-  while [[ -n $pid ]] && kill -TERM "$pid" 2>/dev/null; do sleep 1; done
+  while [[ -n $pid ]] && kill -TERM "$pid" 2>/dev/null; do sleep 1 || :; done
 }
 trap halt INT TERM HUP
 unhalted() { [[ -z $halted ]] || stop "stopped by a signal."; }
