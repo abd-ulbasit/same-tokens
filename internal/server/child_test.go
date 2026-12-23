@@ -53,6 +53,15 @@ func child(role string, args []string) {
 		spawn(&syscall.SysProcAttr{}, []string{"listen", args[0], args[1]})
 		for !answers(args[1]) {
 		}
+	case "idle": // PIDS PORT: a server that never listens
+		note(args[0])
+		stay()
+	case "claim": // PORT: says whether this process could claim it
+		port, err := strconv.Atoi(args[0])
+		must(err)
+		pickPort = func() int { return port }
+		_, _, err = claimPort()
+		fmt.Println(err == nil)
 	case "exit": // PORT CODE
 		code, err := strconv.Atoi(args[1])
 		must(err)
