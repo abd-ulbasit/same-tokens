@@ -1,10 +1,11 @@
-// Package server starts the server that the tool is testing, and kills it and
-// everything it started.
+// Package server starts the server that the tool is testing, lists the files it
+// is made of, and kills it and everything it started.
 //
-// It exists because the tool has to kill a server half way through an answer. If
-// it were wrong, a server left behind could answer in place of the one that was
-// "killed", or an answer could look as if it survived a kill that never
-// happened.
+// It exists because the tool has to kill a server half way through an answer,
+// and because a result has to say what exactly was running. If it were wrong, a
+// server left behind could answer in place of the one that was "killed", an
+// answer could look as if it survived a kill that never happened, or two results
+// could look like the same build and model when they are not.
 //
 // No server is left when the tool stops, whether that is Ctrl-C, SIGTERM, a
 // panic, an error path or even signal 9. Each server has guards for this, see

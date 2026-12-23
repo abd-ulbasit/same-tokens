@@ -1,9 +1,3 @@
-// Package server lists the files that make up the server that the tool is
-// testing: the program, the files its command names and the libraries beside it.
-//
-// It exists because a result has to say what exactly was running. If it were
-// wrong, the listed files could differ from the ones that ran, and two results
-// could look like the same build and model when they are not.
 package server
 
 import (
