@@ -1,0 +1,100 @@
+package situations
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/abd-ulbasit/same-tokens/internal/judge"
+	"github.com/abd-ulbasit/same-tokens/internal/record"
+)
+
+// llama.cpp can say it is ready before its log holds the settings.
+func TestAServerThatLogsItsSettingsLateCounts(t *testing.T) {
+	p, pids := fakePlan(t)
+	p.Command, p.Cuts = append(p.Command, "-lie", "late-log"), []int{8}
+	got, err := Run(context.Background(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noneLeft(t, pids)
+	for _, row := range judge.Table(got) {
+		if row.Name != record.Killed && row.Code != judge.Counts {
+			t.Errorf("%s: %q, %s", row.Name, row.Code, row.Refused)
+		}
+	}
+	for i, s := range got.Servers {
+		if s.LargestStep != 512 || !s.SharedMemory || s.Streams != 1 {
+			t.Errorf("server %d: %+v", i+1, s)
+		}
+	}
+}
+
+const someSettings = "llama_context: n_ubatch = 512\n"
+
+func logFile(t *testing.T, text string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "log")
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestALogWithoutItsLastSettingIsADoubt(t *testing.T) {
+	for _, c := range []struct {
+		name, log, want string
+		ends            bool
+	}{
+		{"never there", someSettings, "not done within 100ms", false},
+		{"half written", someSettings + "srv  server_run_i: model loaded", "not done within 100ms", false},
+		{"the server ends", someSettings, "the server ended", true},
+	} {
+		done := make(chan struct{})
+		r := &running{done: done}
+		limit := 100 * time.Millisecond
+		if c.ends {
+			limit = time.Hour
+			time.AfterFunc(50*time.Millisecond, func() { close(done) })
+		}
+		ctx, cancel := r.within(context.Background(), limit)
+		info, err := r.settings(ctx, logFile(t, c.log))
+		cancel()
+		if err == nil || !strings.Contains(err.Error(), `no line "model loaded"`) || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if info != (record.Server{}) {
+			t.Errorf("%s: settings from a log that is not complete: %+v", c.name, info)
+		}
+	}
+}
+
+// The log is read until the line is there, and a server that has ended has
+// written all it will: its log is read once more.
+func TestTheSettingsAreReadOnceTheLineIsThere(t *testing.T) {
+	path := logFile(t, someSettings)
+	r := &running{done: make(chan struct{})}
+	ctx, cancel := r.within(context.Background(), patience)
+	defer cancel()
+	time.AfterFunc(100*time.Millisecond, func() {
+		file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
+		if err == nil {
+			_, err = file.WriteString("llama_context: kv_unified = true\nsrv  server_run_i: model loaded\n")
+			file.Close()
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	if info, err := r.settings(ctx, path); err != nil || info.LargestStep != 512 || !info.SharedMemory {
+		t.Errorf("%+v, %v", info, err)
+	}
+	gone, cancelGone := context.WithCancel(context.Background())
+	cancelGone()
+	if info, err := r.settings(gone, path); err != nil || info.LargestStep != 512 {
+		t.Errorf("a complete log after the wait is over: %+v, %v", info, err)
+	}
+}
