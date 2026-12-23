@@ -19,6 +19,9 @@ func (s *server) health(w http.ResponseWriter, _ *http.Request) {
 		return
 	}
 	io.WriteString(w, `{"status":"ok"}`)
+	if wait := s.core.lateLog; wait > 0 {
+		s.lateLog.Do(func() { go writeLate(s.options.Log, s.core.logged(logLines(s.options)), wait) })
+	}
 }
 
 // question is the body of POST /completion. The pointers tell a field that was
