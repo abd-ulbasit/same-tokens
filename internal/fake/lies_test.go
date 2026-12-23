@@ -156,7 +156,7 @@ func TestWhereTheWrongTokenIs(t *testing.T) {
 		"wrong-first": 1, "wrong-middle": length / 2, "wrong-last": length, "same-text": length / 2,
 		"other-text": 0, "forgets-position": 0,
 	} {
-		f := serve(t, Options{Lie: lie})
+		f := serveHeld(t, Options{Lie: lie})
 		asked := questions(6, 5)
 		for run := range 2 { // the tool sends them together twice
 			answers := askAll(t, f, asked, length)
@@ -179,7 +179,7 @@ func TestTextLies(t *testing.T) {
 	asked := questions(6, 5)
 	for _, lie := range []string{"same-text", "other-text"} {
 		var apart []string
-		for i, a := range askAll(t, serve(t, Options{Lie: lie}), asked, short) {
+		for i, a := range askAll(t, serveHeld(t, Options{Lie: lie}), asked, short) {
 			right := ruleAnswer(asked[i], short)
 			for j, piece := range strings.Fields(a.Content) {
 				if piece == fmt.Sprintf("t%d", a.Tokens[j]) {

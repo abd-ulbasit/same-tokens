@@ -162,7 +162,7 @@ func look(t *testing.T, lie string, limit int, afterKill bool) seenOutside {
 		}
 	}
 	asked := questions(6, 5)
-	first := serve(t, Options{Lie: lie, State: state, Limit: limit})
+	first := serveHeld(t, Options{Lie: lie, State: state, Limit: limit})
 	response, err := http.Get(first.url + "/health")
 	if err != nil {
 		t.Fatal(err)
@@ -176,7 +176,7 @@ func look(t *testing.T, lie string, limit int, afterKill bool) seenOutside {
 	s.early(t, first, state)
 	s.together(t, first, "together", asked)
 
-	second := serve(t, Options{Lie: lie, State: state, Memory: 100, Limit: limit})
+	second := serveHeld(t, Options{Lie: lie, State: state, Memory: 100, Limit: limit})
 	_, s["second start mark"] = metrics(t, second)
 	s.together(t, second, "little memory", asked)
 	return s
