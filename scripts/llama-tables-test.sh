@@ -19,10 +19,11 @@ cat >"$tmp/tool" <<'TOOL'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
 if [[ -e $CODES/wait ]]; then # says it is up, waits to be told to end, takes a while; more TERMs change nothing
-  trap 'trap "" TERM; kill $!; sleep 1; echo ended >>"$CODES/got"; exit 2' TERM
+  lost=${LOST:-0} # so many TERMs are lost before
+  trap '((lost-- > 0)) || { trap "" TERM; kill $!; sleep 1; echo ended >>"$CODES/got"; exit 2; }' TERM
   sleep 20 >/dev/null 2>&1 &
   echo $$ >"$CODES/up"
-  wait
+  while kill -0 $! 2>/dev/null; do wait $!; done
   exit 0
 fi
 [[ -z ${SLOW:-} ]] || { sleep 3 >/dev/null 2>&1; touch "$CODES/ran-on"; }
@@ -192,6 +193,8 @@ for signal in TERM INT HUP; do
   is "and the script ends with 2, after that one run" test "$status $(grep -c . "$CALLS")" = "2 1"
   is "and leaves no table" test ! -e "$out/q8_0-normal.txt"
 done
+LOST=2 signalled TERM
+is "TERM is sent again until the tool has gone" test "$status $alive $(cat "$CODES/got")" = "2 no ended"
 
 # Outside a run of the tool: the script sends itself TERM before the first command that matches $AT, by a
 # trap that bash reads from BASH_ENV, which also notes every start of the tool.

@@ -71,8 +71,8 @@ rm -f "${mine[@]}" || stop "removing the old files failed"
 pid='' halted=''
 halt() {
   halted=1
-  # Twice: a child that was only just forked still has this trap, and loses a signal that comes at once.
-  [[ -z $pid ]] || { kill -TERM "$pid" && sleep 1 && kill -TERM "$pid"; } 2>/dev/null || :
+  # Until it has gone: a child that was only just forked still has this trap, and loses a signal.
+  while [[ -n $pid ]] && kill -TERM "$pid" 2>/dev/null; do sleep 1; done
 }
 trap halt INT TERM HUP
 unhalted() { [[ -z $halted ]] || stop "stopped by a signal."; }
