@@ -24,10 +24,12 @@ formats=("$@")
 ((${#formats[@]})) || formats=(q8_0 f16)
 
 server=.cache/llama/bin/llama-b13647/llama-server
-[[ -f $server ]] || stop "$server is not there: run 'make models'"
+# Without this, "make gate" after a run that never began looks like the gate of an own run.
+none="Nothing was run: any files in results/ are not from this run, maybe not from this machine."
+[[ -f $server ]] || stop "$server is not there: run 'make models'. $none"
 for format in "${formats[@]}"; do
   [[ $format == q8_0 || $format == f16 ]] || stop "there is no format '$format', only q8_0 and f16"
-  [[ -f .cache/gguf/$format.gguf ]] || stop ".cache/gguf/$format.gguf is not there: run 'make models'"
+  [[ -f .cache/gguf/$format.gguf ]] || stop ".cache/gguf/$format.gguf is not there: run 'make models'. $none"
 done
 
 case $(uname -s) in
@@ -61,10 +63,22 @@ for format in "${formats[@]}"; do
   fi
 done
 echo "Removing first, so that no old file passes for this run: ${mine[*]}"
-rm -f "${mine[@]}"
+rm -f "${mine[@]}" || stop "removing the old files failed"
+
+# A background job ignores Ctrl-C, and a TERM to this script alone would leave the tool and its server
+# running. So a signal is passed on to the tool as TERM, which makes it stop its server. A signal that was
+# ignored when the script started, as HUP under nohup, stays ignored.
+pid='' halted=''
+halt() {
+  halted=1
+  [[ -z $pid ]] || kill -TERM "$pid" 2>/dev/null || :
+}
+trap halt INT TERM HUP
+unhalted() { [[ -z $halted ]] || stop "stopped by a signal."; }
 
 tool=.cache/bin/sametokens
-mkdir -p "$out" .cache/bin
+made=.cache/made # the sum of each one-token file that was made here
+mkdir -p "$out" .cache/bin "$made/$out" || stop "making the folders for the results and the tool failed"
 go build -o "$tool" ./cmd/sametokens || stop "building the command failed"
 
 refused=0
@@ -72,9 +86,19 @@ refused=0
 keep() {
   local name=$1 file=$2 status=0
   shift 2
-  "$@" >"$file" || status=$?
-  if ((status > 1)); then
+  unhalted
+  "$@" >"$file" &
+  pid=$!
+  [[ -z $halted ]] || halt # the signal came before pid was known
+  while :; do # a trapped signal ends "wait" early, so wait until the tool has gone
+    status=0
+    wait "$pid" || status=$?
+    kill -0 "$pid" 2>/dev/null || break
+  done
+  pid=''
+  if [[ -n $halted ]] || ((status > 1)); then
     rm -f "$file"
+    unhalted
     stop "$name: the tool ended with $status. Stopped here."
   fi
   if ((status == 1)); then
@@ -91,8 +115,9 @@ measure() {
   # The results folders hold no speed.txt: the price goes under the one-token table. The gate knows the list.
   [[ $verb == run ]] || table=$logs/price.txt
   # Only the servers' logs: after a full disk the tool may have left a result in this folder.
-  rm -f "$logs"/price.txt "$logs"/server-*.log # the tool numbers them from 1 in every run
-  mkdir -p "$logs"
+  # The tool numbers the server logs from 1 in every run.
+  rm -f "$logs"/price.txt "$logs"/server-*.log || stop "removing the old logs in $logs failed"
+  mkdir -p "$logs" || stop "making $logs failed"
   echo "== $name, $(date +%H:%M:%S), load average: $(uptime | sed 's/.*averages*: //')"
   keep "$name" "$table" "$tool" "$verb" -o "$out/$name.json" -logs "$logs" -memory 4096 -length "$length" "$@" -- \
     "$server" -lv 4 -m ".cache/gguf/$format.gguf" --device none -ngl 0 -t 4 -np 8 -kvu -ub '{limit}' \
@@ -100,17 +125,26 @@ measure() {
 }
 
 for format in "${formats[@]}"; do
-  if [[ $what == tables ]]; then
+  if [[ $what == speed ]]; then
+    measure "$format" speed speed -limit 512
+  else
     measure "$format" normal run -limit 512 -low-memory 768 -cuts "$cuts"
     measure "$format" one run -limit 1 -low-memory 768 -cuts "$cuts"
-    continue
-  fi
-  measure "$format" speed speed -limit 512
-  if [[ -f $out/$format-one.json ]]; then
-    keep "$format-one" "$out/$format-one.txt" "$tool" show -speed "$out/$format-speed.json" "$out/$format-one.json"
-  else
-    echo "There is no $out/$format-one.json yet, so no table gets this price. 'make tables', then 'make speed'."
+    shasum -a 256 "$out/$format-one.json" >"$made/$out/$format-one" || stop "noting what was made failed"
   fi
 done
+# Prices are joined only when every format is measured, and only to a table that was made here: a one-token
+# file from git may be another processor's, and a new price does not belong under a published table.
+for format in "${formats[@]}"; do
+  [[ $what == speed ]] || break
+  one=$out/$format-one.json
+  if shasum -a 256 -c "$made/$out/$format-one" >/dev/null 2>&1; then
+    echo "The price goes under $out/$format-one.txt, the table of $one of $(date -r "$one" '+%F %T')."
+    keep "$format-one" "$out/$format-one.txt" "$tool" show -speed "$out/$format-speed.json" "$one"
+  else
+    echo "$one was not made here by 'make tables', so it gets no price: 'make tables', then 'make speed'."
+  fi
+done
+unhalted
 echo "== done, $(date +%H:%M:%S). The files are in $out."
 exit "$refused"

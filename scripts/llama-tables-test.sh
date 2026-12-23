@@ -18,6 +18,14 @@ cp "$here/llama-tables.sh" "$repo/scripts/"
 cat >"$tmp/tool" <<'TOOL'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
+if [[ -e $CODES/wait ]]; then # says it is up, then waits to be told to end, and takes a while to do it
+  trap 'kill $!; sleep 1; echo ended >>"$CODES/got"; exit 2' TERM
+  trap 'kill $!; exit 0' USR1
+  sleep 20 >/dev/null 2>&1 &
+  echo $$ >"$CODES/up"
+  wait
+  exit 0
+fi
 if [[ $1 == show ]]; then what=show; echo "table with the price of $3"
 else
   what=$(basename "$3" .json)
@@ -29,11 +37,21 @@ exit "$(cat "$CODES/$what" 2>/dev/null || echo 0)"
 TOOL
 cat >"$tmp/bin/go" <<'GO'
 #!/usr/bin/env bash
+[[ ! -e $CODES/go ]] || exit 1
 cp "$TOOL" "$3" && chmod +x "$3"
 GO
-chmod +x "$tmp/bin/go"
+# uname answers $OS when set; caffeinate tells the test through a pipe.
+cat >"$tmp/bin/uname" <<'UNAME'
+#!/bin/sh
+if [ -n "$OS" ]; then echo "$OS"; else exec /usr/bin/uname "$@"; fi
+UNAME
+cat >"$tmp/bin/caffeinate" <<'AWAKE'
+#!/bin/sh
+[ -z "$AWAKE" ] || echo "$*" >"$AWAKE"
+AWAKE
+chmod +x "$tmp/bin"/*
 export PATH=$tmp/bin:$PATH TOOL=$tmp/tool CALLS=$tmp/calls CODES=$tmp/codes
-unset TRY
+unset TRY OS AWAKE
 
 fresh() { # files from "git", no earlier calls, every command ends with 0
   rm -rf "$repo/.cache" "$repo/results" "$CODES" "$CALLS"
@@ -58,6 +76,7 @@ is() { # is MEANING command...
 says() { grep -qF -- "$1" "$2"; }
 none_old() { ! grep -lx old "$@"; }
 ran() { [[ $(grep -c . "$CALLS") == "$1" ]]; }
+asked() { diff <(printf '%s\n' "$@") "$CALLS"; } # the whole list of calls, in order
 gone() { [[ ! -e $1 ]]; }
 
 fresh && rm "$repo/$server" && run tables
@@ -69,9 +88,16 @@ is "tables ends with 0" test "$status" = 0
 is "four runs" ran 4
 is "no old table is left" none_old "$out"/*-normal.* "$out"/*-one.*
 is "the speed files are not its own" says old "$out/q8_0-speed.json"
-is "the command is the design's" says \
-  "-memory 4096 -length 128 -limit 512 -low-memory 768 -cuts 32,64,96 -- $server -lv 4 -m .cache/gguf/q8_0.gguf \
---device none -ngl 0 -t 4 -np 8 -kvu -ub {limit} --metrics --port {port} -c {memory}" "$CALLS"
+c="-- $server -lv 4 -m .cache/gguf"
+d="--device none -ngl 0 -t 4 -np 8 -kvu -ub {limit} --metrics --port {port} -c {memory}"
+r=results/$machine l=.cache/logs
+n="-memory 4096 -length 128 -limit 512 -low-memory 768 -cuts 32,64,96"
+o="-memory 4096 -length 128 -limit 1 -low-memory 768 -cuts 32,64,96"
+is "tables asks for exactly the design's four runs" asked \
+  "run -o $r/q8_0-normal.json -logs $l/q8_0-normal $n $c/q8_0.gguf $d" \
+  "run -o $r/q8_0-one.json -logs $l/q8_0-one $o $c/q8_0.gguf $d" \
+  "run -o $r/f16-normal.json -logs $l/f16-normal $n $c/f16.gguf $d" \
+  "run -o $r/f16-one.json -logs $l/f16-one $o $c/f16.gguf $d"
 is "each run has its own logs" test "$(echo "$repo"/.cache/logs/*/server-1.log | wc -w)" -eq 4
 echo kept >"$repo/.cache/logs/q8_0-one/result.tmp"
 run tables
@@ -89,24 +115,99 @@ is "a refused row ends with 1" test "$status" = 1
 is "after all four runs" ran 4
 is "and keeps the refused table" says "table of q8_0-one" "$out/q8_0-one.txt"
 
-fresh && echo new >"$out/q8_0-one.json" && echo new >"$out/f16-one.json" && run speed
+fresh && run tables && : >"$CALLS" && run speed
 is "speed ends with 0" test "$status" = 0
 is "the price goes under the one-token table" says "price of $(basename "$repo/results")/$machine/q8_0-speed.json" "$out/q8_0-one.txt"
-is "speed leaves the tables' results alone" says old "$out/q8_0-normal.json"
-is "speed asks with the memory of the tables" says "-memory 4096 -length 128 -limit 512 -- $server" "$CALLS"
+is "speed leaves the tables' results alone" says new "$out/q8_0-normal.json"
+s="-memory 4096 -length 128 -limit 512"
+is "speed measures both formats, then joins the prices" asked \
+  "speed -o $r/q8_0-speed.json -logs $l/q8_0-speed $s $c/q8_0.gguf $d" \
+  "speed -o $r/f16-speed.json -logs $l/f16-speed $s $c/f16.gguf $d" \
+  "show -speed $r/q8_0-speed.json $r/q8_0-one.json" \
+  "show -speed $r/f16-speed.json $r/f16-one.json"
+is "and says whose table gets the price, and of when" grep -q "$r/f16-one.txt.*$r/f16-one.json.*[0-9]:[0-9][0-9]" "$tmp/out"
 is "only the files of the design are in the folder" test "$(cd "$out" && echo *)" = \
   "$(cd "$out" && echo {f16,q8_0}-{normal.json,normal.txt,one.json,one.txt,speed.json})"
 is "the printed price is kept with the logs" says "table of q8_0-speed" "$repo/.cache/logs/q8_0-speed/price.txt"
 is "speed has its own logs" test -e "$repo/.cache/logs/f16-speed/server-1.log"
 
-fresh && echo new >"$out/q8_0-one.json" && echo 1 >"$CODES/show" && run speed q8_0
+fresh && run tables && echo 1 >"$CODES/show" && run speed q8_0
 is "a refused price ends with 1" test "$status" = 1
 is "and the table is written all the same" says "table with the price" "$out/q8_0-one.txt"
 is "one format leaves the other alone" says old "$out/f16-speed.json"
 
-fresh && rm "$out/q8_0-one.json" && run speed q8_0
-is "with no one-token results it says so" says "no results/$machine/q8_0-one.json yet" "$tmp/out"
+fresh && run speed q8_0
+is "a one-token file that was not made here gets no price" ran 1
+is "and it says so" says "results/$machine/q8_0-one.json was not made here" "$tmp/out"
 is "and keeps no old table" gone "$out/q8_0-one.txt"
+
+fresh && run tables q8_0 && echo other >"$out/q8_0-one.json" && : >"$CALLS" && run speed q8_0
+is "nor one that changed since it was made" ran 1
+
+fresh && echo 2 >"$CODES/q8_0-speed" && run speed q8_0
+is "a failed speed run leaves no old speed file" gone "$out/q8_0-speed.json"
+
+fresh && rm "$repo/.cache/gguf/f16.gguf" && run tables
+is "a missing model file starts nothing" test "$status $(grep -c . "$CALLS") $(cat "$out/q8_0-one.txt")" = "2 0 old"
+is "and says the files are not from this machine" says "not from this machine" "$tmp/out"
+
+fresh && touch "$repo/.cache/gguf/q4.gguf" && run tables q4
+is "an unknown format starts nothing" test "$status $(grep -c . "$CALLS")" = "2 0"
+is "and is named" says "there is no format 'q4'" "$tmp/out"
+
+fresh && mkdir -p "$repo/.cache/bin" && cp "$TOOL" "$repo/.cache/bin/sametokens" && touch "$CODES/go" && run tables
+is "a failed build stops with 2, and no older build runs" test "$status $(grep -c . "$CALLS")" = "2 0"
+
+fresh && rm "$out/q8_0-one.txt" && mkdir "$out/q8_0-one.txt" && run tables
+is "a file that cannot be removed stops with 2" test "$status $(grep -c . "$CALLS")" = "2 0"
+fresh && rm -rf "$repo/.cache/bin" && touch "$repo/.cache/bin" && run tables
+is "a folder that cannot be made stops with 2" test "$status $(grep -c . "$CALLS")" = "2 0"
+
+mkfifo "$tmp/awake"
+exec 9<>"$tmp/awake"
+fresh && OS=Darwin AWAKE=$tmp/awake run tables q8_0
+awake= && read -r -t 10 -u 9 awake || true
+is "a Mac is kept awake while the script runs" grep -qE '^-i -w [0-9]+$' <<<"$awake"
+is "and writes to results/mac" test -f "$repo/results/mac/q8_0-one.json"
+
+# signalled SIGNAL: sends it to the script, and only to it, while the tool is at work.
+signalled() {
+  fresh && touch "$CODES/wait" && mkfifo "$CODES/up"
+  set -m # without it a background script starts with INT ignored
+  "$repo/scripts/llama-tables.sh" tables >"$tmp/out" 2>&1 &
+  script=$!
+  set +m
+  read -r toolpid <"$CODES/up"
+  kill "-$1" "$script"
+  status=0 && wait "$script" || status=$?
+  alive=no
+  # A tool that was left behind is ended here.
+  ! kill -0 "$toolpid" 2>/dev/null || { alive=yes && kill "$toolpid"; }
+}
+for signal in TERM INT HUP; do
+  # A signal that was ignored when this test started (INT in a background job, HUP under nohup) stays
+  # ignored in every script it starts, so it cannot be tried. bash shows no trap for such a one.
+  if [[ -z $(bash -c "trap : $signal; trap -p $signal") ]]; then
+    echo "SKIP    $signal is ignored here, so it is not tried"
+    continue
+  fi
+  signalled $signal
+  is "$signal to the script ends the tool before the script ends" test "$alive $(cat "$CODES/got")" = "no ended"
+  is "and the script ends with 2, after that one run" test "$status $(grep -c . "$CALLS")" = "2 1"
+  is "and leaves no table" test ! -e "$out/q8_0-normal.txt"
+done
+
+# As under nohup: HUP was ignored before the script started, so it stays ignored.
+fresh && touch "$CODES/wait" && mkfifo "$CODES/up"
+(trap '' HUP && exec "$repo/scripts/llama-tables.sh" tables q8_0 >"$tmp/out" 2>&1) &
+script=$!
+read -r toolpid <"$CODES/up"
+kill -HUP "$script"
+rm "$CODES/wait" # the next run is an ordinary one
+kill -0 "$toolpid" && hupped=no || hupped=yes
+kill -USR1 "$toolpid" # this run ends by itself with 0
+status=0 && wait "$script" || status=$?
+is "an ignored HUP stops nothing" test "$hupped $status $(grep -c . "$CALLS")" = "no 0 2"
 
 fresh && TRY=1 run tables q8_0
 is "a trial is short" says "-length 16 -limit 512 -low-memory 768 -cuts 8 --" "$CALLS"
