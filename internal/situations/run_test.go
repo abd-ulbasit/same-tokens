@@ -179,6 +179,10 @@ func TestTheHonestFakeGivesTheExpectedRecord(t *testing.T) {
 			if took -= run.Seconds; run.Seconds <= 0 || took < 0 {
 				t.Errorf("run %d: %v seconds, more than is left of the test's own time", i, run.Seconds)
 			}
+			// The fake sleeps 2 ms in every call. The last one may answer first.
+			if least := 0.002 * float64(run.After.Calls-run.Before.Calls-1); run.Seconds < least {
+				t.Errorf("run %d: %v seconds, the calls alone took %v", i, run.Seconds, least)
+			}
 			if now, err := load(); run.Load < 0 || (run.Load == 0 && (err != nil || now != 0)) {
 				t.Errorf("run %d: load %v, the machine says %v, %v", i, run.Load, now, err)
 			}
