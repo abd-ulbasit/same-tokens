@@ -18,8 +18,14 @@ func (s *session) measure(ctx context.Context, r *running, run record.Run, asks 
 // measure fills run with what happens when the questions are asked.
 //
 // llama.cpp adds an answer's tokens to its count of written ones when the
-// answer ends: after it has sent the reply, on the same thread that serves the
-// counters. So counters read once every reply has arrived include them all.
+// answer ends. Nothing runs between the reply and that count: in b13647
+// send_final_response is followed directly by slot.release(), on the loop that
+// also hands out the counters. So counters read once every reply has arrived
+// include them all.
+//
+// Without the counters before it, a run could never count. Its questions are
+// then not asked: a frozen server would cost a limit for them and one more for
+// the counters after.
 func (r *running) measure(ctx context.Context, run record.Run, asks []question, atOnce int,
 	limit time.Duration) record.Run {
 	note(&run.Problem, r.doubt)
@@ -28,8 +34,10 @@ func (r *running) measure(ctx context.Context, run record.Run, asks []question, 
 		return run
 	}
 	var err error
-	run.Before, err = r.counters(ctx, limit)
-	note(&run.Problem, err)
+	if run.Before, err = r.counters(ctx, limit); err != nil {
+		note(&run.Problem, err)
+		return run
+	}
 	run.Load, err = load()
 	note(&run.Problem, err)
 

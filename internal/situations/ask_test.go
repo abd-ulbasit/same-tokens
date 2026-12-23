@@ -16,10 +16,16 @@ import (
 )
 
 // stub is a running server that is only an HTTP handler. It answers a question
-// [n] with the token n, after held has returned for n.
-func stub(t *testing.T, held func(n int, gone <-chan struct{})) (*running, chan struct{}) {
+// [n] with the token n and a cached count of 100+n, after held has returned for
+// n. GET /metrics goes to metrics.
+func stub(t *testing.T, held func(n int, gone <-chan struct{}),
+	metrics ...http.HandlerFunc) (*running, chan struct{}) {
 	t.Helper()
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/metrics" && len(metrics) > 0 {
+			metrics[0](w, r)
+			return
+		}
 		var q struct {
 			Prompt []int `json:"prompt"`
 		}
@@ -28,7 +34,8 @@ func stub(t *testing.T, held func(n int, gone <-chan struct{})) (*running, chan 
 			return
 		}
 		held(q.Prompt[0], r.Context().Done())
-		fmt.Fprintf(w, `{"tokens":[%d],"tokens_predicted":1,"stop":true,"timings":{"cache_n":0}}`, q.Prompt[0])
+		fmt.Fprintf(w, `{"tokens":[%d],"tokens_predicted":1,"stop":true,"timings":{"cache_n":%d}}`,
+			q.Prompt[0], 100+q.Prompt[0])
 	}))
 	t.Cleanup(web.Close)
 	_, port, _ := net.SplitHostPort(web.Listener.Addr().String())
@@ -117,7 +124,7 @@ func TestAnswersAreKeptInQuestionOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i, a := range answers {
-		if a.Question != i+1 || a.Tokens[0] != i+1 || a.Sent[0] != i+1 {
+		if a.Question != i+1 || a.Tokens[0] != i+1 || a.Sent[0] != i+1 || a.Cached != 101+i {
 			t.Errorf("answer %d is %+v", i, a)
 		}
 	}

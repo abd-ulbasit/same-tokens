@@ -124,11 +124,16 @@ func (r *running) counters(ctx context.Context, limit time.Duration) (record.Cou
 	return counters, nil
 }
 
-// stop kills the server and everything it started.
+// stop kills the server and everything it started. A port that still answers
+// afterwards is an error: something outside the server's process group is
+// there, and the next server must not be mistaken for it.
 func (r *running) stop() error {
 	if r.process == nil {
 		return nil
 	}
-	_, err := r.process.Kill()
+	end, err := r.process.Kill()
+	if err == nil && !end.PortClosed {
+		err = fmt.Errorf("port %d still answers after the server on it was killed", r.client.Port)
+	}
 	return err
 }

@@ -140,10 +140,12 @@ func sameCounters(t *testing.T, got record.Record) {
 
 func TestTheHonestFakeGivesTheExpectedRecord(t *testing.T) {
 	p, pids := fakePlan(t)
+	began := time.Now()
 	got, err := Run(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
 	}
+	took := time.Since(began).Seconds()
 	noneLeft(t, pids)
 	if len(got.Runs) != 7 || len(got.Runs[0].Answers) != 6 {
 		t.Fatalf("got %d runs: %+v", len(got.Runs), got.Runs)
@@ -172,8 +174,13 @@ func TestTheHonestFakeGivesTheExpectedRecord(t *testing.T) {
 	for i := range want.Runs {
 		if i < len(got.Runs) {
 			run := got.Runs[i]
-			if run.Seconds <= 0 || run.Load < 0 {
-				t.Errorf("run %d: %v seconds at load %v", i, run.Seconds, run.Load)
+			// The runs came one after the other inside Run, so together they
+			// cannot have taken longer than it did.
+			if took -= run.Seconds; run.Seconds <= 0 || took < 0 {
+				t.Errorf("run %d: %v seconds, more than is left of the test's own time", i, run.Seconds)
+			}
+			if now, err := load(); run.Load < 0 || (run.Load == 0 && (err != nil || now != 0)) {
+				t.Errorf("run %d: load %v, the machine says %v, %v", i, run.Load, now, err)
 			}
 			want.Runs[i].Load, want.Runs[i].Seconds = run.Load, run.Seconds
 			want.Runs[i].Before, want.Runs[i].After = run.Before, run.After // see sameCounters
@@ -233,7 +240,7 @@ func TestFinishedWithoutAnAloneAnswerSaysSo(t *testing.T) {
 
 func TestACancelledRunLeavesNoServer(t *testing.T) {
 	p, pids := fakePlan(t)
-	p.Length, p.Cuts = 900, nil // long enough to be cancelled in the middle
+	p.Length = 900 // long enough to be cancelled in the middle
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	state := p.Command[4]
@@ -304,6 +311,9 @@ func TestAPlanThatCannotBeRunIsRefused(t *testing.T) {
 		"nobody at once":       func(p *Plan) { p.AtOnce = 0 },
 		"a cut at the end":     func(p *Plan) { p.Cuts = []int{p.Length} },
 		"a cut of 0":           func(p *Plan) { p.Cuts = []int{0} },
+		"no cuts":              func(p *Plan) { p.Cuts = nil },
+		"the same cut twice":   func(p *Plan) { p.Cuts = []int{8, 8} },
+		"cuts that fall":       func(p *Plan) { p.Cuts = []int{16, 8} },
 		"no time to start":     func(p *Plan) { p.StartLimit = 0 },
 		"no time to answer":    func(p *Plan) { p.AnswerLimit = 0 },
 		"no program":           func(p *Plan) { p.Command = []string{"no-such-program", "{port}"} },

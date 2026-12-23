@@ -74,30 +74,39 @@ func (s *session) run(ctx context.Context) error {
 		return fmt.Errorf("making the folder for the logs: %w", err)
 	}
 	alone := p.alone()
-	err = s.onServer(ctx, p.Memory, func(r *running) {
+	err = s.onServer(ctx, p.Memory, p.Limit, func(r *running) *string {
 		s.measure(ctx, r, record.Run{Situation: record.Alone}, alone, 1)
+		return s.lastProblem()
 	})
 	if err != nil {
 		return err
 	}
 	// The second server, so that "again" is not the same process twice.
-	err = s.onServer(ctx, p.Memory, func(r *running) {
+	err = s.onServer(ctx, p.Memory, p.Limit, func(r *running) *string {
 		s.measure(ctx, r, record.Run{Situation: record.AloneAgain}, alone, 1)
 		for range 2 {
 			s.measure(ctx, r, record.Run{Situation: record.Together}, alone, p.AtOnce)
 		}
+		return s.lastProblem()
 	})
 	if err != nil {
 		return err
 	}
-	err = s.onServer(ctx, p.LowMemory, func(r *running) {
+	err = s.onServer(ctx, p.LowMemory, p.Limit, func(r *running) *string {
 		s.measure(ctx, r, record.Run{Situation: record.LowMemory}, alone, p.AtOnce)
+		return s.lastProblem()
 	})
 	if err != nil {
 		return err
 	}
-	return s.onServer(ctx, p.Memory, func(r *running) { s.finished(ctx, r) })
+	return s.onServer(ctx, p.Memory, p.Limit, func(r *running) *string {
+		s.finished(ctx, r)
+		return s.lastProblem()
+	})
 }
+
+// lastProblem is the Problem of the newest run.
+func (s *session) lastProblem() *string { return &s.record.Runs[len(s.record.Runs)-1].Problem }
 
 func (p Plan) check() error {
 	switch {
@@ -105,12 +114,24 @@ func (p Plan) check() error {
 		return errors.New("the plan needs questions, none of them empty")
 	case p.Length < 1 || p.AtOnce < 1:
 		return fmt.Errorf("length %d and %d at once must each be 1 or more", p.Length, p.AtOnce)
-	case slices.ContainsFunc(p.Cuts, func(cut int) bool { return cut < 1 || cut >= p.Length }):
-		return fmt.Errorf("every cut of %v must be from 1 to %d", p.Cuts, p.Length-1)
+	case !rising(p.Cuts) || p.Cuts[0] < 1 || p.Cuts[len(p.Cuts)-1] >= p.Length:
+		// judge refuses such a file as a whole, so say it before the long run.
+		return fmt.Errorf("the cuts %v must be at least one, each more than the one before, from 1 to %d",
+			p.Cuts, p.Length-1)
 	case p.StartLimit <= 0 || p.AnswerLimit <= 0:
 		return fmt.Errorf("the limits %v to start and %v for an answer must be more than 0", p.StartLimit, p.AnswerLimit)
 	}
 	return nil
+}
+
+// rising says that there are cuts and that each is more than the one before.
+func rising(cuts []int) bool {
+	for i := 1; i < len(cuts); i++ {
+		if cuts[i] <= cuts[i-1] {
+			return false
+		}
+	}
+	return len(cuts) > 0
 }
 
 // alone is every question, asked for the whole length.
@@ -122,19 +143,21 @@ func (p Plan) alone() []question {
 	return asks
 }
 
-// onServer starts a server with this much memory, lets runs use it and kills
-// it, also when runs panics.
-func (s *session) onServer(ctx context.Context, memory int, runs func(*running)) (err error) {
+// onServer starts a server with this much memory and this limit, lets use have
+// it and kills it, also when use panics. use returns where an error from
+// stopping is to be written: by then only it knows which run, or kill, was the
+// last on this server.
+func (s *session) onServer(ctx context.Context, memory, limit int, use func(*running) *string) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	first := len(s.record.Servers) == 0
 	log := fmt.Sprintf("server-%d.log", len(s.record.Servers)+1)
-	r := s.plan.start(ctx, memory, s.plan.Limit, log)
+	r := s.plan.start(ctx, memory, limit, log)
+	var problem *string // nil until use has returned
 	defer func() {
-		// Too late for the runs' own text, so it is added to the last of them.
-		if stopped := r.stop(); stopped != nil && len(s.record.Runs) > 0 {
-			note(&s.record.Runs[len(s.record.Runs)-1].Problem, stopped)
+		if stopped := r.stop(); problem != nil {
+			note(problem, stopped)
 		}
 	}()
 	// A server that never came up at all is a wrong command, not a result. One
@@ -151,7 +174,7 @@ func (s *session) onServer(ctx context.Context, memory int, runs func(*running))
 			return err
 		}
 	}
-	runs(r)
+	problem = use(r)
 	return nil
 }
 
