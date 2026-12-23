@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // processor is the name of the processor.
@@ -37,7 +38,11 @@ func load() (float64, error) {
 func ask(name, file string) (string, error) {
 	switch runtime.GOOS {
 	case "darwin":
-		said, err := exec.Command("/usr/sbin/sysctl", "-n", name).Output()
+		sysctl := exec.Command("/usr/sbin/sysctl", "-n", name)
+		// Ctrl-C goes to the whole process group. In ours it would end sysctl, and
+		// the tool would name that as the reason why it stopped.
+		sysctl.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+		said, err := sysctl.Output()
 		return string(said), err
 	case "linux":
 		said, err := os.ReadFile(file)

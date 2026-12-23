@@ -73,9 +73,15 @@ func newBench(t *testing.T) bench {
 
 func (b bench) path(name string) string { return filepath.Join(b.folder, name) }
 
+// write makes a file that may be run. A program that another test starts in the
+// middle would hold it open for a moment, and Linux does not run a file that is
+// open for writing ("text file busy"). So no program starts meanwhile.
 func (b bench) write(name, text string) {
 	b.t.Helper()
-	if err := os.WriteFile(b.path(name), []byte(text), 0o700); err != nil {
+	syscall.ForkLock.RLock()
+	err := os.WriteFile(b.path(name), []byte(text), 0o700)
+	syscall.ForkLock.RUnlock()
+	if err != nil {
 		b.t.Fatal(err)
 	}
 }

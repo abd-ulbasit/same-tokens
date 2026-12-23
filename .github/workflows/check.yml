@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
@@ -19,10 +20,13 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      verdicts: ${{ steps.affected.outputs.verdicts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2 # the change is the difference to the first parent
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.9.18"
@@ -32,12 +36,25 @@ jobs:
           go-version-file: go.mod
           # There is no go.sum: the module has no dependencies.
           cache-dependency-path: go.mod
+      # pipefail, so that a comparison that fails stops the job. --no-renames, or a
+      # moved file would show its new name only.
+      - id: affected
+        shell: bash
+        run: |
+          git diff --name-only --no-renames HEAD^1 HEAD | tee /dev/stderr | scripts/verdicts-affected.sh | sed 's/^/verdicts=/' >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
       - run: make check
 
   mutants:
     # After the quick jobs: no more than two jobs run at once, and what fails there
-    # needs no mutants. A skipped job is not green, so it does not allow a merge.
+    # needs no mutants.
     needs: [check, specs]
+    # A pull request that is ready gets both jobs, whatever it changes. A draft, which
+    # GitHub does not merge, and main get them when the change could matter to them.
+    # Skipped jobs are not green: who merges asks for both by name.
+    if: >-
+      needs.check.outputs.verdicts != 'no' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     # One job for each package that decides a verdict; scripts/mutants.sh has the list.
     strategy:
       fail-fast: false
