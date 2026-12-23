@@ -11,10 +11,15 @@ import (
 
 // pieces hands every write on, so a test sees when and in how many parts the
 // log was written.
-type pieces chan string
+type pieces chan piece
+
+type piece struct {
+	text string
+	at   time.Time // when it was written, not when the test got to see it
+}
 
 func (p pieces) Write(b []byte) (int, error) {
-	p <- string(b)
+	p <- piece{string(b), time.Now()}
 	return len(b), nil
 }
 
@@ -38,27 +43,35 @@ func TestLateLogIsReadyBeforeItsSettingsAreLogged(t *testing.T) {
 	if len(written) != 0 {
 		t.Fatalf("%d writes before anybody asked whether it is ready", len(written))
 	}
-	for range 2 { // asked twice, logged once
+	asked := time.Now() // before the first ready answer
+	for range 2 {       // asked twice, logged once
 		response, err := http.Get(web.URL + "/health")
 		if err != nil || response.StatusCode != http.StatusOK {
 			t.Fatal(response, err)
 		}
 		response.Body.Close()
 	}
-	next := func() string {
+	next := func() piece {
 		select {
-		case text := <-written:
-			return text
+		case part := <-written:
+			return part
 		case <-time.After(30 * time.Second):
 			t.Fatal("the log was not written")
-			return ""
+			return piece{}
 		}
 	}
-	first := next()
-	if strings.Contains(first, "model loaded") {
-		t.Errorf("the line that ends the settings is in the first part:\n%s", first)
+	first, second := next(), next()
+	// Only lower bounds, so a busy machine cannot break this. A part that comes
+	// sooner could be in the log before a tool looks, and then late-log would
+	// test nothing.
+	const wait = 300 * time.Millisecond
+	if a, b := first.at.Sub(asked), second.at.Sub(asked); a < wait || b < 2*wait {
+		t.Errorf("the parts were written %v and %v after asking, want %v and %v at least", a, b, wait, 2*wait)
 	}
-	if all := first + next(); all != honest.String() || !strings.HasSuffix(all, "server_run_i: model loaded\n") {
+	if strings.Contains(first.text, "model loaded") {
+		t.Errorf("the line that ends the settings is in the first part:\n%s", first.text)
+	}
+	if all := first.text + second.text; all != honest.String() || !strings.HasSuffix(all, "server_run_i: model loaded\n") {
 		t.Errorf("the two parts:\n%s\nan honest server:\n%s", all, honest.String())
 	}
 	if len(written) != 0 {
