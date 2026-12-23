@@ -55,6 +55,11 @@ func TestKill(t *testing.T) {
 	add("a count missing", LostToken, func(_ *record.Record, k *record.Kill) { k.Counts = k.Counts[:4] })
 	add("a count too many", LostToken, func(_ *record.Record, k *record.Kill) { k.Counts = append(k.Counts, 6) })
 	add("same start mark", SameStart, func(_ *record.Record, k *record.Kill) { k.Before.Start, k.After.Start = k.Start, k.Start })
+	add("same start mark, listed for both servers", SameStart, func(r *record.Record, k *record.Kill) {
+		k.Before.Start, k.After.Start = k.Start, k.Start
+		both, _ := findServer(*r, k.Start)
+		r.Servers = append(r.Servers, both)
+	})
 	add("killed server not in the list", NoSettings, func(_ *record.Record, k *record.Kill) { k.Start = "gone" })
 	add("second server not in the list", NoSettings, func(_ *record.Record, k *record.Kill) { k.Before.Start, k.After.Start = "gone", "gone" })
 	add("one server killed twice", SameStart, func(r *record.Record, k *record.Kill) { k.Start = kill(r, 1).Start })
