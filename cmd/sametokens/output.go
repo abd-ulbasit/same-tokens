@@ -41,14 +41,21 @@ func absent(path string) error {
 	return nil
 }
 
-// keep writes the file and gives it its name. When only the last step fails, the
-// temporary file stays and the error names it: it holds the whole result.
-func (f *newFile) keep(write func(io.Writer) error) error {
+// keep writes the file and gives it its name. A run must not be lost: when
+// writing fails, for example on a full disk, the file goes to the folder logs,
+// and when only the last step fails, the temporary file stays. The error says
+// where.
+func (f *newFile) keep(write func(io.Writer) error, logs string) error {
 	defer f.drop()
 	// CreateTemp lets only the owner read, and results are public files.
 	err := errors.Join(write(f.temp), f.temp.Chmod(0o644), f.temp.Close())
 	if err != nil {
-		return fmt.Errorf("writing %s: %w", f.path, err)
+		err = fmt.Errorf("writing %s: %w", f.path, err)
+		other, second := spare(logs, filepath.Base(f.path), write)
+		if second != nil {
+			return fmt.Errorf("%w. Writing it to the logs folder failed too: %w", err, second)
+		}
+		return fmt.Errorf("%w. The results are in %s", err, other)
 	}
 	temp := f.temp.Name()
 	f.temp = nil
@@ -60,6 +67,19 @@ func (f *newFile) keep(write func(io.Writer) error) error {
 		return fmt.Errorf("%w. The results are in %s", err, temp)
 	}
 	return nil
+}
+
+// spare writes a new file in folder, whose name ends in name.
+func spare(folder, name string, write func(io.Writer) error) (string, error) {
+	file, err := os.CreateTemp(folder, "*-"+name)
+	if err != nil {
+		return "", err
+	}
+	if err := errors.Join(write(file), file.Close()); err != nil {
+		_ = os.Remove(file.Name()) // a part of a result must not pass for one
+		return "", err
+	}
+	return file.Name(), nil
 }
 
 // drop removes the temporary file, when it is still there.

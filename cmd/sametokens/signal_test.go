@@ -124,6 +124,28 @@ func holdStream(b bench) error {
 	return <-given
 }
 
+// A closed terminal sends HUP.
+func TestHangUp(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.write("hook-1", "echo >reached\nexec sleep 600\n")
+	interrupt(t, b, syscall.SIGHUP)
+}
+
+// Under nohup HUP is ignored, and a long run has to stay that way. The first
+// server sends it to the tool, which is its parent.
+func TestHangUpUnderNohup(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.write("hook-1", "kill -HUP $PPID\n")
+	args := append([]string{"-c", `trap "" HUP; exec "$0" "$@"`, tool}, b.args("run", "out.json")...)
+	said, err := exec.Command("/bin/sh", args...).CombinedOutput()
+	if err != nil {
+		t.Errorf("%v:\n%s", err, said)
+	}
+	b.noneLeft()
+}
+
 func TestTermBetweenTheHalvesOfAKill(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
