@@ -18,6 +18,13 @@ if [ -z "$packages" ]; then
   echo "NOTE    no package is listed yet: nothing was mutated"
   exit 0
 fi
+# Every change is compiled, and Go keeps all of it for days: over a gigabyte for
+# each run. One folder for that and for all temporary files, removed at the end,
+# keeps the disk free.
+own=$(mktemp -d)
+trap 'rm -rf "$own"' EXIT
+export GOCACHE="$own/cache" TMPDIR="$own"
+
 # A listed folder that is gone makes this fail.
 failed=0
 for package in $packages; do

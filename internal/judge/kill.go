@@ -47,7 +47,9 @@ func (b base) oneKill(question, cut int) (record.Kill, *refusal) {
 func (b base) judgeKill(k record.Kill, question []int) *refusal {
 	for _, rule := range []func(record.Kill) *refusal{
 		stoppedBeforeAnyToken, notKilled, stillAnswers, stoppedKill, cachedKill, b.killedTooLate, lostToken, firstPartShort,
-		b.killedServer, b.sameStart,
+		// In this order: a mark that two servers share is also not known to be
+		// either of them, and "another start mark is needed" is what helps.
+		b.sameStart, b.killedServer,
 	} {
 		if why := rule(k); why != nil {
 			return why
