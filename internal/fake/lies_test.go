@@ -207,8 +207,9 @@ func TestSpeedLies(t *testing.T) {
 		factor time.Duration
 	}{
 		{"none", 1, 3, 1},
-		{"half-speed", 1, 1, 2},
-		{"half-speed", 512, 1, 1},
+		// 40 ms and 20 ms: the honest 2 ms is as small as a busy machine's own delays.
+		{"half-speed", 1, 1, 20},
+		{"half-speed", 512, 1, 10},
 		{"uneven-speed", 512, 3, 3},
 		{"uneven-speed", 512, 2, 1},
 	} {
