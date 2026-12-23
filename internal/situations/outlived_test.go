@@ -2,7 +2,9 @@ package situations
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"syscall"
@@ -12,21 +14,38 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
+// outliving is the kind of server that starts another one outside its own
+// process group and stays until it is killed.
+const outliving = "outliving"
+
+// startOutside runs the command in a session of its own, which a kill of our
+// group does not reach, and writes its number to the file group. A shell ends it
+// after a minute, should the test not get that far.
+func startOutside(group string, command []string) error {
+	watched := append([]string{"-c", `"$0" "$@" & sleep 60; kill $!`}, command...)
+	outside := exec.Command("/bin/sh", watched...)
+	outside.Stderr = os.Stderr // the server's log
+	outside.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := outside.Start(); err != nil {
+		return fmt.Errorf("starting a server outside the group: %w", err)
+	}
+	if err := os.WriteFile(group, []byte(strconv.Itoa(outside.Process.Pid)), 0o600); err != nil {
+		return fmt.Errorf("writing the group's number: %w", err)
+	}
+	return outside.Wait()
+}
+
 // A server that is stopped between answers and goes on answering refuses the
 // run it was stopped after. Here that is "alone", so no row can count.
 //
-// The first server is a script that starts the fake server in a process group
-// of its own, which the tool's kill does not reach.
+// The first server is this test binary, which starts the fake server outside
+// its group: see startOutside.
 func TestAServerThatOutlivesAnOrdinaryStopGetsEveryRowRefused(t *testing.T) {
 	p, pids := fakePlan(t)
 	p.Questions, p.Cuts = p.Questions[:2], p.Cuts[:1]
 	folder := t.TempDir()
-	// set -m gives a job a group of its own. The watch ends it should the test
-	// not get that far.
 	body := "if [ ! -e '" + folder + "/group' ]; then\n" +
-		"set -m\n" +
-		"sh -c '\"$0\" \"$@\" & sleep 60; kill $!' '" + fakeserver + "' \"$@\" &\n" +
-		"echo $! >'" + folder + "/group'\nwait\nfi\n" +
+		asServer + "=" + outliving + " exec '" + os.Args[0] + "' '" + folder + "/group' '" + fakeserver + "' \"$@\"\nfi\n" +
 		"exec '" + fakeserver + "' \"$@\""
 	var command []string
 	command, pids = script(t, body, p.Command[3:]...)
