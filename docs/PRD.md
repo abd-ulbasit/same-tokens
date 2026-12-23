@@ -172,4 +172,5 @@ Measured on 2026-12-23 on an M1 Pro, on the CPU only.
 - **The 16-bit file:** together changed 0 of 48 in one session and 1 of 48 in another; low memory changed 1.
 - **A well-known library** (PyTorch with Transformers), 64 questions, memory thrown away and rebuilt after 32, 64 or 96 tokens: 0 changed in 32-bit; 1, 0 and 0 in 16-bit float; 15, 2 and 0 in bfloat16.
 - **An early test of rule 1** in a throwaway Python version, where a maths library does the sums. There the way to get one fixed order was to always compute in blocks of the same size, one position at a time. Differing scores went from nearly all to zero, and speed from 49.5 to 29.6 tokens a second: 16 questions, 48 tokens each, one block size, one run for speed.
-- The model used is a specific version of SmolLM2-135M, recorded in the reference files. One model, one machine. How this behaves on larger models or other processors is not known yet.
+- The model used is a specific version of SmolLM2-135M, recorded in the reference files. One model. All the changes above were measured on one machine; how this behaves on larger models or other processors is not known yet.
+- **Another processor, the easy case:** in 32-bit, one question at a time, PyTorch gave the same 1,024 tokens on a GitHub runner (Intel Xeon 8370C) as on the M1 Pro. One run. It compares tokens, not scores.

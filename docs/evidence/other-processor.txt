@@ -1,0 +1,3 @@
+Model name:  Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz
+same  all 16 x 64 answer tokens match (Linux x86_64, 4 threads)
+  smallest gap now: {'gap': 0.0003242, 'question': 10, 'step': 54}
