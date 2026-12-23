@@ -57,7 +57,7 @@ for format in "${formats[@]}"; do
     mine+=("$out/$format-normal".{json,txt} "$out/$format-one".{json,txt})
   else
     # The one-token table holds the price, so an old one goes too.
-    mine+=("$out/$format-speed".{json,txt} "$out/$format-one.txt")
+    mine+=("$out/$format-speed.json" "$out/$format-one.txt")
   fi
 done
 echo "Removing first, so that no old file passes for this run: ${mine[*]}"
@@ -68,18 +68,18 @@ mkdir -p "$out" .cache/bin
 go build -o "$tool" ./cmd/sametokens || stop "building the command failed"
 
 refused=0
-# keep NAME COMMAND...: COMMAND's standard output is NAME.txt. Ends the script when the tool could not run.
+# keep NAME FILE COMMAND...: COMMAND's standard output is FILE. Ends the script when the tool could not run.
 keep() {
-  local name=$1 status=0
-  shift
-  "$@" >"$out/$name.txt" || status=$?
+  local name=$1 file=$2 status=0
+  shift 2
+  "$@" >"$file" || status=$?
   if ((status > 1)); then
-    rm -f "$out/$name.txt"
+    rm -f "$file"
     stop "$name: the tool ended with $status. Stopped here."
   fi
   if ((status == 1)); then
     refused=1
-    echo "$name: something is refused, see $out/$name.txt"
+    echo "$name: something is refused, see $file"
   fi
 }
 
@@ -87,11 +87,14 @@ keep() {
 measure() {
   local format=$1 name=$1-$2 verb=$3
   shift 3
-  local logs=.cache/logs/$name
-  rm -rf "$logs" # the tool numbers the logs from 1 in every run
+  local logs=.cache/logs/$name table=$out/$name.txt
+  # The results folders hold no speed.txt: the price goes under the one-token table. The gate knows the list.
+  [[ $verb == run ]] || table=$logs/price.txt
+  # Only the servers' logs: after a full disk the tool may have left a result in this folder.
+  rm -f "$logs"/price.txt "$logs"/server-*.log # the tool numbers them from 1 in every run
   mkdir -p "$logs"
   echo "== $name, $(date +%H:%M:%S), load average: $(uptime | sed 's/.*averages*: //')"
-  keep "$name" "$tool" "$verb" -o "$out/$name.json" -logs "$logs" -memory 4096 -length "$length" "$@" -- \
+  keep "$name" "$table" "$tool" "$verb" -o "$out/$name.json" -logs "$logs" -memory 4096 -length "$length" "$@" -- \
     "$server" -lv 4 -m ".cache/gguf/$format.gguf" --device none -ngl 0 -t 4 -np 8 -kvu -ub '{limit}' \
     --metrics --port '{port}' -c '{memory}'
 }
@@ -104,7 +107,7 @@ for format in "${formats[@]}"; do
   fi
   measure "$format" speed speed -limit 512
   if [[ -f $out/$format-one.json ]]; then
-    keep "$format-one" "$tool" show -speed "$out/$format-speed.json" "$out/$format-one.json"
+    keep "$format-one" "$out/$format-one.txt" "$tool" show -speed "$out/$format-speed.json" "$out/$format-one.json"
   else
     echo "There is no $out/$format-one.json yet, so no table gets this price. 'make tables', then 'make speed'."
   fi

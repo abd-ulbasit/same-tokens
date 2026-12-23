@@ -40,9 +40,9 @@ fresh() { # files from "git", no earlier calls, every command ends with 0
   mkdir -p "$repo/.cache/gguf" "$repo/.cache/llama/bin/llama-b13647" "$out" "$CODES"
   touch "$repo/.cache/gguf/q8_0.gguf" "$repo/.cache/gguf/f16.gguf" "$repo/$server" "$CALLS"
   local f
-  for f in q8_0-normal q8_0-one q8_0-speed f16-normal f16-one f16-speed; do
+  for f in q8_0-normal q8_0-one q8_0-speed f16-normal f16-one f16-speed; do # speed has no .txt
     echo old >"$out/$f.json"
-    echo old >"$out/$f.txt"
+    [[ $f == *-speed ]] || echo old >"$out/$f.txt"
   done
 }
 run() { status=0; "$repo/scripts/llama-tables.sh" "$@" >"$tmp/out" 2>&1 || status=$?; }
@@ -73,8 +73,10 @@ is "the command is the design's" says \
   "-memory 4096 -length 128 -limit 512 -low-memory 768 -cuts 32,64,96 -- $server -lv 4 -m .cache/gguf/q8_0.gguf \
 --device none -ngl 0 -t 4 -np 8 -kvu -ub {limit} --metrics --port {port} -c {memory}" "$CALLS"
 is "each run has its own logs" test "$(echo "$repo"/.cache/logs/*/server-1.log | wc -w)" -eq 4
+echo kept >"$repo/.cache/logs/q8_0-one/result.tmp"
 run tables
-is "a log folder is emptied before its run" test "$(grep -c 'old log' "$out"/*.txt | grep -vc ':0')" = 0
+is "a result the tool left among the logs stays" says kept "$repo/.cache/logs/q8_0-one/result.tmp"
+is "old server logs go before a run" test "$(grep -c 'old log' "$out"/*.txt | grep -vc ':0')" = 0
 
 fresh && echo 2 >"$CODES/q8_0-normal" && run tables
 is "a run that fails stops everything with 2" test "$status" = 2
@@ -91,6 +93,10 @@ fresh && echo new >"$out/q8_0-one.json" && echo new >"$out/f16-one.json" && run 
 is "speed ends with 0" test "$status" = 0
 is "the price goes under the one-token table" says "price of $(basename "$repo/results")/$machine/q8_0-speed.json" "$out/q8_0-one.txt"
 is "speed leaves the tables' results alone" says old "$out/q8_0-normal.json"
+is "speed asks with the memory of the tables" says "-memory 4096 -length 128 -limit 512 -- $server" "$CALLS"
+is "only the files of the design are in the folder" test "$(cd "$out" && echo *)" = \
+  "$(cd "$out" && echo {f16,q8_0}-{normal.json,normal.txt,one.json,one.txt,speed.json})"
+is "the printed price is kept with the logs" says "table of q8_0-speed" "$repo/.cache/logs/q8_0-speed/price.txt"
 is "speed has its own logs" test -e "$repo/.cache/logs/f16-speed/server-1.log"
 
 fresh && echo new >"$out/q8_0-one.json" && echo 1 >"$CODES/show" && run speed q8_0
