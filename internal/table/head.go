@@ -22,22 +22,15 @@ func printHead(out *bytes.Buffer, h record.Head) {
 		}
 		steps = append(steps, step)
 	}
-	printWrapped(out, "Server build: ", strings.TrimPrefix(oneValue(builds), "build "))
-	printWrapped(out, "Model file: ", oneValue(modelFiles(h.Command)))
-	printWrapped(out, "Processor: ", oneValue([]string{h.Processor}))
-	printWrapped(out, "Largest step: ", inTokens(oneValue(steps))+" (server's log)")
+	printValue(out, "Server build: ", strings.TrimPrefix(oneValue(builds), "build "))
+	printValue(out, "Command: ", oneValue([]string{strings.Join(h.Command, " ")}))
+	printValue(out, "Processor: ", oneValue([]string{h.Processor}))
+	printValue(out, "Largest step: ", inTokens(oneValue(steps))+" (server's log)")
 	out.WriteByte('\n')
 }
 
-// modelFiles are the files the command gives the server as its model.
-func modelFiles(command []string) []string {
-	var files []string
-	for i := 1; i < len(command); i++ {
-		if command[i-1] == "-m" || command[i-1] == "--model" {
-			files = append(files, command[i])
-		}
-	}
-	return files
+func printValue(out *bytes.Buffer, label, value string) {
+	out.WriteString(label + plain(value) + "\n")
 }
 
 // inTokens adds the unit to a single number, and to nothing else.
@@ -55,7 +48,7 @@ func oneValue(values []string) string {
 	var different []string
 	for _, v := range values {
 		if v == "" {
-			v = "not in the file"
+			v = "not recorded"
 		}
 		if !slices.Contains(different, v) {
 			different = append(different, v)
@@ -63,7 +56,7 @@ func oneValue(values []string) string {
 	}
 	switch len(different) {
 	case 0:
-		return "not in the file"
+		return "not recorded"
 	case 1:
 		return different[0]
 	}

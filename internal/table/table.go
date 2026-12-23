@@ -1,14 +1,15 @@
-// Package table prints the rows that judge worked out, under a line that says
-// which server, model file, processor and largest step they are about.
+// Package table prints the rows that judge worked out, under lines that say
+// which server, command, processor and largest step they are about.
 //
 // It exists so that a result is read with what limits it. It judges nothing and
 // works out no number. If it were wrong, a refused run would look like a
-// result, requests that were only sent together would be called "together", or
-// a table would be read as saying more than it can.
+// result, a price would stand under a table it was not measured against, or a
+// table would be read as saying more than it can.
 package table
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -19,25 +20,29 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
-// The widths of the columns and of the page. The last column holds any count of
-// pushes, and the longest name of a situation fits in the first.
+// The widths of the columns. The longest name of a situation fits in the first.
 const (
 	nameWidth    = 40
 	changedWidth = 14
 	atWidth      = 14
 	stepWidth    = 21
-	width        = 108
-	reasonAt     = nameWidth + changedWidth
 )
 
-const killNote = "Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. " +
-	"We only have the count inside each event, and that does not show other traffic."
+const killNote = `Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+`
 
-const scopeNote = "This table is about what happened in these situations, for this model, on this type of processor."
+const notes = `changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.
+`
 
-// Print writes the table to w. A price is given only for a table made with a
+// Print writes the table to w. A price is taken only for a table made with a
 // largest step of 1; with nil there is no line about speed.
 func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) error {
+	if price != nil && !oneTokenPerStep(h) {
+		return errors.New("printing the table: a price was given, and not every server in the results file has a largest step of 1")
+	}
 	var out bytes.Buffer // one write at the end, so no error can slip through
 	printHead(&out, h)
 	first := fmt.Sprintf("%d questions, %d tokens each", h.Questions, h.Length)
@@ -51,13 +56,18 @@ func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) err
 	out.WriteByte('\n')
 	killed := func(r judge.Row) bool { return r.Name == record.Killed && !isRefused(r.Code, r.Refused) }
 	if slices.ContainsFunc(rows, killed) {
-		printWrapped(&out, "", killNote)
+		out.WriteString(killNote)
 	}
-	printWrapped(&out, "", scopeNote)
+	out.WriteString(notes)
 	if _, err := out.WriteTo(w); err != nil {
 		return fmt.Errorf("printing the table: %w", err)
 	}
 	return nil
+}
+
+func oneTokenPerStep(h record.Head) bool {
+	other := func(s record.Server) bool { return s.LargestStep != 1 }
+	return len(h.Servers) > 0 && !slices.ContainsFunc(h.Servers, other)
 }
 
 // isRefused takes either sign of a refusal, so that half of one hides the
@@ -101,28 +111,28 @@ func printRow(out *bytes.Buffer, row judge.Row) {
 }
 
 // atLeast cuts to one decimal and does not round up: the number is a lower
-// bound and must stay one. The small addition keeps 2.3 from showing as 2.2.
+// bound and must stay one.
 func atLeast(x float64) string {
-	return strconv.FormatFloat(math.Floor(x*10+1e-9)/10, 'f', 1, 64)
+	return strconv.FormatFloat(math.Floor(x*10)/10, 'f', 1, 64)
 }
 
+// printRefused gives the reason a line of its own, so that it cannot be taken
+// for the columns of a result.
 func printRefused(out *bytes.Buffer, name string, code judge.Code, words string) {
 	if words == "" {
 		words = "no reason given, code " + string(code)
 	}
-	lead := fmt.Sprintf("%-*s%-*s", nameWidth, fitName(out, name), changedWidth, "REFUSED")
-	printWrapped(out, lead, words)
+	fmt.Fprintf(out, "%-*sREFUSED\n    %s\n", nameWidth, fitName(out, name), plain(words))
 }
 
+// printPrice words every ratio alike, above 1 or below it. The ends of the
+// range are rounded outwards, so that it never looks narrower than it is.
 func printPrice(out *bytes.Buffer, p judge.Price) {
-	const name = "speed when sent together"
+	const name = "speed with 1 token per step"
 	if isRefused(p.Code, p.Refused) {
 		printRefused(out, name, p.Code, p.Refused)
 		return
 	}
-	words := fmt.Sprintf("%.1f times slower than with the normal largest step (%.1f to %.1f)", p.Ratio, p.Low, p.High)
-	if p.Ratio < 1 {
-		words = fmt.Sprintf("speed with the normal largest step over this one: %.1f (%.1f to %.1f)", p.Ratio, p.Low, p.High)
-	}
-	printWrapped(out, fmt.Sprintf("%-*s", nameWidth, name), words)
+	low, high := math.Floor(p.Low*100)/100, math.Ceil(p.High*100)/100
+	fmt.Fprintf(out, "%s: normal is %.2f times as fast (%.2f to %.2f)\n", name, p.Ratio, low, high)
 }

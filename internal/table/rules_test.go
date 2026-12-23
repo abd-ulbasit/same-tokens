@@ -33,23 +33,16 @@ func TestRefusedRowShowsNoCount(t *testing.T) {
 
 func TestRefusedPriceShowsNoNumber(t *testing.T) {
 	p := &judge.Price{Normal: 7771, One: 7772, Ratio: 7773, Low: 7774, High: 7775, Code: judge.TooNoisy, Refused: "noisy"}
-	got := printed(t, head(1), oneRows(), p)
-	if strings.Contains(got, "777") || strings.Contains(got, "times") {
+	got := printed(t, head(1), judge.Table(small(1)), p)
+	if strings.Contains(got, "777") || strings.Contains(got, "times as fast") {
 		t.Errorf("a refused price shows a number:\n%s", got)
-	}
-}
-
-func TestSlowerOnlyWhenItIs(t *testing.T) {
-	got := printed(t, head(1), oneRows(), &judge.Price{Ratio: 0.9, Low: 0.8, High: 1})
-	if strings.Contains(got, "slower") || !strings.Contains(got, "0.9 (0.8 to 1.0)") {
-		t.Errorf("a ratio under 1:\n%s", got)
 	}
 }
 
 // What was only sent together is never called "together", and never gets a
 // number of requests per step other than the 1 that the step allows.
 func TestOneTokenPerStep(t *testing.T) {
-	got := printed(t, head(1), oneRows(), price())
+	got := printed(t, head(1), judge.Table(small(1)), price())
 	for _, at := range regexp.MustCompile(`together`).FindAllStringIndex(got, -1) {
 		if !strings.HasSuffix(got[:at[0]], "sent ") {
 			t.Errorf("%q stands without \"sent\":\n%s", "together", got)
@@ -73,30 +66,24 @@ func TestKillNote(t *testing.T) {
 
 func TestHeadWithoutOneValue(t *testing.T) {
 	h := head(512)
-	h.Servers, h.Command = nil, []string{"llama-server", "-m", "a.gguf", "--model", "b.gguf"}
+	h.Servers, h.Command = nil, nil
 	got := printed(t, h, nil, nil)
-	for _, want := range []string{"Server build: not in the file", "Largest step: not in the file", "not one value: a.gguf | b.gguf"} {
+	for _, want := range []string{"Server build: not recorded", "Largest step: not recorded", "Command: not recorded"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in:\n%s", want, got)
 		}
 	}
 }
 
-func TestLinesArePlainAndNotTooWide(t *testing.T) {
-	long := head(512)
-	long.Processor = strings.Repeat("é processor\x1b ", 30)
-	for _, got := range []string{
-		printed(t, long, refusedRows(), refusedPrice()),
-		printed(t, head(512), normalRows(), nil),
-		printed(t, head(1), []judge.Row{{Name: record.LowMemory, Asked: 48, Pushed: 1<<63 - 1}}, price()),
-	} {
-		for _, line := range strings.Split(got, "\n") {
-			if len(line) > width || strings.TrimRight(line, " ") != line {
-				t.Errorf("%d wide or ends in a space: %q", len(line), line)
-			}
-			if strings.ContainsFunc(line, func(r rune) bool { return r < ' ' || r > '~' }) {
-				t.Errorf("not plain ASCII: %q", line)
-			}
+func TestPlainASCII(t *testing.T) {
+	h := head(1)
+	h.Processor, h.Command = "é processor\x1b\n", []string{"llama-server", "-m", "mödel\n.gguf"}
+	rows := []judge.Row{{Name: "né\nname", Refused: "why\x00\nnot é"}, {Name: strings.Repeat("é\n", 40), Asked: 48}}
+	p := refusedPrice()
+	p.Refused = "é\nnoise"
+	for _, line := range strings.Split(printed(t, h, rows, p), "\n") {
+		if strings.ContainsFunc(line, func(r rune) bool { return r < ' ' || r > '~' }) {
+			t.Errorf("not plain ASCII: %q", line)
 		}
 	}
 }
@@ -118,14 +105,45 @@ func (f *failing) Write(p []byte) (int, error) {
 }
 
 func TestWriterErrors(t *testing.T) {
-	full := len(printed(t, head(1), oneRows(), price()))
+	full := len(printed(t, head(1), judge.Table(small(1)), price()))
 	broken := errors.New("broken")
 	for n := range full {
-		if err := Print(&failing{n, broken}, head(1), oneRows(), price()); !errors.Is(err, broken) {
+		if err := Print(&failing{n, broken}, head(1), judge.Table(small(1)), price()); !errors.Is(err, broken) {
 			t.Fatalf("after %d of %d bytes: got %v", n, full, err)
 		}
-		if err := Print(&failing{n, nil}, head(1), oneRows(), price()); !errors.Is(err, io.ErrShortWrite) {
+		if err := Print(&failing{n, nil}, head(1), judge.Table(small(1)), price()); !errors.Is(err, io.ErrShortWrite) {
 			t.Fatalf("short after %d of %d bytes: got %v", n, full, err)
+		}
+	}
+}
+
+// A price compares with one token per step, so it belongs under no other table.
+func TestPriceNeedsOneTokenPerStep(t *testing.T) {
+	mixed, unknown, none := head(1), head(0), head(1)
+	mixed.Servers[1].LargestStep = 512
+	none.Servers = nil
+	for name, h := range map[string]record.Head{"512": head(512), "mixed": mixed, "unknown": unknown, "no server": none} {
+		var out strings.Builder
+		if err := Print(&out, h, nil, price()); err == nil || out.Len() != 0 {
+			t.Errorf("%s: error %v, printed:\n%s", name, err, out.String())
+		}
+	}
+}
+
+// The low end is rounded down and the high end up, so that rounding never makes
+// the range look surer than it is, and every ratio is worded alike.
+func TestPriceRounding(t *testing.T) {
+	for _, c := range []struct {
+		price judge.Price
+		want  string
+	}{
+		{judge.Price{Ratio: 1.04, Low: 0.9649, High: 1.1351}, "normal is 1.04 times as fast (0.96 to 1.14)\n"},
+		{judge.Price{Ratio: 0.9, Low: 0.799, High: 1.001}, "normal is 0.90 times as fast (0.79 to 1.01)\n"},
+		{judge.Price{Ratio: 3.1, Low: 2.8, High: 3.3}, "normal is 3.10 times as fast (2.80 to 3.30)\n"},
+	} {
+		got := printed(t, head(1), nil, &c.price)
+		if !strings.Contains(got, "speed with 1 token per step: "+c.want) {
+			t.Errorf("want %q in:\n%s", c.want, got)
 		}
 	}
 }
