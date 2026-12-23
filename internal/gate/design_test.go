@@ -161,6 +161,8 @@ func TestMachine(t *testing.T) {
 		{"a copy of mac as runner", "mac", func(s *set) { s.name = "runner" }, copied},
 		{"linux in mac", "mac", inRecord("f16-one", func(r *record.Record) { r.System = "linux amd64" }),
 			[]string{f16 + `the system is "linux amd64", the folder mac wants "darwin arm64"`, f16 + "a server's CPU library"}},
+		{"another Linux as runner", "runner", inRecord("f16-one", func(r *record.Record) { r.System = "linux arm64" }),
+			[]string{`runner/f16-one.json: the system is "linux arm64", the folder runner wants "linux amd64"`}},
 		{"no processor", "mac", heads("", func(h *record.Head) { h.Processor = "" }), all("the processor is not recorded")},
 		{"no info line", "mac", servers("", func(s *record.Server) { s.Info = "" }), all("a server's system info is not recorded")},
 		{"no CPU library on Linux", "runner", servers("f16-one", func(s *record.Server) { s.Backend = "" }),

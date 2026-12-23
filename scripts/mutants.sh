@@ -16,6 +16,13 @@ for judging in internal/judge internal/gate; do
     exit 1
   fi
 done
+# CI runs a job for each package that check.yml names. One that only stands here
+# would never be mutated there, and nobody would notice.
+jobs=$(sed -n 's/^ *package: \[\(.*\)\]$/\1/p' .github/workflows/check.yml | tr -d ',')
+if [ "$jobs" != "$packages" ]; then
+  echo "mutants: .github/workflows/check.yml runs \"$jobs\", the list in scripts/mutants.sh is \"$packages\"" >&2
+  exit 1
+fi
 # One of them may be asked for, so that CI can run each as a job of its own.
 if [ $# -gt 0 ]; then
   if [[ " $packages " != *" $1 "* ]]; then
