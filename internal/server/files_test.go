@@ -2,6 +2,7 @@ package server
 
 import (
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,12 +20,15 @@ func tree(t *testing.T, files map[string]string) string {
 	dir := t.TempDir()
 	for name, text := range files {
 		path := filepath.Join(dir, name)
-		must(os.MkdirAll(filepath.Dir(path), 0o700))
+		err := os.MkdirAll(filepath.Dir(path), 0o700)
 		if target, ok := strings.CutPrefix(text, "->"); ok {
-			must(os.Symlink(target, path))
-			continue
+			err = errors.Join(err, os.Symlink(target, path))
+		} else {
+			err = errors.Join(err, os.WriteFile(path, []byte(text), 0o700))
 		}
-		must(os.WriteFile(path, []byte(text), 0o700))
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 	return dir
 }
@@ -114,7 +118,9 @@ func TestFilesRefusesWhatItCannotSay(t *testing.T) {
 		"locked/model":   "model",
 	})
 	at := func(name string) string { return filepath.Join(dir, name) }
-	must(os.Chmod(at("locked/model"), 0))
+	if err := os.Chmod(at("locked/model"), 0); err != nil {
+		t.Fatal(err)
+	}
 	cases := map[string]struct {
 		command []string
 		want    string

@@ -27,6 +27,9 @@ var library = regexp.MustCompile(`\.dylib$|\.so(\.[0-9]+)*$`)
 // beside the program. A link is never hashed, only the file it leads to. A
 // program or named file keeps the name the command gave it. Names are base names,
 // sorted. It is an error when one name would stand for two different files.
+//
+// The program is the one the command names. For a wrapper script the list holds
+// the script and what lies beside it, not the real program or its libraries.
 func Files(command []string) ([]record.File, error) {
 	paths, err := paths(command)
 	if err != nil {
