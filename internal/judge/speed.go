@@ -13,6 +13,10 @@ import (
 // the machine hits both. Each two neighbours are a pair with one of each.
 var stepOfOne = [8]bool{false, true, true, false, false, true, true, false}
 
+// warmUp is how many questions a new server answers before its round is timed.
+// Each writes a token at least.
+const warmUp = 8
+
 // The most a round can take, in nanoseconds: over 11 days. It keeps the conversion
 // to a whole number exact.
 const longestRound = 1e15
@@ -51,7 +55,7 @@ func speedRounds(s record.Speed) ([8]*big.Rat, *refusal) {
 		// There is no "alone" to compare the server with, so the rule of every run
 		// is left to ask whether it is known, and likeRound does the comparing.
 		sub.alone = sub.server
-		why := firstRefusal(sub, append(everyRun(), ownServer, likeRound(first, round.Limit), pushedOut, noSettings, notTogether)...)
+		why := firstRefusal(sub, append(everyRun(), ownServer, warmedUp, noSettings, likeRound(first, round.Limit), pushedOut, notTogether)...)
 		if why == nil {
 			rates[i], why = rate(round.Run)
 		}
@@ -80,6 +84,10 @@ func speedShape(s record.Speed) *refusal {
 			return refuse(Rounds, "round %d has limit %d: the order must be normal, 1, 1, normal, normal, 1, 1, normal, with one normal limit above 1",
 				i+1, round.Limit)
 		}
+		if round.Run.Situation != record.Together || round.Run.Cut != 0 {
+			return refuse(Rounds, "round %d is %q at cut %d, want %q at cut 0: run the speed comparison again",
+				i+1, round.Run.Situation, round.Run.Cut, record.Together)
+		}
 	}
 	if s.Length < 1 {
 		return refuse(Missing, "%d tokens per answer: run the speed comparison again", s.Length)
@@ -98,11 +106,24 @@ func ownServer(s subject) *refusal {
 	return nil
 }
 
+// warmedUp refuses a round that was timed on a cold server.
+func warmedUp(s subject) *refusal {
+	if s.run.Before.Written < warmUp {
+		return refuse(Missing, "%d tokens were written before it, %d warm-up questions write %d or more: run the speed comparison again",
+			s.run.Before.Written, warmUp, warmUp)
+	}
+	return nil
+}
+
 // likeRound wants the server of round 1 again, with the limit and largest step
 // of this round. Memory too: the tool fills in the same for every round, and
 // another amount could change the speed.
 func likeRound(first record.Server, limit int) rule {
 	return func(s subject) *refusal {
+		if s.server.LargestStep != limit {
+			return refuse(NoSettings, "the log shows a largest step of %d, want %d: llama.cpp lowers it to -b or to the memory when they are smaller",
+				s.server.LargestStep, limit)
+		}
 		like := first
 		like.Limit, like.LargestStep = limit, limit
 		field := differing(s.server, like)
@@ -110,7 +131,7 @@ func likeRound(first record.Server, limit int) rule {
 			field = "memory"
 		}
 		if field != "" {
-			return refuse(NoSettings, "the %s of this server is not that of round 1 with a limit and largest step of %d", field, limit)
+			return refuse(NoSettings, "the %s of this server is not that of round 1 with a limit of %d", field, limit)
 		}
 		return nil
 	}

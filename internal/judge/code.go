@@ -16,7 +16,7 @@ type Code string
 const (
 	Counts         Code = ""
 	ControlChanged Code = "control-changed" // "alone, again" differs: every row gets this
-	Missing        Code = "missing"         // no such run, or a question missing, doubled or not as sent when alone
+	Missing        Code = "missing"         // no such run, or a question missing, doubled or not as sent when alone; a round's warm-up or time
 	Stopped        Code = "stopped"         // Problem is set: a time limit, a crash, a missing counter
 	WrongLength    Code = "wrong-length"
 	OtherTraffic   Code = "other-traffic" // read or written differs from ours, or is 0
@@ -34,7 +34,7 @@ const (
 	StillAnswers   Code = "still-answers"
 	SameStart      Code = "same-start"
 	LostToken      Code = "lost-token"
-	Rounds         Code = "rounds" // missing, or in the wrong order
+	Rounds         Code = "rounds" // missing, in the wrong order, or not "together"
 	TooNoisy       Code = "too-noisy"
 )
 
@@ -53,8 +53,8 @@ type Row struct {
 	Refused        string // the reason in words, "" when the row counts
 }
 
-// Price is what being safe costs in speed. The type is given by the design;
-// the code that fills it in comes with the speed rules.
+// Price is what one token per step costs in speed. A refused price carries no
+// numbers, as a refused row.
 type Price struct {
 	Normal, One      float64 // tokens per second, middle of four rounds
 	Ratio, Low, High float64 // Normal / One: middle, lowest and highest of four pairs

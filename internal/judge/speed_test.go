@@ -150,6 +150,11 @@ func TestSpeedRules(t *testing.T) {
 		{"another memory", NoSettings, func(_ *record.Speed, _ *record.Run, v *record.Server) { v.Memory++ }},
 		{"memory not shared", NoSettings, func(_ *record.Speed, _ *record.Run, v *record.Server) { v.SharedMemory = false }},
 		{"two streams", NoSettings, func(_ *record.Speed, _ *record.Run, v *record.Server) { v.Streams = 2 }},
+		{"no warm-up", Missing, func(_ *record.Speed, x *record.Run, _ *record.Server) { written(x, 0) }},
+		{"a warm-up too short", Missing, func(_ *record.Speed, x *record.Run, _ *record.Server) { written(x, 7) }},
+		{"the shortest warm-up", Counts, func(_ *record.Speed, x *record.Run, _ *record.Server) { written(x, 8) }},
+		{"another situation", Rounds, func(_ *record.Speed, x *record.Run, _ *record.Server) { x.Situation = record.LowMemory }},
+		{"a cut", Rounds, func(_ *record.Speed, x *record.Run, _ *record.Server) { x.Cut = 4 }},
 		{"somebody pushed out", PushedOut, func(_ *record.Speed, x *record.Run, _ *record.Server) { x.After.Pushed++ }},
 	}
 	for _, round := range []int{0, 1, 7} {
@@ -160,14 +165,20 @@ func TestSpeedRules(t *testing.T) {
 			name := fmt.Sprintf("round %d, %s", round+1, c.name)
 			refusedPriceWith(t, name, got, c.code)
 			// Round 1 is the measure: a change to it shows in a later round.
-			if round != 0 && !strings.HasPrefix(got.Refused, fmt.Sprintf("round %d: ", round+1)) {
+			if round != 0 && c.code != Counts && !strings.HasPrefix(got.Refused, fmt.Sprintf("round %d", round+1)) {
 				t.Errorf("%s: words %q", name, got.Refused)
 			}
 		}
 	}
 }
 
-// calls sets the calls of one round: 8 fit its 24 tokens of length 8.
+// written sets the tokens written before the round began, and keeps its own.
+func written(x *record.Run, before int64) {
+	x.After.Written += before - x.Before.Written
+	x.Before.Written = before
+}
+
+// roundCalls sets the calls of one round: 8 fit its 24 tokens of length 8.
 func roundCalls(round int, calls int64) func(s *record.Speed) {
 	return func(s *record.Speed) { s.Rounds[round].Run.After.Calls = s.Rounds[round].Run.Before.Calls + calls }
 }

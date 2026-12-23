@@ -27,7 +27,18 @@ func TestSpeedWords(t *testing.T) {
 			x.After.Calls, x.After.Read, x.After.Written = x.Before.Calls+8, x.Before.Read+16, x.Before.Written+24
 		}, "round 3: the server is the one of round 2: start a new one for each round"},
 		{func(s *record.Speed) { s.Servers[1].Build = "build 2" },
-			"round 2: the build of this server is not that of round 1 with a limit and largest step of 1"},
+			"round 2: the build of this server is not that of round 1 with a limit of 1"},
+		{func(s *record.Speed) {
+			for i := range s.Servers {
+				s.Servers[i].LargestStep = 0
+			}
+		}, "round 1: the log must show the largest step, one shared memory and 1 stream: start llama.cpp with -kvu -lv 4"},
+		{func(s *record.Speed) { s.Servers[3].LargestStep = 64 },
+			"round 4: the log shows a largest step of 64, want 512: llama.cpp lowers it to -b or to the memory when they are smaller"},
+		{func(s *record.Speed) { s.Rounds[5].Run.Situation = record.LowMemory },
+			`round 6 is "too little memory" at cut 0, want "together" at cut 0: run the speed comparison again`},
+		{func(s *record.Speed) { written(&s.Rounds[6].Run, 7) },
+			"round 7: 7 tokens were written before it, 8 warm-up questions write 8 or more: run the speed comparison again"},
 		{func(s *record.Speed) { s.Rounds[4].Run.Seconds = -1 },
 			"round 5: -1 seconds is not a time that was measured: run the speed comparison again"},
 		{seconds([4]float64{1, 1, 1, 1}, [4]float64{2, 4, 2, 2}),
