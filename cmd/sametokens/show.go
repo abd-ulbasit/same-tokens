@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/abd-ulbasit/same-tokens/internal/gate"
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 	"github.com/abd-ulbasit/same-tokens/internal/table"
@@ -38,9 +39,13 @@ func show(path, speedPath string, stdout io.Writer) (refused bool, err error) {
 		if err != nil {
 			return false, err
 		}
-		if what := otherSubject(r.Head, s.Head); what != "" {
-			return false, fmt.Errorf("%s names another %s than %s: its price does not belong under this table",
-				speedPath, what, path)
+		if what := gate.Differs(r.Head, s.Head); what != "" {
+			return false, fmt.Errorf("%s and %s differ in %s: that price does not belong under this table",
+				speedPath, path, what)
+		}
+		// Differs cannot see it: {memory} stays as written in the command.
+		if memory(r.Head) != memory(s.Head) {
+			return false, fmt.Errorf("%s was measured with another -memory than %s", speedPath, path)
 		}
 		p := judge.Speed(s)
 		price, refused = &p, p.Code != judge.Counts
@@ -51,6 +56,14 @@ func show(path, speedPath string, stdout io.Writer) (refused bool, err error) {
 	}
 	bad := func(row judge.Row) bool { return row.Code != judge.Counts }
 	return refused || slices.ContainsFunc(rows, bad), nil
+}
+
+// memory is what the first server of a file was given.
+func memory(h record.Head) int {
+	if len(h.Servers) == 0 {
+		return 0
+	}
+	return h.Servers[0].Memory
 }
 
 func readFile[T any](path string, read func(io.Reader) (T, error)) (T, error) {

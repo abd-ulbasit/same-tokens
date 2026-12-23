@@ -18,7 +18,9 @@ import (
 	"testing"
 )
 
-// tool and fakeserver are the built commands, made once for all tests.
+// tool and fakeserver are the built commands, made once for all tests. Run with
+// -count=1: "go test" does not see the sources of what is built here, and would
+// keep an old "ok" after a change to them.
 var tool, fakeserver string
 
 func TestMain(m *testing.M) {
@@ -65,7 +67,7 @@ func newBench(t *testing.T) bench {
 	// Each server writes its id first, so that a test can see whether one was
 	// left. A start that has a file hook-N runs it before the server.
 	b.write("server.sh", fmt.Sprintf("#!/bin/sh\ncd '%s'\necho $$ >>pids\nn=$(($(wc -l <pids)))\n"+
-		"extra=\nif [ -f hook-$n ]; then . ./hook-$n; fi\nexec '%s' \"$@\" $extra\n", b.folder, fakeserver))
+		"extra=\nif [ -f hook ]; then . ./hook; fi\nif [ -f hook-$n ]; then . ./hook-$n; fi\nexec '%s' \"$@\" $extra\n", b.folder, fakeserver))
 	return b
 }
 
@@ -90,7 +92,7 @@ func (b bench) read(name string) []byte {
 // args is a command line with the small plan and the fake behind "--".
 func (b bench) args(verb, out string, more ...string) []string {
 	args := []string{verb, "-o", b.path(out), "-questions", b.path("six.json"), "-logs", b.path("logs"),
-		"-length", "32", "-at-once", "4", "-limit", "512", "-memory", "1024"}
+		"-length", "32", "-at-once", "4", "-limit", "64", "-memory", "1024"}
 	if verb == "run" {
 		args = append(args, "-low-memory", "64", "-cuts", "8,16")
 	}

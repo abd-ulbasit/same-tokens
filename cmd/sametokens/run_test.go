@@ -34,6 +34,10 @@ func TestHonestRun(t *testing.T) {
 		t.Errorf("want 8 rows with 0 of 6:\n%s", got.stdout)
 	}
 	r := readRecord(t, b, "out.json")
+	// 6 questions and 2 cuts.
+	if len(r.Servers) != 4+6*2+1 || !strings.Contains(got.stderr, "starts 17 servers") {
+		t.Errorf("%d servers in the file, and said at the start:\n%s", len(r.Servers), got.stderr)
+	}
 	if r.QuestionsSHA256 != sum(b.read("six.json")) {
 		t.Errorf("sum of the questions %q, want that of the file", r.QuestionsSHA256)
 	}
@@ -66,7 +70,7 @@ func TestCannotRun(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
 	noServer := b.args("run", "out.json")
-	noServer = append(noServer[:slices.Index(noServer, "--")], "--", b.path("no-such-server"), "--port", "{port}")
+	noServer = append(noServer[:slices.Index(noServer, "--")], "--", b.path("no-such-server"), "{port}", "{memory}", "{limit}")
 	want(t, b.call(noServer...), 2, "", "no-such-server")
 	if left := b.filesLike("out.json"); len(left) != 0 {
 		t.Errorf("files left: %v", left)
@@ -130,7 +134,7 @@ func TestWrongUse(t *testing.T) {
 		"show with two":       {"show", "a", "b"},
 	} {
 		got := b.call(args...)
-		if got.code != 2 || got.stdout != "" || !strings.Contains(got.stderr, "usage:") {
+		if got.code != 2 || got.stdout != "" || !strings.Contains(got.stderr, "usage:") || !strings.Contains(got.stderr, "'{memory}'") {
 			t.Errorf("%s: code %d\n%s%s", name, got.code, got.stdout, got.stderr)
 		}
 	}
@@ -141,5 +145,44 @@ func TestWrongUse(t *testing.T) {
 		if got := b.call(args...); got.code != 2 || got.stdout != "" || got.stderr == "" {
 			t.Errorf("%s: code %d\n%s%s", name, got.code, got.stdout, got.stderr)
 		}
+	}
+}
+
+// What is certain to end in a refused row, or in no server, is said before any
+// server is started, with what to change.
+func TestSaidAtTheStart(t *testing.T) {
+	t.Parallel()
+	b := newBench(t)
+	b.write("one.json", `{"model":"m","commit":"c","questions":[{"number":1,"text":"a","tokens":[11]}]}`)
+	without := func(word string) []string {
+		args := b.args("run", "out.json")
+		args[slices.Index(args, word)] = "7"
+		return args
+	}
+	for name, c := range map[string]struct {
+		args []string
+		say  string
+	}{
+		"low memory below the limit":  {b.args("run", "out.json", "-low-memory", "63"), "-low-memory"},
+		"a question does not fit":     {b.args("run", "out.json", "-memory", "34"), "-memory"},
+		"nor in speed":                {b.args("speed", "out.json", "-memory", "34"), "-memory"},
+		"one at a time":               {b.args("run", "out.json", "-at-once", "1"), "-at-once"},
+		"one at a time, speed":        {b.args("speed", "out.json", "-at-once", "1"), "-at-once"},
+		"one question":                {b.args("run", "out.json", "-questions", b.path("one.json")), "-questions"},
+		"no {memory}":                 {without("{memory}"), "write '{memory}'"},
+		"no {limit}":                  {without("{limit}"), "write '{limit}'"},
+		"no {port}":                   {without("{port}"), "write '{port}'"},
+		"a cut as long as the answer": {b.args("run", "out.json", "-cuts", "8,32"), "cuts"},
+	} {
+		got := b.call(c.args...)
+		if got.code != 2 || got.stdout != "" || !strings.Contains(got.stderr, c.say) {
+			t.Errorf("%s: code %d, want 2 and %q\n%s%s", name, got.code, c.say, got.stdout, got.stderr)
+		}
+	}
+	if _, err := os.Stat(b.path("pids")); err == nil {
+		t.Error("a server was started")
+	}
+	if left := b.filesLike("out.json"); len(left) != 0 {
+		t.Errorf("files left: %v", left)
 	}
 }

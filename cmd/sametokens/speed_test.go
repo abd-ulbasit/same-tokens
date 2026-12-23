@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -43,23 +44,41 @@ func TestSpeedAndShowWithIt(t *testing.T) {
 	if speed.QuestionsSHA256 != sum(b.read("six.json")) {
 		t.Errorf("sum of the questions %q", speed.QuestionsSHA256)
 	}
-	// The same speed file, but of another model.
-	speed.Files[0].SHA256 = strings.Repeat("0", 64)
-	var out bytes.Buffer
-	if err := record.WriteSpeed(&out, speed); err != nil {
-		t.Fatal(err)
-	}
-	b.write("other.json", out.String())
-	got = b.call("show", "-speed", b.path("other.json"), b.path("one.json"))
-	want(t, got, 2, "", "model or server file")
-	if got.stdout != "" {
-		t.Errorf("standard output:\n%s", got.stdout)
+	// The same speed file, but of another model, or with another -memory.
+	for say, change := range map[string]func(*record.Speed){
+		"differ in the":   func(s *record.Speed) { s.Files[0].SHA256 = strings.Repeat("0", 64) },
+		"another -memory": func(s *record.Speed) { s.Servers[0].Memory++ },
+	} {
+		other, err := record.ReadSpeed(bytes.NewReader(b.read("speed.json")))
+		if err != nil {
+			t.Fatal(err)
+		}
+		change(&other)
+		var out bytes.Buffer
+		if err := record.WriteSpeed(&out, other); err != nil {
+			t.Fatal(err)
+		}
+		b.write("other.json", out.String())
+		got = b.call("show", "-speed", b.path("other.json"), b.path("one.json"))
+		want(t, got, 2, "", say)
+		if got.stdout != "" {
+			t.Errorf("standard output:\n%s", got.stdout)
+		}
 	}
 }
 
+// The lie comes from a file that the server script reads, so that the command is
+// the same with and without it. This price is refused on every machine.
 func TestSpeedRefused(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
-	got := b.call(append(b.args("speed", "speed.json"), "-lie", "never-combines")...)
+	b.write("hook", `extra="-lie never-combines"`+"\n")
+	got := b.call(b.args("speed", "speed.json")...)
 	want(t, got, 1, "REFUSED", b.path("speed.json"))
+	if err := os.Remove(b.path("hook")); err != nil {
+		t.Fatal(err)
+	}
+	want(t, b.call(b.args("run", "one.json", "-limit", "1")...), 0, "", "")
+	// Every row counts, and the price under them does not.
+	want(t, b.call("show", "-speed", b.path("speed.json"), b.path("one.json")), 1, "REFUSED", "")
 }
