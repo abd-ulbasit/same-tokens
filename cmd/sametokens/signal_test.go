@@ -122,7 +122,8 @@ func holdStream(b bench) error {
 	mux.HandleFunc("POST /completion", func(_ http.ResponseWriter, r *http.Request) {
 		// Read it all, or the server does not notice that the client has gone.
 		io.Copy(io.Discard, r.Body)
-		err := os.WriteFile(b.path("reached"), nil, 0o600)
+		// Not empty: macOS can lose the end of a pipe that nothing was written to.
+		err := os.WriteFile(b.path("reached"), []byte("\n"), 0o600)
 		<-r.Context().Done()
 		given <- err
 	})
