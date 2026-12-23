@@ -5,6 +5,7 @@ import (
 	"flag"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -97,8 +98,9 @@ func TestWriteThenRead(t *testing.T) {
 		"no runs":                 {Head: fullHead(), Kills: fullRecord().Kills},
 		"run without answers":     {Head: empty, Runs: []Run{{Situation: Alone}}},
 		"answer without a token":  {Head: empty, Runs: []Run{{Answers: []Answer{{Question: 1}}}}},
+		"empty lists":             {Head: empty, Cuts: []int{}, Runs: []Run{}},
 		"kill that got nothing":   {Head: empty, Kills: []Kill{{Question: 1}}},
-		"text that looks special": {Head: empty, Runs: []Run{{Problem: `null [] "Answers": [{ \ufffd ` + "\n\u2028\ufffd"}}},
+		"text that looks special": {Head: empty, Runs: []Run{{Problem: `null [] "Answers": [{"Question": [{ ,{ \ufffd [{` + "\n\u2028\ufffd"}}},
 	} {
 		got, err := Read(bytes.NewReader(written(t, r)))
 		if err != nil || !reflect.DeepEqual(got, r) {
@@ -118,17 +120,41 @@ func TestLayout(t *testing.T) {
 	golden(t, "testdata/speed.json", writtenSpeed(t, fullSpeed()))
 }
 
-// Every answer and every kill is one whole line, so that a person can find it.
+// Every answer and every kill is one whole line, so that a person can find it,
+// and what a second server answered is a line of its own.
 func TestOneLineEach(t *testing.T) {
-	lines := bytes.Split(written(t, fullRecord()), []byte("\n"))
-	whole := 0
-	for _, line := range lines {
-		line = bytes.TrimSpace(line)
-		if bytes.HasPrefix(line, []byte(`{"Question": `)) && (bytes.HasSuffix(line, []byte("}")) || bytes.HasSuffix(line, []byte("},"))) {
-			whole++
+	answers, kills, rests := 0, 0, 0
+	for _, line := range strings.Split(string(written(t, fullRecord())), "\n") {
+		switch {
+		case strings.HasPrefix(line, `{"Question":`) && strings.Contains(line, `"Tokens":`):
+			answers++
+		case strings.HasPrefix(line, `{"Question":`) && strings.Contains(line, `"Received":`):
+			kills++
+		case strings.HasPrefix(line, `"Rest":{`) && strings.Contains(line, `"Tokens":`):
+			rests++
 		}
 	}
-	if whole != 5 {
-		t.Errorf("%d answers and kills stand on a line of their own, want 5", whole)
+	if answers != 3 || kills != 2 || rests != 2 {
+		t.Errorf("lines of their own: %d answers, %d kills, %d rests; want 3, 2, 2", answers, kills, rests)
+	}
+}
+
+// The names are what files and tables say. A change of one must be on purpose.
+func TestNames(t *testing.T) {
+	got := [6]string{Alone, AloneAgain, Together, LowMemory, Finished, Killed}
+	want := [6]string{"alone", "alone, again", "together", "too little memory", "finished by a new request", "killed"}
+	if got != want {
+		t.Errorf("names of the situations: %q, want %q", got, want)
+	}
+}
+
+// A wrong server is evidence. Judge must see what it sent.
+func TestWrongNumbersFromAServerAreKept(t *testing.T) {
+	r := fullRecord()
+	r.Runs[0].Answers[0].Tokens = []int{-1, -2}
+	r.Kills[0].Received, r.Kills[0].Counts = []int{-3}, []int{-4}
+	got, err := Read(bytes.NewReader(written(t, r)))
+	if err != nil || !reflect.DeepEqual(got, r) {
+		t.Errorf("read back %+v, %v", got, err)
 	}
 }

@@ -1,11 +1,16 @@
 // Package record is the results file: what a run of the tool saw, as JSON with
-// one answer per line.
+// one answer per line, one kill per line, and what a kill's second server
+// answered on a line of its own.
 //
 // It exists so that running and judging stay apart: every verdict is worked out
 // from this file alone, so anyone can work it out again. If it were wrong, a
 // value could change or be made up on its way through the file, and the table
 // would report something the server never did. The files are public, so it also
 // keeps home paths out of them.
+//
+// There is no checksum. Reading refuses a file that was not written this way,
+// but an edit by hand that keeps to it, such as a token 10 changed to 11,
+// passes.
 //
 // It gives no verdict and does not check that counts make sense together. That
 // is the work of package judge.
