@@ -8,13 +8,14 @@ small engine whose answer never does. The plan is in [docs/PRD.md](docs/PRD.md).
 
 ## What works today
 
-A test bed, run from this folder. It needs `make`, `git` and [uv](https://docs.astral.sh/uv/).
+A test bed, run from this folder. It needs `make`, `git`, [Go](https://go.dev/dl/) 1.26 and [uv](https://docs.astral.sh/uv/).
 `make check` and `make reference` run on an Apple silicon Mac or x86-64 Linux only. The lock file makes uv refuse
 other platforms.
 
 ```bash
 make help              # list the targets
 make check             # lint, text and file checks; no model download
+make mutants           # change the judging code one place at a time; a test must fail each time
 make reference         # check questions/48.json, answer 16 questions again, compare with reference/tokens.json
 make reference-write   # on purpose only: replace reference/tokens.json
 make specs             # check the model in specs/
