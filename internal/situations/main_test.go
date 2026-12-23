@@ -12,6 +12,10 @@ import (
 var fakeserver string
 
 func TestMain(m *testing.M) {
+	if kind := os.Getenv(asServer); kind != "" {
+		fmt.Fprintln(os.Stderr, serveAs(kind))
+		os.Exit(1)
+	}
 	folder, err := os.MkdirTemp("", "situations")
 	if err != nil {
 		panic(err)
