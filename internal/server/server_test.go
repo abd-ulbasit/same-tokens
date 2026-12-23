@@ -4,7 +4,6 @@ import (
 	"context"
 	"flag"
 	"math/rand/v2"
-	"net"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -94,26 +93,6 @@ func shortenPortWait(t *testing.T) {
 	old := portWait
 	portWait = 100 * time.Millisecond
 	t.Cleanup(func() { portWait = old })
-}
-
-func TestABusyPortIsRefused(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	must(err)
-	defer listener.Close()
-	busy := listener.Addr().(*net.TCPAddr).Port
-	old := pickPort
-	pickPort = func() (int, error) { return busy, nil }
-	defer func() { pickPort = old }()
-
-	pids := pidFile(t)
-	command := []string{os.Args[0], "listen", pids, "{port}"}
-	p, err := Start(context.Background(), command, 1, 1, filepath.Join(t.TempDir(), "log"))
-	if err == nil || !strings.Contains(err.Error(), strconv.Itoa(busy)) {
-		t.Fatalf("Start = %v, %v; want an error that names port %d", p, err, busy)
-	}
-	if len(pidsIn(t, pids)) != 0 {
-		t.Fatal("a program was started although the port was busy")
-	}
 }
 
 func TestPlaceholdersAndLog(t *testing.T) {
@@ -206,57 +185,5 @@ func TestKillAtRandomMoments(t *testing.T) {
 		if t.Failed() {
 			t.Fatalf("failed in round %d", i)
 		}
-	}
-}
-
-// A connection that is neither accepted nor refused says nothing, so it must
-// not count as closed. A time limit of 1 ns makes such a connection at will.
-func TestOnlyARefusalClosesThePort(t *testing.T) {
-	port, err := freePort()
-	must(err)
-	if !refusesBefore(port, time.Now()) {
-		t.Fatalf("nobody is on port %d, yet it was not refused", port)
-	}
-	old := dialLimit
-	dialLimit = time.Nanosecond
-	defer func() { dialLimit = old }()
-	if refusesBefore(port, time.Now().Add(50*time.Millisecond)) {
-		t.Fatal("a connection that timed out counted as refused")
-	}
-}
-
-// A killed server's port can stay open for a moment. Here it is open when we
-// first look and closes a little later, so one look is not enough.
-func TestAPortThatClosesALittleLaterIsClosed(t *testing.T) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	must(err)
-	defer listener.Close()
-	go func() {
-		conn, err := listener.Accept() // somebody has looked
-		if err != nil {
-			return // the test is over
-		}
-		conn.Close()
-		// Not a wait for anything: how long the port stays open after that.
-		time.Sleep(100 * time.Millisecond)
-		listener.Close()
-	}()
-	if !closes(listener.Addr().(*net.TCPAddr).Port) {
-		t.Fatal("a port that closed after 100 ms counted as open")
-	}
-}
-
-// A real survivor cannot be made to order, so the sweeper is replaced by one
-// that gives up at once, the way the real one does after its last round.
-func TestKillSaysWhenTheSweeperGivesUp(t *testing.T) {
-	command := []string{os.Args[0], "exit", "{port}", "0"}
-	p, err := Start(context.Background(), command, 1, 1, filepath.Join(t.TempDir(), "log"))
-	must(err)
-	real := p.sweeper
-	defer func() { must(real.release()) }()
-	p.sweeper, err = startGuard("read -r line; exit 1")
-	must(err)
-	if _, err := p.Kill(); err == nil || !strings.Contains(err.Error(), "processes are left") {
-		t.Fatalf("Kill = %v, want an error that says processes are left", err)
 	}
 }

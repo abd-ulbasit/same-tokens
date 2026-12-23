@@ -222,7 +222,7 @@ func Tables(dir string) error
 
 What the names leave open:
 
-- `server.Start` picks a free port, fails if anybody answers there, puts the program in its own process group and fills in `{port}`, `{memory}` and `{limit}`. `Kill` sends signal 9 to the whole group, waits, then tries the port. When the tool stops for any reason, Ctrl-C included, no server is left. (In a probe an interrupted script left one running.)
+- `server.Start` picks a port that the system does not hand out by itself, claims it against other users of the package until `Kill`, never uses one where somebody answers, puts the program in its own process group and fills in `{port}`, `{memory}` and `{limit}`. `Kill` sends signal 9 to the whole group, waits, then tries the port. When the tool stops for any reason, Ctrl-C included, no server is left. (In a probe an interrupted script left one running.)
 - `server.Files` skips links and hashes the files themselves.
 - `Client.Counters` returns an error that names a missing counter. `situations` writes errors into `Problem` and goes on where it can.
 - `llama.ReadLog` fills only what the log knows: build, info, backend, largest step, shared memory, streams. `situations` fills `Start`, `Memory` and `Limit`.

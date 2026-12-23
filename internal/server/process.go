@@ -139,7 +139,8 @@ func (p *Process) killAll() error {
 }
 
 // Kill sends signal 9 to the server and everything in its process group, waits
-// until they have ended and then tries the port.
+// until they have ended, tries the port and gives up the claim on it. When Kill
+// fails the claim stays, because the server may still be there.
 func (p *Process) Kill() (End, error) {
 	if err := p.stop(); err != nil {
 		return End{}, fmt.Errorf("kill the server on port %d: %w", p.Port, err)
@@ -155,5 +156,9 @@ func (p *Process) Kill() (End, error) {
 	if signal == int(syscall.SIGKILL) && !p.sent {
 		signal = noSignal
 	}
-	return End{Signal: signal, PortClosed: closes(p.Port)}, nil
+	end := End{Signal: signal, PortClosed: closes(p.Port)}
+	// Only now may another server have the number. A second Kill closes a closed
+	// listener, which changes nothing.
+	_ = p.claim.Close()
+	return end, nil
 }
