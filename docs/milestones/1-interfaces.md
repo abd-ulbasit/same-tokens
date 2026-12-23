@@ -228,7 +228,7 @@ What the names leave open:
 - `llama.ReadLog` fills only what the log knows: build, info, backend, largest step, shared memory, streams. `situations` fills `Start`, `Memory` and `Limit`.
 - The length of a question is that of `Alone.Sent`. `Finished` sends it plus the first `Cut` tokens of the "alone" answer. `Tokens` never repeats what was sent.
 - The first "alone" gets a row only when it is refused. Then every other row gets the same code, because there is nothing to compare with. Every other expected run always gets a row, also when it is missing.
-- `Speed` runs the rounds normal, 1, 1, normal, normal, 1, 1, normal. Pairs are rounds 1 and 2, 3 and 4, 5 and 6, 7 and 8. The middle of four numbers is the mean of the two middle ones.
+- `Speed` runs the rounds normal, 1, 1, normal, normal, 1, 1, normal. Pairs are rounds 1 and 2, 3 and 4, 5 and 6, 7 and 8. The middle of four numbers is the mean of the two middle ones. Each round is a run of `together` at cut 0 on a new server with the same memory. Round 1 is the measure for what was sent. Whether an answer changed between rounds is left to the tables.
 - `table.Print` gets a price only for a table with limit 1. Its callers join the two: `sametokens show -speed SPEED-FILE FILE`, and `gate`, which takes the speed file with the same beginning. Both fail if the files name another build, model or questions.
 
 Files in `results/`: `mac/` and `runner/` each hold, for `q8_0` and `f16`, `-normal.json`, `-one.json`, `-speed.json`, and the tables
@@ -261,7 +261,7 @@ Not used: `n_busy_slots_per_decode`. It is an average since the start and counts
 | too little memory | pushed > 0 and lost / pushed > tokens in the longest question. Every other row: pushed = 0 |
 | kill | cut <= received < 128, `Counts[i]` = tokens received up to event i, no final event, signal 9, port closed, another start mark afterwards |
 | kill and its control | `Rest.Sent` = question + first cut tokens received. If those differ from "alone", the answer counts as changed at that position |
-| speed | 8 rounds in order, each with 2 or more tokens written per call, and the normal ones with 2 or more requests per step; highest ratio / lowest <= 1.5 |
+| speed | 8 rounds in order, each after a warm-up (8 or more tokens written before it, else `missing`), each with a time from 1 nanosecond to 1e6 seconds (else `missing`) and 2 or more tokens written per call, and the normal ones with 2 or more requests per step; highest ratio / lowest <= 1.5 |
 
 A token lost in a stream is lost every time, because the answer is the same every time. The refusal names the question. That
 question is then replaced in a pull request of its own (**J**), and all tables are made again.
