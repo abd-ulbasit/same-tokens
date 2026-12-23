@@ -120,6 +120,16 @@ module empty
 rm -r "$m/a"
 go_check pass "no Go packages yet"
 
+# A test may build and start a command. When only that command changes, the go
+# command would show the "ok" it kept.
+module kept-ok
+mkdir -p "$m/cmd/tool"
+printf 'package main\n\nfunc main() {}\n' >"$m/cmd/tool/main.go"
+printf 'package a\n\nimport (\n\t"os/exec"\n\t"testing"\n)\n\nfunc TestTool(t *testing.T) {\n\tif err := exec.Command("go", "run", "../cmd/tool").Run(); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n' >"$m/a/tool_test.go"
+go_check pass "coverage"
+printf 'package main\n\nimport "os"\n\nfunc main() { os.Exit(3) }\n' >"$m/cmd/tool/main.go"
+go_check fail "go test failed"
+
 # mutants.sh in a copy of its own, with its list of packages filled in by hand.
 module mutants
 mkdir -p "$m/scripts" "$m/internal/tools/mutate"

@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request ends the run of the push before it. On main every
+# run goes to its end.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -29,6 +35,9 @@ jobs:
       - run: make check
 
   mutants:
+    # After the quick jobs: no more than two jobs run at once, and what fails there
+    # needs no mutants. A skipped job is not green, so it does not allow a merge.
+    needs: [check, specs]
     # One job for each package that decides a verdict; scripts/mutants.sh has the list.
     strategy:
       fail-fast: false
