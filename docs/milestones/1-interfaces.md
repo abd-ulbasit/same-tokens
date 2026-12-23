@@ -290,7 +290,7 @@ words.
 | `same-start-mark` | killed refused: `same-start` |
 | `short`, `long` | refused: 1 token too few or too many |
 | `uses-cache`, `drafts`, `no-counter`, `resets-counters`, `other-traffic` | refused, each with its own reason |
-| `traffic-in-first-half` | **not caught.** Killed counts as usual, and the note under the row is there |
+| `traffic-in-first-half` | **not caught.** Killed counts as usual, and the note under the table is there |
 | `loses-stream-token`, `all-at-once`, `dies-early`, `survives` | killed refused, each with its own reason |
 | `hangs-at-start`, `hangs-in-answer` | refused, with the time limit in the text |
 | `half-speed` (with limit 1) | speed about 2 |
