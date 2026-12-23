@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -71,6 +72,8 @@ func TestAPortThatStillAnswersAfterTheKillIsSaidWhereTheCallerWants(t *testing.T
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { listener.Close() })
+		// The limit to start is short, and the script may not have run yet.
+		waitForALine(t, pids)
 		limit = r.info.Limit
 		return &problem
 	})
@@ -83,6 +86,22 @@ func TestAPortThatStillAnswersAfterTheKillIsSaidWhereTheCallerWants(t *testing.T
 	}
 	if limit != 1 || len(s.record.Servers) != 1 || s.record.Servers[0].Limit != 1 {
 		t.Errorf("limit %d, servers %+v", limit, s.record.Servers)
+	}
+}
+
+// waitForALine waits until the file holds a whole line.
+func waitForALine(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.After(patience)
+	for {
+		if text, err := os.ReadFile(path); err == nil && strings.Contains(string(text), "\n") {
+			return
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("no line in %s after %v", path, patience)
+		case <-time.After(10 * time.Millisecond): // between two looks
+		}
 	}
 }
 
