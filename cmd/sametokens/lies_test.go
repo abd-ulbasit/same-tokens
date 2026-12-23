@@ -59,9 +59,11 @@ type entry struct {
 	noRun bool
 	text  string // every refusal holds this
 	note  bool   // the note about killed rows is under the table
-	// oneCut leaves out the second cut, where each kill takes seconds.
-	oneCut bool
-	flags  []string
+	// oneCut leaves out the second cut, and three asks 3 questions in place of 6,
+	// for a lie where each kill takes seconds. With 2, nobody is beside another
+	// for long enough and both "together" rows are refused.
+	oneCut, three bool
+	flags         []string
 }
 
 // speed is a refusal code, or a range for how many times as fast normal is.
@@ -99,8 +101,10 @@ var design = map[string]entry{
 	"wrong-last":   together(answerTokens),
 	"wrong-again":  {all: judge.ControlChanged},
 	"beside-alone": {alone: judge.NotAlone},
-	"same-text":    together(answerTokens / 2), // "1 changed"
-	"other-text":   {},                         // "0"
+	// The first "together" run is right, the second is not.
+	"wrong-second-time": {rows: rows{"together, run 2": changed(1, answerTokens/2)}},
+	"same-text":         together(answerTokens / 2), // "1 changed"
+	"other-text":        {},                         // "0"
 
 	"never-combines": neverTogether,
 	"claims-busy":    neverTogether,
@@ -135,7 +139,7 @@ var design = map[string]entry{
 	// "refused, each with its own reason"
 	"uses-cache":      {alone: judge.Cached},
 	"drafts":          {alone: judge.Drafts},
-	"no-counter":      {alone: judge.Stopped},
+	"no-counter":      {alone: judge.Stopped, text: "kv_preemptions_total"},
 	"resets-counters": {alone: judge.Restarted},
 	"other-traffic":   {alone: judge.OtherTraffic},
 
@@ -146,8 +150,8 @@ var design = map[string]entry{
 	"all-at-once":        killedOnly(judge.KilledTooLate),
 	"dies-early":         killedOnly(judge.NotKilled),
 	// The tool waits 5 seconds for the port after each of these kills, so one
-	// cut only.
-	"survives": {rows: rows{"killed": refused(judge.StillAnswers)}, oneCut: true},
+	// cut and few questions.
+	"survives": {rows: rows{"killed": refused(judge.StillAnswers)}, oneCut: true, three: true},
 
 	// "refused, with the time limit in the text". The limit is short only here,
 	// where nothing honest has to beat it.
@@ -166,8 +170,9 @@ var design = map[string]entry{
 // does not follow GOMAXPROCS as t.Parallel does.
 const atOnce = 8
 
-// The speeds that are timed are measured after everything else and one lie at a
-// time, so that the rest of this test is not in their times.
+// The speeds that are timed are measured after everything else, so that the rest
+// of this test is not in their times. The two are side by side: a speed run
+// mostly waits, and both held so under load.
 func TestEveryLie(t *testing.T) {
 	t.Parallel()
 	for name := range design {
@@ -201,9 +206,11 @@ func TestEveryLie(t *testing.T) {
 		})
 	}
 	lies.Wait()
+	var timed sync.WaitGroup
 	for _, name := range fake.Lies() {
 		if e := design[name]; e.noRun {
-			t.Run(name, func(t *testing.T) { checkSpeed(t, name, e) })
+			timed.Go(func() { t.Run(name, func(t *testing.T) { checkSpeed(t, name, e) }) })
 		}
 	}
+	timed.Wait()
 }

@@ -283,6 +283,7 @@ words.
 | none | 0 in every row, no refusal |
 | `late-log` (not a lie: ready before the log says its settings, as llama.cpp can be) | as none: every row counts |
 | `wrong-first`, `wrong-middle`, `wrong-last` (when together) | 1 changed, at exactly that position |
+| `wrong-second-time` (when the same question is together a second time, on one server) | the second together run: 1 changed, at exactly that position; every other row 0 |
 | `wrong-again` (second start, nothing was in progress) | all rows refused: `control-changed` |
 | `beside-alone` (fewer calls than tokens written) | alone refused, and with it all rows: `not-alone` |
 | `same-text` (other token), `other-text` (same token) | 1 changed; 0 |

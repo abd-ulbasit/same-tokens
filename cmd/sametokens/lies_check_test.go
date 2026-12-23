@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
@@ -28,8 +29,15 @@ func runLie(t *testing.T, verb, name, limit string, e entry) (bench, result) {
 	if e.oneCut {
 		more = append(more, "-cuts", strconv.Itoa(firstCut))
 	}
+	if e.three {
+		b.write("three.json", firstThree(t))
+		more = append(more, "-questions", b.path("three.json"))
+	}
 	// The ghosts of the lie survives are outside what the tool can kill.
-	t.Cleanup(func() { endGhosts(b) })
+	t.Cleanup(func() {
+		endGhosts(b)
+		noneWithItsFolder(t, b)
+	})
 	// The logs go with the folder, and a server that ended by itself says why
 	// only there.
 	t.Cleanup(func() {
@@ -38,6 +46,15 @@ func runLie(t *testing.T, verb, name, limit string, e entry) (bench, result) {
 		}
 	})
 	return b, b.call(append(b.args(verb, "out.json", more...), "-lie", name)...)
+}
+
+// firstThree is the file of questions with its first three only.
+func firstThree(t *testing.T) string {
+	before, _, found := strings.Cut(six, ",\n    {\"number\": 4,")
+	if !found {
+		t.Fatal("the questions have no number 4 to cut before")
+	}
+	return before + "\n  ]\n}\n"
 }
 
 // serversSaid prints what the fake servers said when they could not go on.
@@ -56,7 +73,8 @@ func serversSaid(t *testing.T, b bench) {
 // endGhosts ends the processes that the lie survives leaves outside the server's
 // process group. Each server names its own in its log. Most have ended by
 // themselves when the test gets here, and their numbers may be another
-// program's by then, so only one that still is such a ghost is killed.
+// program's by then, so only one that still is a fake server on this folder is
+// killed, whatever its other flags.
 func endGhosts(b bench) {
 	logs, _ := filepath.Glob(b.path("logs/*.log"))
 	for _, log := range logs {
@@ -69,9 +87,37 @@ func endGhosts(b bench) {
 			}
 			// ps fails for a number that nobody has.
 			command, _ := exec.Command("ps", "-p", id, "-o", "command=").Output()
-			if strings.TrimSpace(string(command)) == fakeserver+" -ghost" {
+			if line := string(command); strings.HasPrefix(line, fakeserver+" ") && strings.Contains(line, b.folder) {
 				_ = syscall.Kill(pid, syscall.SIGKILL) // it may have ended
 			}
+		}
+	}
+}
+
+// noneWithItsFolder fails when a process that was given the folder of b is still
+// there: every server and ghost has it in its flags, and nothing else does. It
+// does not look where endGhosts looks, so it notices when that one misses.
+func noneWithItsFolder(t *testing.T, b bench) {
+	t.Helper()
+	// A killed process is listed until the system has collected it.
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		out, err := exec.Command("ps", "-A", "-ww", "-o", "pid=,command=").Output()
+		if err != nil {
+			t.Errorf("listing the processes: %v", err)
+			return
+		}
+		var left []string
+		for line := range strings.Lines(string(out)) {
+			if strings.Contains(line, b.folder) {
+				left = append(left, strings.TrimSpace(line))
+			}
+		}
+		if len(left) == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("left running:\n%s", strings.Join(left, "\n"))
+			return
 		}
 	}
 }
@@ -95,6 +141,9 @@ func (e entry) expected(limit string) []judge.Row {
 	for i := range all {
 		r := &all[i]
 		r.Asked = 6
+		if e.three {
+			r.Asked = 3
+		}
 		want := e.rowFor(*r)
 		r.Code, r.Changed = want.code, want.changed
 		if want.at == afterCut {
@@ -179,20 +228,30 @@ func checkRun(t *testing.T, name string, e entry, limit string) {
 	}
 }
 
-// printed fails unless the table has this row, with the same verdict.
+// printed fails unless the table has this row once, with the same verdict and,
+// for a row that counts, the same "changed at".
 func printed(t *testing.T, table string, w judge.Row) {
 	t.Helper()
-	verdict := "REFUSED\n"
+	verdict := "REFUSED "
 	if w.Code == judge.Counts {
-		verdict = fmt.Sprintf("%d of %d ", w.Changed, w.Asked)
+		at := "-"
+		if w.First != 0 {
+			at = strconv.Itoa(w.First)
+		}
+		if w.First != w.Last {
+			at += " to " + strconv.Itoa(w.Last)
+		}
+		verdict = fmt.Sprintf("%d of %d %s ", w.Changed, w.Asked, at)
 	}
+	var found []string
 	for line := range strings.Lines(table) {
-		rest, found := strings.CutPrefix(line, rowName(w)+"  ")
-		if found && strings.HasPrefix(strings.TrimLeft(rest, " "), verdict) {
-			return
+		if rest, is := strings.CutPrefix(line, rowName(w)+"  "); is {
+			found = append(found, strings.Join(strings.Fields(rest), " ")+" ")
 		}
 	}
-	t.Errorf("the printed table has no row %q with %q:\n%s", rowName(w), strings.TrimSpace(verdict), table)
+	if len(found) != 1 || !strings.HasPrefix(found[0], verdict) {
+		t.Errorf("the printed table must have one row %q with %q:\n%s", rowName(w), strings.TrimSpace(verdict), table)
+	}
 }
 
 // checkSpeed is checkRun for "speed".
