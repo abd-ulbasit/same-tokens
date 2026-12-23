@@ -1,0 +1,148 @@
+package judge
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/abd-ulbasit/same-tokens/internal/record"
+)
+
+// killSignal is the signal that cannot be caught, so the server had no say.
+const killSignal = 9
+
+// killed judges the kills at one cut: every question, every rule. The refusal
+// names the first question that fails.
+func (b base) killed(row Row) (Row, *refusal) {
+	var answers []record.Answer
+	for _, a := range b.alone {
+		k, why := b.oneKill(a.Question, row.Cut)
+		if why == nil {
+			why = b.judgeKill(k, a.Sent)
+		}
+		if why != nil {
+			why.words = fmt.Sprintf("question %d: %s", a.Question, why.words)
+			return row, why
+		}
+		answers = append(answers, k.Rest)
+	}
+	for _, k := range b.record.Kills {
+		if k.Cut == row.Cut && (k.Question < 1 || k.Question > len(b.alone)) {
+			return row, refuse(Missing, "a kill of question %d, which was not asked: make the run again", k.Question)
+		}
+	}
+	b.compare(&row, answers)
+	return row, nil
+}
+
+func (b base) oneKill(question, cut int) (record.Kill, *refusal) {
+	var found []record.Kill
+	for _, k := range b.record.Kills {
+		if k.Question == question && k.Cut == cut {
+			found = append(found, k)
+		}
+	}
+	if len(found) != 1 {
+		return record.Kill{}, refuse(Missing, "%d kills at this cut, want 1: make the run again", len(found))
+	}
+	return found[0], nil
+}
+
+// judgeKill asks first whether the kill was one, then whether what arrived can be
+// used, then holds the second half to the rules of a run.
+func (b base) judgeKill(k record.Kill, question []int) *refusal {
+	for _, rule := range []func(record.Kill) *refusal{
+		stoppedBeforeAnyToken, notKilled, stillAnswers, stoppedKill, cachedKill, b.killedTooLate, lostToken, firstPartShort,
+		b.killedServer, b.sameStart,
+	} {
+		if why := rule(k); why != nil {
+			return why
+		}
+	}
+	// What arrived after the cut is not sent: the control did not send it either.
+	want := []record.Answer{{Question: k.Question, Sent: slices.Concat(question, k.Received[:k.Cut])}}
+	rest := record.Run{Before: k.Before, After: k.After, Answers: []record.Answer{k.Rest}}
+	return firstRefusal(b.subject(rest, want, k.Cut), append(everyRun(), notAlone, pushedOut)...)
+}
+
+// stoppedBeforeAnyToken comes before the rules about the kill: a server that
+// never answered was not killed, and the problem says why.
+func stoppedBeforeAnyToken(k record.Kill) *refusal {
+	if len(k.Received) == 0 {
+		return stoppedKill(k)
+	}
+	return nil
+}
+
+// stoppedKill comes after notKilled and stillAnswers: either of them can be the
+// cause of the problem that was then written down.
+func stoppedKill(k record.Kill) *refusal {
+	return stopped(subject{run: record.Run{Problem: k.Problem}})
+}
+
+func notKilled(k record.Kill) *refusal {
+	if k.Signal != killSignal {
+		return refuse(NotKilled, "the server ended by itself (signal %d): see its log", k.Signal)
+	}
+	return nil
+}
+
+func stillAnswers(k record.Kill) *refusal {
+	if !k.PortClosed {
+		return refuse(StillAnswers, "the port still answers after the kill: another process is serving, not the one we killed")
+	}
+	return nil
+}
+
+func cachedKill(k record.Kill) *refusal {
+	if k.Cached != 0 {
+		return refuse(Cached, "the server took %d tokens from its cache: turn the prompt cache off", k.Cached)
+	}
+	return nil
+}
+
+func (b base) killedTooLate(k record.Kill) *refusal {
+	if k.Final || len(k.Received) >= b.record.Length {
+		return refuse(KilledTooLate, "the answer had finished before the kill")
+	}
+	return nil
+}
+
+// lostToken holds our count against the server's, event by event. Each event
+// carries one token, so event i has count i.
+func lostToken(k record.Kill) *refusal {
+	lost := len(k.Counts) != len(k.Received)
+	for i, count := range k.Counts {
+		lost = lost || count != i+1
+	}
+	if lost {
+		return refuse(LostToken, "%d tokens arrived in %d events that do not count 1, 2, 3: replace this question", len(k.Received), len(k.Counts))
+	}
+	return nil
+}
+
+func firstPartShort(k record.Kill) *refusal {
+	if len(k.Received) < k.Cut {
+		return refuse(Missing, "%d tokens arrived before the kill, the cut needs %d: make the run again", len(k.Received), k.Cut)
+	}
+	return nil
+}
+
+func (b base) killedServer(k record.Kill) *refusal {
+	s := subject{alone: b.server}
+	s.server, s.known = findServer(b.record, k.Start)
+	return noServer(s)
+}
+
+// sameStart wants a new server afterwards, and a server can be killed only once.
+func (b base) sameStart(k record.Kill) *refusal {
+	killed := 0
+	for _, other := range b.record.Kills {
+		if other.Start == k.Start {
+			killed++
+		}
+	}
+	if k.Before.Start == k.Start || killed > 1 {
+		return refuse(SameStart, "the start mark %s is seen again after the kill: that server was not ended", k.Start)
+	}
+	return nil
+}
