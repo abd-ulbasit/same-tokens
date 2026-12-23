@@ -36,16 +36,20 @@ This is a busy area, and most of the pieces already exist.
 
 - Why answers change: [Thinking Machines](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/),
   [llama.cpp measured](https://huggingface.co/blog/wwoosshh/temperature-0-different-answers),
-  [prompt cache effects](https://arxiv.org/abs/2609.04748)
+  [prompt cache effects](https://arxiv.org/abs/2609.04748),
+  [llama.cpp on Vulkan](https://github.com/ancroo/experiment-llm-determinism),
+  [micro batch sizes on CUDA](https://github.com/ycai06/llama-batch-invariance)
 - Test tools: [flipbisect](https://github.com/gfxroy/flipbisect), [flipcheck](https://github.com/companys1234/flipcheck),
-  [llm-determinism-harness](https://github.com/pmerrison/llm-determinism-harness)
+  [llm-determinism-harness](https://github.com/pmerrison/llm-determinism-harness),
+  [rashomon-llm](https://github.com/Egzakta-AILab/rashomon-llm)
 - Finishing a killed answer: [undead](https://github.com/Pessimist228/undead),
   [NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo/blob/main/docs/fern/pages/kubernetes/fault-tolerance/request-migration.md),
   [LiteLLM](https://github.com/BerriAI/litellm/pull/41127), [Mesh-LLM](https://github.com/Mesh-LLM/mesh-llm/pull/3395)
 - Engines and settings that keep every bit: [defer](https://github.com/convo-lang/defer),
   [GeulPU](https://github.com/wwoosshh/GeulPUv2),
   [vLLM](https://docs.vllm.ai/en/latest/features/batch_invariance.html), [CoRun](https://arxiv.org/abs/2608.14376),
-  [Vosti](https://arxiv.org/abs/2609.38981)
+  [Vosti](https://arxiv.org/abs/2609.38981), [SamePath](https://arxiv.org/abs/2612.11575),
+  [a llama.cpp draft](https://github.com/ggml-org/llama.cpp/pull/32081)
 
 ## Who writes this
 
