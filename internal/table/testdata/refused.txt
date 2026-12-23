@@ -1,0 +1,43 @@
+Server build: not one value: build 13647 (00756dea4) with AppleClang 21.0.0.21000101 for Darwin arm64 | not
+              in the file
+Model file: not in the file
+Processor: not in the file
+Largest step: not one value: 512 | 1 (server's log)
+
+48 questions, 128 tokens each           changed       changed at    requests per step    pushed out
+alone                                   REFUSED       no row can be compared: alone, again: the server read
+                                                      1700 and wrote 6145 tokens, we sent 1664 and got 6144:
+                                                      nobody else may use it
+alone, again                            REFUSED       no row can be compared: alone, again: the server read
+                                                      1700 and wrote 6145 tokens, we sent 1664 and got 6144:
+                                                      nobody else may use it
+together, run 1                         REFUSED       no row can be compared: alone, again: the server read
+                                                      1700 and wrote 6145 tokens, we sent 1664 and got 6144:
+                                                      nobody else may use it
+together, run 2                         REFUSED       no row can be compared: alone, again: the server read
+                                                      1700 and wrote 6145 tokens, we sent 1664 and got 6144:
+                                                      nobody else may use it
+too little memory                       REFUSED       no row can be compared: alone, again: the server read
+                                                      1700 and wrote 6145 tokens, we sent 1664 and got 6144:
+                                                      nobody else may use it
+finished by a new request, cut 32       REFUSED       no row can be compared: alone, again: the server read
+                                                      1700 and wrote 6145 tokens, we sent 1664 and got 6144:
+                                                      nobody else may use it
+finished by a new request, cut 64       REFUSED       no row can be compared: alone, again: the server read
+                                                      1700 and wrote 6145 tokens, we sent 1664 and got 6144:
+                                                      nobody else may use it
+killed, cut 32                          REFUSED       no row can be compared: alone, again: the server read
+                                                      1700 and wrote 6145 tokens, we sent 1664 and got 6144:
+                                                      nobody else may use it
+killed, cut 64                          REFUSED       no row can be compared: alone, again: the server read
+                                                      1700 and wrote 6145 tokens, we sent 1664 and got 6144:
+                                                      nobody else may use it
+a situation with a very long name that nobody asked for ? at all, cut -5
+                                        REFUSED       the file holds a run that nobody asked for: make the
+                                                      run again
+killed, cut 2000000000                  REFUSED       the run stopped early:
+                                                      (path)/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+                                                      xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+                                                      xxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+This table is about what happened in these situations, for this model, on this type of processor.
