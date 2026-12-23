@@ -29,53 +29,92 @@ func questions(n, longest int) [][]int {
 }
 
 // seen is what a test counted for itself by looking at the scheduler between calls.
-type seen struct{ calls, steps, read, written, pushed, lost int }
+type seen struct{ calls, steps, read, written, pushed, lost, busy int }
 
-// drive makes calls until nothing is left, and checks every one of them.
-func drive(t *testing.T, c *core, count *seen) {
+// drive makes calls until nothing is left, and checks every one of them. It
+// returns how many requests the steps held, added up.
+func drive(t *testing.T, c *core, count *seen) (inSteps int) {
 	t.Helper()
-	for turns := 0; len(c.waiting)+len(c.running) > 0; turns++ {
+	for turns := 0; c.hasWork(); turns++ {
 		if turns > 100000 {
 			t.Fatal("the scheduler does not finish")
 		}
-		step(t, c, count)
+		_, n := step(t, c, count)
+		inSteps += n
 	}
+	return inSteps
 }
 
-func step(t *testing.T, c *core, count *seen) []*request {
+// step makes one call. It returns the requests that got a token, and how many
+// requests each step of the call held, added up.
+func step(t *testing.T, c *core, count *seen) (got []*request, inSteps int) {
 	t.Helper()
+	// Who holds a slot during the call, oldest first.
+	free := min(c.slots-len(c.running), len(c.waiting))
+	slots := slices.Concat(c.running, c.waiting[:free])
 	held := map[*request]int{}
-	for _, r := range c.running {
+	for _, r := range slots {
 		held[r] = r.inMemory
 	}
-	got := c.turn()
-	calculated, total := 0, 0
-	for _, r := range c.running {
-		if r.inMemory < held[r] {
-			count.pushed, count.lost = count.pushed+1, count.lost+held[r]
+	got = c.turn()
+	// A call takes one token of each that holds memory, then all of the others.
+	var holders, readers []*request
+	total := 0
+	for i, r := range slots {
+		now, before := r.inMemory, held[r]
+		if now < before {
+			if i == 0 {
+				t.Fatal("the oldest request was pushed out")
+			}
+			count.pushed, count.lost = count.pushed+1, count.lost+before
+			continue
 		}
-		calculated += max(0, r.inMemory-held[r])
-		total += r.inMemory
-	}
-	for _, r := range got {
-		if r.done() { // it has left, and its memory with it
-			calculated += len(r.tokens) - 1 - held[r]
+		if r.done() && slices.Contains(got, r) { // it has left, and its memory with it
+			now = len(r.tokens) - 1
 			count.written += r.want
+		} else {
+			total += now
+		}
+		switch {
+		case now == before:
+		case before > 0:
+			holders = append(holders, r)
+		default:
+			for range now {
+				readers = append(readers, r)
+			}
 		}
 	}
-	if calculated > 0 {
+	if batch := append(holders, readers...); len(batch) > 0 {
 		count.calls++
-		count.steps += (calculated + c.limit - 1) / c.limit
+		count.busy += len(slots)
+		for one := range slices.Chunk(batch, c.limit) {
+			count.steps++
+			inSteps += len(slices.Compact(slices.Clone(one)))
+		}
 	}
 	if total > c.memory || len(c.running) > c.slots {
 		t.Fatalf("%d tokens in a memory of %d, %d requests in %d slots", total, c.memory, len(c.running), c.slots)
 	}
-	return got
+	return got, inSteps
+}
+
+// atLeast is the tool's bound on requests per step, which it works out from the
+// counters alone. It must never be above what the steps really held.
+func atLeast(t *testing.T, c *core, inSteps int) {
+	t.Helper()
+	if c.calls == 0 {
+		return
+	}
+	bound := float64(c.written) / (float64(c.calls) + float64(c.read+c.written+c.lost)/float64(c.limit))
+	if truth := float64(inSteps) / float64(c.steps); bound > truth {
+		t.Errorf("at least %.3f requests per step, but there were %.3f", bound, truth)
+	}
 }
 
 func check(t *testing.T, c *core, count seen) {
 	t.Helper()
-	got := seen{c.calls, c.steps, c.read, c.written, c.pushed, c.lost}
+	got := seen{c.calls, c.steps, c.read, c.written, c.pushed, c.lost, c.busy}
 	if got != count {
 		t.Errorf("the scheduler counted %+v, the test counted %+v", got, count)
 	}
@@ -111,8 +150,13 @@ func TestScheduler(t *testing.T) {
 				c.add(all[len(all)-1])
 			}
 			count := seen{read: read}
-			drive(t, c, &count)
+			atLeast(t, c, drive(t, c, &count))
 			check(t, c, count)
+			// llama.cpp counts every request that has a slot, a paused one too.
+			i := slices.IndexFunc(c.metrics(), func(m metric) bool { return m.name == "n_busy_slots_per_decode" })
+			if want := float64(count.busy) / float64(count.calls); c.metrics()[i].value != want {
+				t.Errorf("busy slots %v, want %v", c.metrics()[i].value, want)
+			}
 			for i, r := range all {
 				if !slices.Equal(r.answer(), ruleAnswer(asked[i], length)) {
 					t.Errorf("question %d: got %v", i, r.answer())
@@ -138,7 +182,9 @@ func TestSchedulerRandomOrders(t *testing.T) {
 		asked := questions(2+rng.IntN(8), 6)
 		var all, live []*request
 		var count seen
-		peak := map[*request]int{} // most of each question ever calculated
+		inSteps := 0
+		dropped := map[*request]int{} // how long the answer was
+		peak := map[*request]int{}    // most of each question ever calculated
 		for len(all) < len(asked) || len(c.waiting)+len(c.running) > 0 {
 			if len(all) < len(asked) && rng.IntN(5) == 0 {
 				r := newRequest(asked[len(all)], 1+rng.IntN(20))
@@ -152,10 +198,12 @@ func TestSchedulerRandomOrders(t *testing.T) {
 					count.written += len(r.answer())
 				}
 				c.drop(r)
+				dropped[r] = len(r.answer())
 				live = slices.Delete(live, i, i+1)
 			}
 			before := slices.Clone(c.running)
-			left := step(t, c, &count) // one that came and went in one call
+			left, n := step(t, c, &count) // left: also one that came and went in one call
+			inSteps += n
 			for _, r := range slices.Concat(before, c.running, left) {
 				peak[r] = max(peak[r], min(r.inMemory, r.question))
 			}
@@ -168,8 +216,31 @@ func TestSchedulerRandomOrders(t *testing.T) {
 			}
 		}
 		check(t, c, count)
+		atLeast(t, c, inSteps)
+		for r, n := range dropped {
+			if len(r.answer()) != n {
+				t.Errorf("a dropped request went from %d tokens to %d", n, len(r.answer()))
+			}
+		}
 		if t.Failed() {
 			t.Fatalf("round %d", round)
 		}
+	}
+}
+
+// A request that is dropped before it has a slot never gets one.
+func TestDropWhileWaiting(t *testing.T) {
+	c := newCore(1, 100, 8)
+	first, second, third := newRequest([]int{1}, 4), newRequest([]int{2}, 4), newRequest([]int{3}, 4)
+	for _, r := range []*request{first, second, third} {
+		c.add(r)
+	}
+	c.turn()
+	c.drop(second)
+	for c.hasWork() {
+		c.turn()
+	}
+	if len(first.answer()) != 4 || len(second.answer()) != 0 || len(third.answer()) != 4 {
+		t.Errorf("answers of %d, %d and %d tokens", len(first.answer()), len(second.answer()), len(third.answer()))
 	}
 }

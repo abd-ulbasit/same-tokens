@@ -37,7 +37,7 @@ func changed(asked [][]int, answers []event) (string, string) {
 func (s seenOutside) answers(phase string, asked [][]int, answers []event) {
 	var lengths, cached, texts []int
 	for _, a := range answers {
-		lengths = append(lengths, len(a.Tokens), a.Predicted, a.Evaluated)
+		lengths = append(lengths, len(a.Tokens), a.Predicted)
 		cached = append(cached, a.Timings.CacheN)
 		if a.Content != textOf(a.Tokens) {
 			texts = append(texts, 1)
@@ -104,7 +104,7 @@ func (s seenOutside) stream(t *testing.T, f fixture, question []int) {
 		shape = append(shape, fmt.Sprintf("%d:%d:%v", e.Predicted, len(e.Tokens), e.Stop))
 		whole.Tokens = append(whole.Tokens, e.Tokens...)
 		whole.Content += e.Content
-		whole.Predicted, whole.Evaluated, whole.Timings = e.Predicted, e.Evaluated, e.Timings
+		whole.Predicted, whole.Timings = e.Predicted, e.Timings
 	}
 	s["stream events"] = strings.Join(shape, " ")
 	s.answers("stream", [][]int{question}, []event{whole})

@@ -12,3 +12,4 @@ answers had at least one different token; the lists show the first few as `[ques
 | `other-processor.txt` | `make reference` on a GitHub runner with an Intel processor |
 | `torch.txt` | PyTorch with Transformers: memory thrown away and rebuilt, in four number formats |
 | `milestone-1-probes.txt` | Throwaway tries on llama.cpp for the [design of milestone 1](../milestones/1.md): counters, a kill, tokens lost in a stream, the log, low memory. Other questions than the files above |
+| `early-go-engine.txt` | A throwaway Go engine for the design of milestone 2: tokens, speed, joined instructions, Go's math functions, distance to the library, many requests in one step |

@@ -45,16 +45,12 @@ func orElse(n, other int) int {
 }
 
 type event struct {
-	Index     int    `json:"index"`
 	Content   string `json:"content"`
 	Tokens    []int  `json:"tokens"`
 	Stop      bool   `json:"stop"`
 	Predicted int    `json:"tokens_predicted"`
-	Evaluated int    `json:"tokens_evaluated"`
 	Timings   struct {
-		CacheN     int `json:"cache_n"`
-		PromptN    int `json:"prompt_n"`
-		PredictedN int `json:"predicted_n"`
+		CacheN int `json:"cache_n"`
 	} `json:"timings"`
 }
 

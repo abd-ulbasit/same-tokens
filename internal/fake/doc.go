@@ -9,6 +9,9 @@
 // It can be told to lie (lies.go), each lie changing one habit (habits.go) of
 // the honest server (turn.go, server.go), which can be read without them.
 //
+// One known difference: when the memory is full, llama.cpp first tries the call
+// again in halves and so makes a few calls more. This server makes one.
+//
 // If it were wrong, the tests of the tool would pass for the wrong reason: a
 // dishonest counter here could hide the same mistake in the code that judges.
 package fake

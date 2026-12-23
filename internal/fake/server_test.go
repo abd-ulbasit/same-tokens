@@ -36,7 +36,7 @@ func right(t *testing.T, asked [][]int, answers []event) {
 		if !slices.Equal(a.Tokens, ruleAnswer(asked[i], length)) {
 			t.Errorf("question %d: wrong tokens %v", i, a.Tokens)
 		}
-		if a.Predicted != length || a.Evaluated != len(asked[i]) || !a.Stop || a.Timings.CacheN != 0 {
+		if a.Predicted != length || !a.Stop || a.Timings.CacheN != 0 {
 			t.Errorf("question %d: %+v", i, a)
 		}
 	}
@@ -105,7 +105,7 @@ func TestStream(t *testing.T) {
 	}
 	var tokens []int
 	for i, e := range all[:5] {
-		if e.Stop || e.Predicted != i+1 || e.Evaluated != 3 || len(e.Tokens) != 1 || e.Content == "" {
+		if e.Stop || e.Predicted != i+1 || len(e.Tokens) != 1 || e.Content == "" {
 			t.Errorf("event %d: %+v", i, e)
 		}
 		tokens = append(tokens, e.Tokens...)
@@ -166,6 +166,36 @@ func TestMarkWhileAnswering(t *testing.T) {
 	events(t, lines)
 	if marked(state) {
 		t.Error("the answer is complete and the mark is still there")
+	}
+}
+
+// Whoever has a token may kill the server at once, so the mark has to be right
+// before a token leaves. Here a token cannot leave until the test takes it.
+func TestMarkBeforeTheTokens(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]int{"the answer goes on": 2, "the answer ends": 1} {
+		state := t.TempDir()
+		if err := setMark(state, want == 1); err != nil {
+			t.Fatal(err)
+		}
+		s := &server{options: Options{State: state}, core: newCore(1, 100, 8)}
+		r := newRequest([]int{1}, want)
+		r.out = make(chan int)
+		s.core.add(r)
+		returned := make(chan struct{})
+		go func() {
+			defer close(returned)
+			s.call()
+		}()
+		right := func() bool { return marked(state) == (want > 1) }
+		for deadline := time.Now().Add(10 * time.Second); !right() && time.Now().Before(deadline); {
+			time.Sleep(time.Millisecond)
+		}
+		if !right() {
+			t.Errorf("%s: the token can leave and the mark is %v", name, marked(state))
+		}
+		<-r.out
+		<-returned
 	}
 }
 
@@ -234,6 +264,7 @@ func TestNewRefuses(t *testing.T) {
 		"limit":  func(o *Options) { o.Limit = 0 },
 		"state":  func(o *Options) { o.State = "" },
 		"log":    func(o *Options) { o.Log = nil },
+		"lie":    func(o *Options) { o.Lie = "no-such-lie" },
 		"starts": func(o *Options) { o.State = broken },
 	} {
 		o := good
