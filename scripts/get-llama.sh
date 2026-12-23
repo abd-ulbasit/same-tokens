@@ -41,7 +41,7 @@ e786b595b9a23148bf1630df78d9037a048ea671e48bfd3549a1e3c233742bb3 special_tokens_
 82b84012e3add4d01d12ba14442026e49b8cbbaead1f79ecf3d919784f82dc79 vocab.json
 1193528982f4ac0c0b707ce36fd7dc03a0ef6f3e1a432deb886dce2e90c300c0 model.safetensors"
 # Made like the two above, and the same bytes in two runs on GitHub's runner.
-LARGE_SUM=0000000000000000000000000000000000000000000000000000000000000000
+LARGE_SUM=b19cac80a78022eb7a563c4b2a1ad4ada57f7f49fae94109b8759d649e63e742
 
 sum_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
