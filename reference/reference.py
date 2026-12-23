@@ -21,10 +21,11 @@ ROOT = Path(__file__).resolve().parent.parent
 TOKENS = ROOT / "reference" / "tokens.json"
 # Plain JSON: model, commit, then one line per question with its "number" (from 1), "text" and "tokens".
 ASKED = ROOT / "questions" / "48.json"
-# sha256 of the token lists in 48.json, so that "form" sees a changed number without the tokenizer.
-# It catches an edit of that file alone. It does not catch an edit of the file and this line together,
-# and says nothing about the tokenizer: "compare" checks that.
-ASKED_TOKENS_SHA256 = "fe0e020348a114f39d44a3f93c2b642a0cfef65c398889f0729252f3cf6c8aee"
+# sha256 of the whole file, so that "form" sees any changed byte without the tokenizer. Checking only the
+# fields we know is not enough: Go's encoding/json ignores the case of a key, so an added "Tokens" would
+# be what Go reads. "questions" prints the sum to paste here. An edit of the file and this line together
+# passes "form": "compare" then catches other token numbers, but not reworded texts.
+ASKED_SHA256 = "90a1473880e8244310b4f7798eaea0d298b786625a621e6344581637272e600a"
 
 MODEL = "HuggingFaceTB/SmolLM2-135M"
 COMMIT = "93efa2f097d58c2a74874c7e644dbc9b0cee75a2"
@@ -156,20 +157,11 @@ def tokenize_asked():
 
 def asked_problems(text):
     """What is wrong with the text of questions/48.json; empty when nothing is."""
-    data = json.loads(text)
     found = []
-    if render(data) != text:
-        found.append("layout differs from what 'questions' produces")
-    if (data["model"], data["commit"]) != (MODEL, COMMIT):
-        found.append("model or commit differs from reference.py")
-    rows = data["questions"]
-    if [(q["number"], q["text"]) for q in rows] != list(enumerate(ASKED_TEXTS, 1)):
-        found.append(f"the numbers or texts are not the {len(ASKED_TEXTS)} in reference.py, in order")
-    for n, q in enumerate(rows, 1):
-        if not q["tokens"] or not all(type(t) is int and 0 <= t < VOCABULARY for t in q["tokens"]):
-            found.append(f"question {n}: no tokens, or one that is not a number the model has")
-    if hashlib.sha256(json.dumps([q["tokens"] for q in rows]).encode()).hexdigest() != ASKED_TOKENS_SHA256:
-        found.append("the token lists differ from those ASKED_TOKENS_SHA256 in reference.py was made from")
+    if hashlib.sha256(text.encode()).hexdigest() != ASKED_SHA256:
+        found.append("the file's sha256 differs from ASKED_SHA256 in reference.py")
+    if [q["text"] for q in json.loads(text)["questions"]] != ASKED_TEXTS:
+        found.append(f"the texts are not the {len(ASKED_TEXTS)} in reference.py, in order")
     return found
 
 
@@ -223,7 +215,7 @@ def problems(text):
 
 
 def check_form(path, find):
-    wrong = find(path.read_text())
+    wrong = find(path.read_bytes().decode())  # as stored: read_text() would hide \r\n
     if wrong:
         sys.exit(f"{path.relative_to(ROOT)}: " + "; ".join(wrong))
 
@@ -235,6 +227,7 @@ def write_asked():
     lengths = [len(q["tokens"]) for q in json.loads(text)["questions"]]
     print(f"wrote {ASKED.relative_to(ROOT)}: {len(lengths)} questions, {sum(lengths)} tokens, ", end="")
     print(f"shortest {min(lengths)}, longest {max(lengths)}")
+    print(f'now set in reference/reference.py: ASKED_SHA256 = "{sha256(ASKED)}"')
 
 
 def main(mode):

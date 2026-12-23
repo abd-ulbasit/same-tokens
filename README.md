@@ -15,7 +15,7 @@ other platforms.
 ```bash
 make help              # list the targets
 make check             # lint, text and file checks; no model download
-make reference         # answer 16 questions again, compare with reference/tokens.json
+make reference         # check questions/48.json, answer 16 questions again, compare with reference/tokens.json
 make reference-write   # on purpose only: replace reference/tokens.json
 make specs             # check the model in specs/
 ```
