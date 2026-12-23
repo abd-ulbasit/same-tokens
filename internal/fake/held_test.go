@@ -5,13 +5,12 @@ package fake
 // make one of them miss the others.
 
 import (
-	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 )
 
-// serveHeld is serve, with the server at hand. It wires up what New wires up.
+// serveHeld is serve, with the server at hand.
 func serveHeld(t *testing.T, o Options) fixture {
 	t.Helper()
 	o, log := filled(t, o)
@@ -19,12 +18,7 @@ func serveHeld(t *testing.T, o Options) fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeLog(o.Log, s.core.logged(logLines(o)))
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", s.health)
-	mux.HandleFunc("GET /metrics", s.metrics)
-	mux.HandleFunc("POST /completion", s.completion)
-	web := httptest.NewServer(mux)
+	web := httptest.NewServer(s.handler())
 	t.Cleanup(web.Close)
 	return fixture{url: web.URL, log: log, held: s}
 }
