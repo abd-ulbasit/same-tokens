@@ -14,7 +14,7 @@ has no files, clock or network. `table` prints. `gate` reads a folder of results
 const (
 	Alone      = "alone"
 	AloneAgain = "alone, again"
-	Together   = "together" // two runs
+	Together   = "together" // two runs, in order
 	LowMemory  = "too little memory"
 	Finished   = "finished by a new request" // one run per cut
 	Killed     = "killed"                    // Kills, not Runs
@@ -29,6 +29,7 @@ type Head struct {
 	Command           []string // folders removed, {port} {memory} {limit} kept
 	Files             []File   // files named in the command, the program, every library beside it
 	QuestionsSHA256   string
+	Questions         int      // how many
 	Length            int      // tokens per answer
 	Servers           []Server // one per start, in order
 }
@@ -46,20 +47,21 @@ type Server struct {
 
 type Counters struct {
 	Start                                              string
-	Turns, Read, Cached, Written, Pushed, Lost, Drafts int64
+	Calls, Read, Cached, Written, Pushed, Lost, Drafts int64
 }
 
 type Answer struct {
 	Question int   // from 1
 	Sent     []int // every token sent: the question, and the first part when there is one
-	Tokens   []int
-	Cached   int // the server's cached count for this answer
+	Tokens   []int // only the new ones: Length, or Length - Cut after a first part
+	Cached   int   // the server's cached count for this answer
 }
 
 type Run struct {
 	Situation     string
-	Cut           int // only for Finished
-	Load, Seconds float64
+	Cut           int     // only for Finished
+	Load          float64 // 1-minute load average, read just before the first question
+	Seconds       float64 // from the first question sent to the last answer received
 	Before, After Counters
 	Answers       []Answer
 	Problem       string // why it stopped early, "" when it did not
@@ -67,7 +69,7 @@ type Run struct {
 
 type Kill struct {
 	Question, Cut int
-	Start         string // the server that was killed
+	Start         string // of the server that was killed
 	Received      []int  // everything that arrived
 	Counts        []int  // the server's own count in each event
 	Cached        int
@@ -88,11 +90,11 @@ type Record struct {
 
 type Speed struct {
 	Head
-	Rounds []Round
+	Rounds []Round // 8, in order: normal 1 1 normal normal 1 1 normal
 }
 
 type Round struct {
-	Limit int // 512 or 1
+	Limit int // Plan.Limit or 1
 	Run   Run
 }
 
@@ -136,7 +138,7 @@ type Plan struct {
 	Length, AtOnce          int // 128, 8
 	Cuts                    []int
 	Memory, LowMemory       int
-	Limit                   int
+	Limit                   int // the normal limit; Speed compares it with 1
 	StartLimit, AnswerLimit time.Duration
 	Logs                    string // folder for the servers' logs, never committed
 }
@@ -145,18 +147,51 @@ func Run(ctx context.Context, p Plan) (record.Record, error)
 func Speed(ctx context.Context, p Plan) (record.Speed, error)
 
 // package judge
+// Code is the fixed name of a reason. Tests and the gate use it, never the words.
+type Code string
+
+const (
+	Counts         Code = ""
+	ControlChanged Code = "control-changed" // "alone, again" differs: every row gets this
+	Missing        Code = "missing"         // no such run, or a question missing, doubled or not as sent when alone
+	Stopped        Code = "stopped"         // Problem is set: a time limit, a crash, a missing counter
+	WrongLength    Code = "wrong-length"
+	OtherTraffic   Code = "other-traffic" // read or written differs from ours, or is 0
+	Cached         Code = "cached"
+	Drafts         Code = "drafts"
+	Restarted      Code = "restarted"   // two start marks in one run, or a counter fell
+	NoSettings     Code = "no-settings" // largest step, shared memory or streams not in the log, or not shared
+	NotAlone       Code = "not-alone"
+	NotTogether    Code = "not-together"
+	PushedOut      Code = "pushed-out" // where nobody should be
+	NotPushedOut   Code = "not-pushed-out"
+	PushedTooEarly Code = "pushed-too-early"
+	NotKilled      Code = "not-killed" // it ended by itself
+	KilledTooLate  Code = "killed-too-late"
+	StillAnswers   Code = "still-answers"
+	SameStart      Code = "same-start"
+	LostToken      Code = "lost-token"
+	Rounds         Code = "rounds" // missing, or in the wrong order
+	TooNoisy       Code = "too-noisy"
+)
+
 type Row struct {
-	Name           string
+	Name           string // a situation, or "sent together, calculated apart"
+	Cut            int    // 0 when there is none
+	Run            int    // 1 or 2 for the two together runs, else 0
 	Asked, Changed int
 	First, Last    int     // earliest and latest position of a first difference, from 1; 0 when none
-	AtLeast        float64 // requests per step
+	PerStep        float64 // requests per step, at least; 0 where it decides nothing
+	PerCall        float64 // tokens written per call; 0 where it decides nothing
 	Pushed         int64
-	Refused        string // the reason, "" when the row counts
+	Code           Code
+	Refused        string // the reason in words, "" when the row counts
 }
 
 type Price struct {
-	Normal, One      float64 // tokens per second, median
-	Ratio, Low, High float64 // Normal / One: median, lowest and highest pair
+	Normal, One      float64 // tokens per second, middle of four rounds
+	Ratio, Low, High float64 // Normal / One: middle, lowest and highest of four pairs
+	Code             Code
 	Refused          string
 }
 
@@ -170,6 +205,7 @@ func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) err
 type Options struct {
 	Lie                  string
 	Slots, Memory, Limit int
+	State                string // folder that outlives the process
 	Log                  io.Writer
 }
 
@@ -187,6 +223,14 @@ What the names leave open:
 - `server.Start` picks a free port, fails if anybody answers there, puts the program in its own process group and fills in `{port}`, `{memory}` and `{limit}`. `Kill` sends signal 9 to the whole group, waits, then tries the port. When the tool stops for any reason, Ctrl-C included, no server is left. (In a probe an interrupted script left one running.)
 - `server.Files` skips links and hashes the files themselves.
 - `Client.Counters` returns an error that names a missing counter. `situations` writes errors into `Problem` and goes on where it can.
+- `llama.ReadLog` fills only what the log knows: build, info, backend, largest step, shared memory, streams. `situations` fills `Start`, `Memory` and `Limit`.
+- The length of a question is that of `Alone.Sent`. `Finished` sends it plus the first `Cut` tokens of the "alone" answer. `Tokens` never repeats what was sent.
+- The first "alone" gets a row only when it is refused. Then every other row gets the same code, because there is nothing to compare with. Every other expected run always gets a row, also when it is missing.
+- `Speed` runs the rounds normal, 1, 1, normal, normal, 1, 1, normal. Pairs are rounds 1 and 2, 3 and 4, 5 and 6, 7 and 8. The middle of four numbers is the mean of the two middle ones.
+- `table.Print` gets a price only for a table with limit 1. Its callers join the two: `sametokens show -speed SPEED-FILE FILE`, and `gate`, which takes the speed file with the same beginning. Both fail if the files name another build, model or questions.
+
+Files in `results/`: `mac/` and `runner/` each hold, for `q8_0` and `f16`, `-normal.json`, `-one.json`, `-speed.json`, and the tables
+`-normal.txt` and `-one.txt`. `larger/` holds `q8_0-normal.json` and `q8_0-normal.txt`.
 - A second real server later means a second package beside `llama`. No interface until then. Our own engine only has to offer the part below.
 
 ## The part of llama.cpp's API we use
@@ -196,7 +240,7 @@ What the names leave open:
 | `GET /health` | 200 when ready |
 | `POST /completion`, sent | `prompt` (numbers), `n_predict`, `temperature` 0, `ignore_eos` true, `return_tokens` true, `cache_prompt` false, `stream`, `timings_per_token` true |
 | answer, and each event `data: {...}` | `tokens`, `tokens_predicted` (the count), `timings.cache_n`, `stop` (true in the final event, which has no tokens) |
-| `GET /metrics` | Header `Process-Start-Time-Unix` is the start mark. `llamacpp:` + `n_decode_total` (turns), `prompt_tokens_total` (read), `prompt_tokens_cached_total`, `tokens_predicted_total` (written, added when an answer ends), `kv_preemptions_total` (pushed), `kv_preempted_tokens_total` (lost), `spec_decode_num_drafts_total` |
+| `GET /metrics` | Header `Process-Start-Time-Unix` is the start mark. `llamacpp:` + `n_decode_total` (calls that succeeded; with a full memory one turn of the scheduler can make several), `prompt_tokens_total` (read), `prompt_tokens_cached_total`, `tokens_predicted_total` (written, added when an answer ends), `kv_preemptions_total` (pushed), `kv_preempted_tokens_total` (lost), `spec_decode_num_drafts_total` |
 | log with `-lv 4` | `build ...`, `system_info: ...`, `loaded CPU backend from ...` (read in the source; the Mac build does not print it), `llama_context: n_ubatch = 1`, `kv_unified = true`, `llama_kv_cache: ... 8/1 seqs` (the second number is the streams) |
 
 Not used: `n_busy_slots_per_decode`. It is an average since the start and counts paused requests.
@@ -205,39 +249,50 @@ Not used: `n_busy_slots_per_decode`. It is an average since the start and counts
 
 | Rule | Limit |
 |---|---|
-| requests per step, at least | written / (turns + (read + written + lost) / largest step). Needs shared memory and 1 stream, else refused |
-| together | 2 or more. Below 2 with largest step 1: "sent together, calculated apart". Below 2 otherwise: refused |
-| alone, finished, second half of a kill | turns >= written |
+| every run and every cut | each question exactly once; `Sent` is the question as sent when alone, plus the first part when there is one; read and written equal ours and are not 0; no `Problem` |
+| tokens per answer | 128; after a first part, cut + new = 128 |
+| requests per step, at least | written / (calls + (read + written + lost) / largest step). Needs shared memory and 1 stream, else refused |
+| together | 2 or more requests per step |
+| the same with largest step 1 | written / calls is 2 or more: "sent together, calculated apart". Else refused |
+| alone, finished, second half of a kill | calls >= written |
 | too little memory | pushed > 0 and lost / pushed > tokens in the longest question. Every other row: pushed = 0 |
 | kill | cut <= received < 128, `Counts[i]` = tokens received up to event i, no final event, signal 9, port closed, another start mark afterwards |
 | kill and its control | `Rest.Sent` = question + first cut tokens received. If those differ from "alone", the answer counts as changed at that position |
-| speed | 4 pairs, highest ratio / lowest <= 1.5, and the rules for its own kind of "together" in every round |
+| speed | 8 rounds in order, each with 2 or more tokens written per call, and the normal ones with 2 or more requests per step; highest ratio / lowest <= 1.5 |
+
+A token lost in a stream is lost every time, because the answer is the same every time. The refusal names the question. That
+question is then replaced in a pull request of its own (**J**), and all tables are made again.
 
 ## The lies
 
-`fakeserver -lie NAME`. The fake has a small real scheduler, so its honest counters are true. Tests use 6 short questions and
-short time limits.
+`fakeserver -lie NAME -state FOLDER`. The fake has a small real scheduler, so its honest counters are true. The folder
+outlives the process. It holds the number of starts, and a mark while an answer is in progress, so the next process knows
+that the last one was killed in the middle. Tests use 6 short questions and short time limits, and check the code, not the
+words.
 
 | Lie | Must give |
 |---|---|
 | none | 0 in every row, no refusal |
 | `wrong-first`, `wrong-middle`, `wrong-last` (when together) | 1 changed, at exactly that position |
-| `wrong-again` | all rows refused |
+| `wrong-again` (second start, nothing was in progress) | all rows refused: `control-changed` |
+| `beside-alone` (fewer calls than tokens written) | alone refused, and with it all rows: `not-alone` |
 | `same-text` (other token), `other-text` (same token) | 1 changed; 0 |
-| `never-combines`, `claims-busy` | together refused |
+| `never-combines`, `claims-busy`, each with largest step 512 **and** 1 | together refused: `not-together`. Speed refused too |
 | `splits-after-count` (log shows largest step 1) | "sent together, calculated apart", never "together" |
 | `no-shared-memory`, `no-settings` (in the log) | together refused |
 | `never-pushes`, `pushes-nothing`, `pushes-before-answer` | low memory refused |
 | `wrong-after-push` | low memory 1, other rows 0 |
 | `pushes-when-together` | together refused |
 | `forgets-position` | finished and killed: all changed, at cut + 1 |
-| `wrong-after-restart` | killed changed, finished 0 |
+| `wrong-after-restart` (an answer was in progress) | killed changed, finished 0 |
+| `same-start-mark` | killed refused: `same-start` |
 | `short`, `long` | refused: 1 token too few or too many |
 | `uses-cache`, `drafts`, `no-counter`, `resets-counters`, `other-traffic` | refused, each with its own reason |
 | `traffic-in-first-half` | **not caught.** Killed counts as usual, and the note under the row is there |
 | `loses-stream-token`, `all-at-once`, `dies-early`, `survives` | killed refused, each with its own reason |
 | `hangs-at-start`, `hangs-in-answer` | refused, with the time limit in the text |
 | `half-speed` (with limit 1) | speed about 2 |
+| `uneven-speed` (one round three times slower) | speed refused: `too-noisy` |
 
 ## Tasks
 
@@ -257,7 +312,7 @@ Tasks in one wave touch different files. Each may use everything merged in earli
 | 4 | **9** Situations without a kill | `internal/situations/run.go` | The honest fake gives the expected record |
 | 4 | **10 J** Price | `internal/judge/speed.go` | Noisy, missing and too few rounds are refused. Mutants |
 | 4 | **11** Print | `internal/table` | Saved rows give saved text |
-| 5 | **12** Kills | `internal/situations/kill.go` | Honest fake, many random cuts, printed seed |
+| 5 | **12** Kills | `internal/situations/kill.go`, and in `run.go` the one call to it, after the finished runs | Honest fake, many random cuts, printed seed |
 | 5 | **13** Speed | `internal/situations/speed.go` | Order and warm-up, seen from the fake's side |
 | 5 | **14 J** Gate | `internal/gate`, `cmd/gate` | Each of these fails: a flag dropped, a zero changed, speed missing or refused, **one library changed**, a table edited by hand, no results at all |
 | 6 | **15** Command line | `cmd/sametokens` | Exit codes 0, 1, 2 |
@@ -270,8 +325,39 @@ Notes for single tasks:
 
 - **1.** Coverage: `go test -race` with a script that fails under 85% for any package except `main`. Mutants: [Gremlins](https://github.com/go-gremlins/gremlins) v0.10.1 through `go run`, outside `go.mod`, on `internal/judge` only; a survivor needs a reason in `internal/judge/mutants.txt`. It needs Go 1.27 and we have not tried it. If it misses the planted survivor, write a small script.
 - **2.** The converter needs `sentencepiece` 0.2.3: give it its own group, pinned by `uv.lock`. The model file holds a name, taken from the input folder unless told otherwise, so its sha256 depends on that folder. Pass `--model-name SmolLM2-135M`, then record the new sha256. If Linux makes other bytes, publish the Mac's files as a release and download those everywhere.
-- **3.** These are the 48 questions of the early runs: 1,149 tokens, the longest 42. The openings are ordinary English and code.
-- **14.** `gate evidence DIR` is for every machine: all files there, all from one build, no row refused. The one exception is a changed "alone, again", which is a result by itself. `gate milestone-1 DIR` is for the Mac only and adds the PRD's numbers. `gate tables DIR` makes every table again and compares; it fails on an empty folder.
+- **3.** Copy the texts under "The questions" below, do not invent any.
+- **14.** `gate evidence DIR` is for every machine: all files there, all from one build and one set of questions, no row and no speed result refused. `gate milestone-1 DIR` is for the Mac only and adds the PRD's numbers. `gate tables DIR` makes every table again and compares; it fails on an empty folder.
 - **17.** One table at a time everywhere: the server uses 4 threads and the runner has 4 cores. One job per format; normal, one token and speed in the same job, because two runners can have different processors. Files are uploaded even when a row is refused.
 - **18.** Adds `gate tables results` to `make check`. The three pull requests of wave 8 merge one after the other.
 - **20.** SmolLM2-1.7B at commit `effd688a12921b4cc83e3312b6feb579f70f9c71`, Q8_0, normal setting, cut 64 only. 3.4 GB; safetensors sha256 `1193528982f4ac0c0b707ce36fd7dc03a0ef6f3e1a432deb886dce2e90c300c0`.
+
+## The questions
+
+Written for this repository; the first nine openings already stand in `reference/reference.py`. Every opening is used with every
+ending, all openings with the first ending first. An ending starts with one space.
+
+```
+ 1  Hello
+ 2  def fibonacci(n):
+ 3  The capital of France is
+ 4  SELECT name FROM users WHERE
+ 5  Water boils at a temperature of
+ 6  The difference between TCP and UDP is
+ 7  Once upon a time there was a small village where
+ 8  Kubernetes is a system that runs containers. When a Pod dies,
+ 9  The recipe calls for two cups of flour, one egg and a pinch of salt. First,
+10  To keep tomatoes alive in a dry summer,
+11  The bus was late again because
+12  A bicycle stays upright when
+13  He unpacked the old radio and found
+14  for i in range(10):
+15  The library closes at nine, and late books
+16  On a clear night in winter, the stars
+```
+
+1. No ending.
+2. `There is a short answer and a long answer. The short one fits on a postcard, and it goes like this:`
+3. `Before we get to that, a few words about the weather. It rained on Monday, and by Wednesday the whole street smelled of wet leaves. Nobody minded much, since the bakery stayed open. With that settled, let us go back to the start and say that`
+
+1,664 tokens, the shortest question 1, the longest 74, counted by the server. Keep the longest well under the tokens lost per push
+(92 and 97 in the [probes](../evidence/milestone-1-probes.txt)), or the low-memory row will be refused.

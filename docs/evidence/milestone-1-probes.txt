@@ -1,0 +1,62 @@
+Probes for the design of milestone 1. 2026-12-23, M1 Pro, llama.cpp b13647, SmolLM2-135M, throwaway code.
+The machine was very busy, so speeds were removed. Positions and question numbers count from 0 here.
+Server: --device none -ngl 0 -t 4 -np 8 -c 4096 (768 for low768) -kvu --metrics. 128 tokens per answer, temperature 0, cache off.
+calls = n_decode_total, read = prompt_tokens_total, cached = prompt_tokens_cached_total, written = tokens_predicted_total,
+pushed = kv_preemptions_total, lost = kv_preempted_tokens_total, drafts = spec_decode_num_drafts_total. All are after minus before.
+changed = answers of 48 that differ from alone, then the first few as (question, position).
+
+== 1. A trial set of 48 questions (1,483 tokens, longest 68), not kept. norm = largest step 512, ub1 = -ub 1
+q8_0 norm alone {'calls': 6144, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} len {128}
+q8_0 norm again 0
+q8_0 norm together 17 [(17, 1), (18, 1), (19, 17), (21, 1), (22, 30), (24, 1)] {'calls': 770, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} written/calls 7.98 n_busy_slots_per_decode 1.41155
+q8_0 norm together 19 [(17, 4), (18, 1), (19, 17), (21, 1), (22, 30), (23, 3)] {'calls': 769, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} written/calls 7.99 n_busy_slots_per_decode 1.77739
+q8_0 norm low768 19 [(6, 110), (8, 69), (11, 29), (17, 1), (18, 1), (19, 17)] {'calls': 1051, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 34, 'lost': 3198, 'drafts': 0} written/calls 5.85
+q8_0 norm low768 18 [(8, 23), (17, 1), (18, 1), (19, 17), (23, 16), (25, 5)] {'calls': 1036, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 33, 'lost': 3120, 'drafts': 0} written/calls 5.93
+q8_0 ub1 alone {'calls': 6144, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} len {128}
+q8_0 ub1 again 0
+q8_0 ub1 together 0 [] {'calls': 773, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} written/calls 7.95 n_busy_slots_per_decode 1.41122
+q8_0 ub1 together 0 [] {'calls': 769, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} written/calls 7.99 n_busy_slots_per_decode 1.77701
+q8_0 ub1 low768 0 [] {'calls': 1049, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 33, 'lost': 3063, 'drafts': 0} written/calls 5.86
+q8_0 ub1 low768 0 [] {'calls': 1034, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 32, 'lost': 3067, 'drafts': 0} written/calls 5.94
+f16 norm alone {'calls': 6144, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} len {128}
+f16 norm again 0
+f16 norm together 0 [] {'calls': 773, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} written/calls 7.95 n_busy_slots_per_decode 1.41122
+f16 norm together 0 [] {'calls': 772, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} written/calls 7.96 n_busy_slots_per_decode 1.77662
+f16 norm low768 0 [] {'calls': 1056, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 39, 'lost': 3515, 'drafts': 0} written/calls 5.82
+f16 norm low768 0 [] {'calls': 1054, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 37, 'lost': 3421, 'drafts': 0} written/calls 5.83
+f16 ub1 alone {'calls': 6144, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} len {128}
+f16 ub1 again 0
+f16 ub1 together 0 [] {'calls': 775, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} written/calls 7.93 n_busy_slots_per_decode 1.41101
+f16 ub1 together 0 [] {'calls': 772, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0} written/calls 7.96 n_busy_slots_per_decode 1.77636
+f16 ub1 low768 0 [] {'calls': 1050, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 33, 'lost': 3075, 'drafts': 0} written/calls 5.85
+f16 ub1 low768 0 [] {'calls': 1042, 'read': 1483, 'cached': 0, 'written': 6144, 'pushed': 33, 'lost': 3209, 'drafts': 0} written/calls 5.9
+
+== 2. kill -9 while streaming (q8_0, norm, first 10 of the same questions). status -9 = ended by signal 9
+event {'index': 0, 'tokens': [42], 'stop': False, 'id_slot': -1, 'tokens_predicted': 1, 'tokens_evaluated': 1}
+kill 32 status -9 final False end clean EOF port after URLError(ConnectionRefusedError(61, 'Connection refused'))
+resume {'calls': 96, 'read': 33, 'cached': 0, 'written': 96, 'pushed': 0, 'lost': 0, 'drafts': 0} evaluated 33 cache_n 0 trunc False limit
+kill 96 status -9 final False end clean EOF port after URLError(ConnectionRefusedError(61, 'Connection refused'))
+resume {'calls': 32, 'read': 97, 'cached': 0, 'written': 32, 'pushed': 0, 'lost': 0, 'drafts': 0} evaluated 97 cache_n 0 trunc False limit
+q8_0 norm changed {32: [], 96: [(6, 109), (9, 125)]} extra tokens after kill 0 1 holes 0
+
+== 3. An answer full of emoji, then one with Japanese characters: the same question asked whole and as a stream
+asked 128, whole answer 128 streamed 64 events out of step 64
+asked 128, whole answer 128 streamed 116 events out of step 115
+
+== 4. Lines from the server's log with -ub 1 -np 8 -kvu -lv 4 (times removed)
+llama_context: n_ubatch              = 1
+llama_context: kv_unified            = true
+llama_kv_cache: size =   90.00 MiB (  4096 cells,  30 layers,  8/1 seqs), K (f16):   45.00 MiB, V (f16):   45.00 MiB
+
+== 5. The 48 questions of docs/milestones/1-interfaces.md, q8_0, low768, one thread (-t 1) because the machine was busy
+at least = written / (calls + (read + written + lost) / largest step)
+ub 512 {'calls': 1088, 'read': 1664, 'cached': 0, 'written': 6144, 'pushed': 42, 'lost': 3860, 'drafts': 0} lost per push 91.9 longest 74 at least 5.53 lengths {128}
+ub 1 {'calls': 1081, 'read': 1664, 'cached': 0, 'written': 6144, 'pushed': 39, 'lost': 3793, 'drafts': 0} lost per push 97.3 longest 74 at least 0.48 lengths {128}
+alone, streamed: lengths {128} events out of step 0
+(largest step 512; no token was lost in a stream for any of the 48)
+together, largest step 512: changed 23
+number of changed answers:
+ub 1 together {'calls': 770, 'read': 1664, 'cached': 0, 'written': 6144, 'pushed': 0, 'lost': 0, 'drafts': 0}
+ub 512 low against ub 512 alone: 20
+ub 1 low against ub 1 alone: 0 together 0
+ub 1 alone against ub 512 alone: 5 [(38, 21), (40, 12), (41, 2), (46, 13), (47, 52)]
