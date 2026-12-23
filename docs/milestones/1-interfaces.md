@@ -218,6 +218,7 @@ func Lies() []string
 func Evidence(dir string) error
 func Milestone1(dir string) error
 func Tables(dir string) error
+func Differs(a, b record.Head) string // what two files of one format do not share, "" when nothing
 ```
 
 What the names leave open:
@@ -231,6 +232,8 @@ What the names leave open:
 - The first "alone" gets a row only when it is refused. Then every other row gets the same code, because there is nothing to compare with. Every other expected run always gets a row, also when it is missing.
 - `Speed` runs the rounds normal, 1, 1, normal, normal, 1, 1, normal. Pairs are rounds 1 and 2, 3 and 4, 5 and 6, 7 and 8. The middle of four numbers is the mean of the two middle ones. Each round is a run of `together` at cut 0 on a new server with the same memory. Round 1 is the measure for what was sent. Whether an answer changed between rounds is left to the tables.
 - `table.Print` gets a price only for a table with limit 1. Its callers join the two: `sametokens show -speed SPEED-FILE FILE`, and `gate`, which takes the speed file with the same beginning. Both fail if the files name another build, model or questions.
+
+`Head.System` is Go's `GOOS`, a space and `GOARCH`: the gate wants `darwin arm64` in `results/mac` and `linux amd64` in `results/runner`.
 
 Files in `results/`: `mac/` and `runner/` each hold, for `q8_0` and `f16`, `-normal.json`, `-one.json`, `-speed.json`, and the tables
 `-normal.txt` and `-one.txt`. `larger/` holds `q8_0-normal.json` and `q8_0-normal.txt`.
