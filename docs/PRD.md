@@ -1,6 +1,6 @@
 # Same tokens: what we are building
 
-Status: draft for the owner to read. No product code is written until it is accepted.
+Status: accepted by the owner on 2026-12-23. Being built, one milestone at a time.
 Written 2026-12-23. Facts marked (spike) were measured that day; see [Evidence](#evidence).
 
 ## In one minute
@@ -153,12 +153,14 @@ every option of other servers, or proving the sums correct.
 | Different types of processor give different answers | Measure Mac against GitHub's Intel or AMD runner in milestone 3, and publish either way |
 | It grows | The engine stays under about 3,000 lines. If it needs more, cut a feature |
 
-## Decisions for you
+## Decisions
 
-1. **Do you still want this one, and when?** I suggest yes, but third: start it when the other two have their first public table. It teaches the most about how model servers work. If you would rather have two projects finished than three started, this is the one to leave out.
-2. **Is Go right for the engine?** I recommend it: you can read all of it, and part of the tooling around model serving on Kubernetes is in Go. Rust would be faster. Python would be closer to most model code, but hides the sums inside a library.
-3. **Is stopping after milestone 1 acceptable if time gets short?** I suggest yes, and to publish it by then.
-4. **When does this go public?** I suggest with the first table, at milestone 1.
+Taken by the owner on 2026-12-23.
+
+1. **The project goes ahead now,** next to the other two instead of after them.
+2. **The engine is written in Go.** The speed rule above can still change that in milestone 2.
+3. **Stopping after milestone 1 stays possible.** The tool must be worth having without the engine.
+4. **The repository is public from the start,** so that runs on GitHub are free.
 
 ## Evidence
 

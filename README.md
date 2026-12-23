@@ -4,7 +4,7 @@ Ask a language model the same question twice with randomness turned off. On a sh
 answer? This project asks when a model server's answer changes although the question did not, and aims to build a
 small engine whose answer never does. The plan is in [docs/PRD.md](docs/PRD.md).
 
-**Status: being planned, nothing to use yet.** There is no tool and no engine.
+**Status: being built, nothing to use yet.** There is no tool and no engine.
 
 ## What works today
 
@@ -49,7 +49,7 @@ This is a busy area, and most of the pieces already exist.
 
 ## Who writes this
 
-All code in this repository is written by Claude, an AI model. The owner decides what is built, reviews it, and
+All code in this repository is written and reviewed by Claude, an AI model. The owner decides what is built and
 keeps a notebook of predictions and explanations.
 
 ## Licence
