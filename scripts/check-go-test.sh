@@ -120,12 +120,27 @@ module empty
 rm -r "$m/a"
 go_check pass "no Go packages yet"
 
+# A test may build and start a command. When only that command changes, the go
+# command would show the "ok" it kept.
+module kept-ok
+mkdir -p "$m/cmd/tool"
+printf 'package main\n\nfunc main() {}\n' >"$m/cmd/tool/main.go"
+printf 'package a\n\nimport (\n\t"os/exec"\n\t"testing"\n)\n\nfunc TestTool(t *testing.T) {\n\tif err := exec.Command("go", "run", "../cmd/tool").Run(); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n' >"$m/a/tool_test.go"
+go_check pass "coverage"
+printf 'package main\n\nimport "os"\n\nfunc main() { os.Exit(3) }\n' >"$m/cmd/tool/main.go"
+go_check fail "go test failed"
+
 # mutants.sh in a copy of its own, with its list of packages filled in by hand.
 module mutants
 mkdir -p "$m/scripts" "$m/internal/tools/mutate"
 cp "$root"/internal/tools/mutate/{main,trial,mutations}.go "$m/internal/tools/mutate/"
-with_list() { sed "s|^packages=.*|packages=\"$1\"|" "$scripts/mutants.sh" >"$m/scripts/mutants.sh"; }
-mutants() { expect "$1" "$2" bash "$m/scripts/mutants.sh"; }
+mkdir -p "$m/.github/workflows"
+with_jobs() { echo "        package: [${1// /, }]" >"$m/.github/workflows/check.yml"; }
+with_list() {
+  sed "s|^packages=.*|packages=\"$1\"|" "$scripts/mutants.sh" >"$m/scripts/mutants.sh"
+  with_jobs "$1"
+}
+mutants() { expect "$1" "$2" bash "$m/scripts/mutants.sh" "${@:3}"; }
 with_list ""
 mutants pass "no package is listed yet"
 with_list "internal/judge"
@@ -137,6 +152,17 @@ rm "$m"/internal/judge/*.bak
 mutants fail "a.go Over: >= becomes > in: return n >= 5"
 with_list ""
 mutants fail "internal/judge has Go files but is not in the list"
+# Asking for one package does not excuse the list from naming every other.
+mkdir "$m/internal/gate"
+printf 'package gate\n' >"$m/internal/gate/gate.go"
+with_list "internal/judge"
+mutants fail "internal/gate has Go files but is not in the list" internal/judge
+with_list "internal/judge internal/gate"
+mutants fail "a.go Over: >= becomes > in: return n >= 5" internal/judge
+mutants fail "internal/table is not in the list" internal/table
+# CI must run a job for every package in the list.
+with_jobs "internal/judge"
+mutants fail 'check.yml runs "internal/judge", the list in scripts/mutants.sh is "internal/judge internal/gate"' internal/judge
 
 [ "$failed" -eq 0 ] && echo "ok      the Go checks fail when they should"
 exit "$failed"

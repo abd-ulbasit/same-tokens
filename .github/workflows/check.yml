@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request ends the run of the push before it. On main every
+# run goes to its end.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -29,8 +35,17 @@ jobs:
       - run: make check
 
   mutants:
+    # After the quick jobs: no more than two jobs run at once, and what fails there
+    # needs no mutants. A skipped job is not green, so it does not allow a merge.
+    needs: [check, specs]
+    # One job for each package that decides a verdict; scripts/mutants.sh has the list.
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [internal/judge, internal/gate]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The gate's took 10, 13 and once more than 15 minutes on these machines.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,7 +55,7 @@ jobs:
           go-version-file: go.mod
           # There is no go.sum: the module has no dependencies.
           cache-dependency-path: go.mod
-      - run: make mutants
+      - run: make mutants PACKAGE=${{ matrix.package }}
 
   specs:
     runs-on: ubuntu-latest
