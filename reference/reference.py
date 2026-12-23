@@ -1,11 +1,13 @@
 """The outside reference: the exact tokens a well-known library gives for 16 questions.
 
-Our own engine will be judged against reference/tokens.json. If this script or that file were wrong,
-a wrong engine could pass.
+Our own engine will be judged against reference/tokens.json, and milestone 1 sends the token numbers
+in questions/48.json. If this script or those files were wrong, a wrong engine could pass, or a server
+could be asked something else than we say.
 
-    reference.py compare   answer again and compare every token with tokens.json
-    reference.py write     answer again and replace tokens.json
-    reference.py form      only check that tokens.json is well formed (needs no library)
+    reference.py compare    check 48.json with the tokenizer, answer again, compare with tokens.json
+    reference.py write      answer again and replace tokens.json
+    reference.py questions  write questions/48.json with the tokenizer (needs no weights)
+    reference.py form       only check that both files are well formed (needs no library)
 """
 
 import hashlib
@@ -17,6 +19,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKENS = ROOT / "reference" / "tokens.json"
+# Plain JSON: model, commit, then one line per question with its "number" (from 1), "text" and "tokens".
+ASKED = ROOT / "questions" / "48.json"
+# sha256 of the whole file, so that "form" sees any changed byte without the tokenizer. Checking only the
+# fields we know is not enough: Go's encoding/json ignores the case of a key, so an added "Tokens" would
+# be what Go reads. "questions" prints the sum to paste here. An edit of the file and this line together
+# passes "form": "compare" then catches other token numbers, but not reworded texts.
+ASKED_SHA256 = "90a1473880e8244310b4f7798eaea0d298b786625a621e6344581637272e600a"
 
 MODEL = "HuggingFaceTB/SmolLM2-135M"
 COMMIT = "93efa2f097d58c2a74874c7e644dbc9b0cee75a2"
@@ -54,24 +63,50 @@ QUESTIONS = [
     "The third item was lunch. The action for next week is to",
 ]
 
+# The questions of milestone 1, from docs/milestones/1-interfaces.md: the first nine above and seven more,
+# each with three endings. All openings with the first ending come first.
+OPENINGS = QUESTIONS[:9] + [
+    "To keep tomatoes alive in a dry summer,",
+    "The bus was late again because",
+    "A bicycle stays upright when",
+    "He unpacked the old radio and found",
+    "for i in range(10):",
+    "The library closes at nine, and late books",
+    "On a clear night in winter, the stars",
+]
+ENDINGS = [
+    "",
+    " There is a short answer and a long answer. The short one fits on a postcard, and it goes like this:",
+    " Before we get to that, a few words about the weather. It rained on Monday, and by Wednesday the whole street "
+    "smelled of wet leaves. Nobody minded much, since the bakery stayed open. With that settled, let us go back to "
+    "the start and say that",
+]
+ASKED_TEXTS = [opening + ending for ending in ENDINGS for opening in OPENINGS]
+
 
 def sha256(path):
     with open(path, "rb") as f:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def download():
-    """Fetches the model at the pinned commit into .cache/ and checks the model file."""
+def download(weights=True):
+    """Fetches the model at the pinned commit into .cache/ and checks the model file.
+
+    Without weights it fetches only the small files, which is all the tokenizer needs.
+    """
     os.environ["HF_HOME"] = str(ROOT / ".cache" / "hf")
     os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     os.environ["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
     from huggingface_hub import snapshot_download
 
-    folder = Path(snapshot_download(MODEL, revision=COMMIT, allow_patterns=FILES))
-    weights = folder / "model.safetensors"
-    got = sha256(weights)
+    patterns = [f for f in FILES if weights or f != "model.safetensors"]
+    folder = Path(snapshot_download(MODEL, revision=COMMIT, allow_patterns=patterns))
+    if not weights:
+        return folder
+    model = folder / "model.safetensors"
+    got = sha256(model)
     if got != SHA256:
-        weights.resolve().unlink()  # so the next run downloads it again
+        model.resolve().unlink()  # so the next run downloads it again
         sys.exit(f"{MODEL} model.safetensors: sha256 is {got}, expected {SHA256}. File deleted.")
     return folder
 
@@ -108,6 +143,26 @@ def produce():
     made_on = f"{platform.system()} {platform.machine()}, {THREADS} threads"
     head = {"model": MODEL, "commit": COMMIT, "sha256": SHA256, "numbers": "float32", "made_on": made_on}
     return {**head, "smallest_gap": smallest_gap(questions), "questions": questions}
+
+
+def tokenize_asked():
+    """The text of questions/48.json as the pinned tokenizer makes it."""
+    folder = download(weights=False)
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(folder)
+    rows = [{"number": n, "text": t, "tokens": tokenizer(t)["input_ids"]} for n, t in enumerate(ASKED_TEXTS, 1)]
+    return render({"model": MODEL, "commit": COMMIT, "questions": rows})
+
+
+def asked_problems(text):
+    """What is wrong with the text of questions/48.json; empty when nothing is."""
+    found = []
+    if hashlib.sha256(text.encode()).hexdigest() != ASKED_SHA256:
+        found.append("the file's sha256 differs from ASKED_SHA256 in reference.py")
+    if [q["text"] for q in json.loads(text)["questions"]] != ASKED_TEXTS:
+        found.append(f"the texts are not the {len(ASKED_TEXTS)} in reference.py, in order")
+    return found
 
 
 def smallest_gap(questions):
@@ -159,19 +214,40 @@ def problems(text):
     return found
 
 
+def check_form(path, find):
+    wrong = find(path.read_bytes().decode())  # as stored: read_text() would hide \r\n
+    if wrong:
+        sys.exit(f"{path.relative_to(ROOT)}: " + "; ".join(wrong))
+
+
+def write_asked():
+    text = tokenize_asked()
+    ASKED.parent.mkdir(exist_ok=True)
+    ASKED.write_text(text)
+    lengths = [len(q["tokens"]) for q in json.loads(text)["questions"]]
+    print(f"wrote {ASKED.relative_to(ROOT)}: {len(lengths)} questions, {sum(lengths)} tokens, ", end="")
+    print(f"shortest {min(lengths)}, longest {max(lengths)}")
+    print(f'now set in reference/reference.py: ASKED_SHA256 = "{sha256(ASKED)}"')
+
+
 def main(mode):
+    if mode == "questions":
+        write_asked()
+        return
     if mode == "write":
         new = TOKENS.with_suffix(".tmp")
         new.write_text(render(produce()))
         new.replace(TOKENS)
         print(f"wrote {TOKENS.relative_to(ROOT)}")
         return
-    wrong = problems(TOKENS.read_text())
-    if wrong:
-        sys.exit("reference/tokens.json: " + "; ".join(wrong))
+    check_form(TOKENS, problems)
+    check_form(ASKED, asked_problems)
     if mode == "form":
-        print("ok      reference/tokens.json is well formed")
+        print("ok      reference/tokens.json and questions/48.json are well formed")
         return
+    if tokenize_asked() != ASKED.read_text():
+        sys.exit("DIFFERENT. questions/48.json is not what the pinned tokenizer gives")
+    print(f"same    all {len(ASKED_TEXTS)} questions in questions/48.json have the tokenizer's numbers")
     old, new = json.loads(TOKENS.read_text()), produce()
     difference = first_difference(old, new)
     if difference:
@@ -181,6 +257,6 @@ def main(mode):
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] not in (["compare"], ["write"], ["form"]):
-        sys.exit("usage: reference.py compare|write|form")
+    if sys.argv[1:] not in (["compare"], ["write"], ["questions"], ["form"]):
+        sys.exit("usage: reference.py compare|write|questions|form")
     main(sys.argv[1])
