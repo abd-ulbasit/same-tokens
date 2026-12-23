@@ -18,7 +18,7 @@ func (c *core) turn() []*request {
 		return nil
 	}
 	c.calls++
-	c.busy += distinct(batch)
+	c.busy += len(c.running) // as llama.cpp counts: paused requests too
 
 	var got []*request
 	for step := range slices.Chunk(batch, c.limit) {
@@ -91,9 +91,10 @@ func (c *core) batch() []*request {
 // calculate puts one more token of r into the memory. When that was the last one
 // r has, the model writes the next, and calculate says so.
 func (c *core) calculate(r *request) bool {
-	if r.inMemory < r.question && r.inMemory == r.counted {
+	// A question is read in one call, so it has its first reading exactly while
+	// nothing has been written yet.
+	if len(r.tokens) == r.question {
 		c.read++
-		r.counted++
 	}
 	r.inMemory++
 	if r.inMemory < len(r.tokens) {
@@ -101,8 +102,4 @@ func (c *core) calculate(r *request) bool {
 	}
 	r.tokens = append(r.tokens, next(r.tokens))
 	return true
-}
-
-func distinct(batch []*request) int {
-	return len(slices.Compact(slices.Clone(batch))) // entries of one request are together
 }

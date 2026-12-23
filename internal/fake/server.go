@@ -40,8 +40,12 @@ type server struct {
 	working bool // a goroutine is making calls
 }
 
-// New gives a server that has just started.
+// New gives a server that has just started. It does not lie yet, so Lie must be
+// empty or "none".
 func New(o Options) (http.Handler, error) {
+	if o.Lie != "" && o.Lie != "none" {
+		return nil, fmt.Errorf("starting the fake server: there is no lie %q", o.Lie)
+	}
 	if o.Slots < 1 || o.Memory < 1 || o.Limit < 1 {
 		return nil, fmt.Errorf("starting the fake server: slots %d, memory %d and limit %d must each be 1 or more",
 			o.Slots, o.Memory, o.Limit)

@@ -31,19 +31,15 @@ type question struct {
 
 // reply is a whole answer, and also one event of a stream.
 type reply struct {
-	Index     int     `json:"index"`
 	Content   string  `json:"content"`
 	Tokens    []int   `json:"tokens"`
 	Stop      bool    `json:"stop"`
 	Predicted int     `json:"tokens_predicted"`
-	Evaluated int     `json:"tokens_evaluated"`
 	Timings   timings `json:"timings"`
 }
 
 type timings struct {
-	CacheN     int `json:"cache_n"`
-	PromptN    int `json:"prompt_n"`
-	PredictedN int `json:"predicted_n"`
+	CacheN int `json:"cache_n"`
 }
 
 // parse reads a request. llama.cpp passes over much that this server refuses: it
@@ -129,8 +125,7 @@ func finished(r *request, tokens []int, count int) reply {
 	}
 	return reply{
 		Content: content, Tokens: tokens, Stop: true,
-		Predicted: count, Evaluated: r.question,
-		Timings: timings{PromptN: r.question, PredictedN: count},
+		Predicted: count,
 	}
 }
 

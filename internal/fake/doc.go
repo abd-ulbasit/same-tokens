@@ -6,6 +6,9 @@
 // calls, share a memory and are pushed out of it, and the counters are counted
 // where those things happen, never worked out from a formula.
 //
+// One known difference: when the memory is full, llama.cpp first tries the call
+// again in halves and so makes a few calls more. This server makes one.
+//
 // If it were wrong, the tests of the tool would pass for the wrong reason: a
 // dishonest counter here could hide the same mistake in the code that judges.
 package fake

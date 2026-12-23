@@ -11,7 +11,7 @@ type counters struct {
 	written int // answer tokens, added when the answer ends
 	pushed  int // requests whose memory was taken away
 	lost    int // tokens that memory held; calculating them again is not "read"
-	busy    int // requests in each call, added up, for one gauge
+	busy    int // requests with a slot at each call, added up, for one gauge
 }
 
 // request is one question being answered.
@@ -20,7 +20,6 @@ type request struct {
 	question int   // how many of them are the question
 	want     int   // how long the answer must be
 	inMemory int   // how many of the tokens are calculated and held
-	counted  int   // how many question tokens are counted as read
 	stream   bool
 	out      chan int // one value for each token of the answer, then closed
 }
