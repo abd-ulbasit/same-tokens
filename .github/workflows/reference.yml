@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request ends the run of the push before it.
+concurrency:
+  group: reference-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   reference:
     runs-on: ubuntu-latest
