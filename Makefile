@@ -31,13 +31,13 @@ check-python: ## format and lint the Python file
 check-text: ## no em dash, home path, email address or token in text files
 	scripts/check-text.sh
 
-check-tokens: ## reference/tokens.json is well formed
+check-tokens: ## reference/tokens.json and questions/48.json are well formed
 	$(TOOL) python reference/reference.py form
 
 specs: ## check the model in specs/ (needs Java and Node)
 	specs/check.sh
 
-reference: ## answer the 16 questions again and compare with reference/tokens.json
+reference: ## check questions/48.json with the tokenizer, answer 16 questions again, compare with reference/tokens.json
 	$(UV) python reference/reference.py compare
 
 reference-write: ## on purpose only: replace reference/tokens.json

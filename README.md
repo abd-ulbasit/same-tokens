@@ -16,7 +16,7 @@ other platforms.
 make help              # list the targets
 make check             # lint, text and file checks; no model download
 make mutants           # change the judging code one place at a time; a test must fail each time
-make reference         # answer 16 questions again, compare with reference/tokens.json
+make reference         # check questions/48.json, answer 16 questions again, compare with reference/tokens.json
 make reference-write   # on purpose only: replace reference/tokens.json
 make specs             # check the model in specs/
 ```
