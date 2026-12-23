@@ -23,6 +23,7 @@ const usage = `usage:
   sametokens speed -o FILE -limit N -memory N [flags] -- COMMAND...
   sametokens show [-speed SPEED-FILE] FILE
 flags: -questions FILE -length N -at-once N -cuts N,N (run only) -start-limit TIME -answer-limit TIME -logs DIR
+In COMMAND, put quotes around '{port}', '{memory}' and '{limit}'.
 `
 
 // The exit codes. 0: every row, or the price, counts, whatever it says.

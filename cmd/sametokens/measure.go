@@ -37,6 +37,9 @@ func prepare(o options, stderr io.Writer) (job, error) {
 		return job{}, err
 	}
 	o.plan.Questions = asked.tokens
+	if err := checkStart(o, asked.tokens); err != nil {
+		return job{}, err
+	}
 	file, err := reserve(o.out)
 	if err != nil {
 		return job{}, err
@@ -48,13 +51,24 @@ func prepare(o options, stderr io.Writer) (job, error) {
 		}
 	}
 	fmt.Fprintf(stderr, "sametokens: %d questions. The servers' logs go to %s\n", len(asked.tokens), o.plan.Logs)
+	if cuts := len(o.plan.Cuts); cuts > 0 { // a run, not speed
+		// One for each kill and one more, after four for the situations before.
+		fmt.Fprintf(stderr, "sametokens: the run starts %d servers. The newest file in that folder shows how far it is.\n",
+			4+len(asked.tokens)*cuts+1)
+	}
 	return job{o.plan, asked.sha256, file}, nil
 }
 
-// interruptible ends the context on Ctrl-C and TERM. The servers are killed with
-// it, and a second signal changes nothing.
+// interruptible ends the context on Ctrl-C, TERM and HUP, which a closed
+// terminal sends. The servers are killed with it, and a second signal changes
+// nothing.
 func interruptible() (context.Context, context.CancelFunc) {
-	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	signals := []os.Signal{os.Interrupt, syscall.SIGTERM}
+	// nohup starts a program with HUP ignored, so that it goes on.
+	if !signal.Ignored(syscall.SIGHUP) {
+		signals = append(signals, syscall.SIGHUP)
+	}
+	return signal.NotifyContext(context.Background(), signals...)
 }
 
 func explain(err error) error {
@@ -82,7 +96,7 @@ func runCommand(args []string, stdout, stderr io.Writer) (bool, error) {
 		return false, explain(err)
 	}
 	r.QuestionsSHA256 = j.sum
-	if err := j.file.keep(func(w io.Writer) error { return record.Write(w, r) }); err != nil {
+	if err := j.file.keep(func(w io.Writer) error { return record.Write(w, r) }, j.plan.Logs); err != nil {
 		return false, explain(err)
 	}
 	fmt.Fprintf(stderr, "sametokens: the results are in %s\n", o.out)
@@ -107,7 +121,7 @@ func speedCommand(args []string, stdout, stderr io.Writer) (bool, error) {
 		return false, explain(err)
 	}
 	s.QuestionsSHA256 = j.sum
-	if err := j.file.keep(func(w io.Writer) error { return record.WriteSpeed(w, s) }); err != nil {
+	if err := j.file.keep(func(w io.Writer) error { return record.WriteSpeed(w, s) }, j.plan.Logs); err != nil {
 		return false, explain(err)
 	}
 	fmt.Fprintf(stderr, "sametokens: the results are in %s\n", o.out)
