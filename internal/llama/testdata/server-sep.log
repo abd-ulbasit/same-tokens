@@ -1,0 +1,24 @@
+0.00.113.194 I cmn  common_param: common_params_print_info: build 13647 (00756dea4) with AppleClang 21.0.0.21000101 for Darwin arm64
+0.00.113.233 I cmn  common_param: system_info: n_threads = 2 (n_threads_batch = 2) / 8 | MTL : EMBED_LIBRARY = 1 | CPU : NEON = 1 | ARM_FMA = 1 | DOTPROD = 1 | LLAMAFILE = 1 | ACCELERATE = 1 | REPACK = 1 | 
+0.00.408.697 I llama_context: constructing llama_context
+0.00.408.703 I llama_context: n_seq_max             = 8
+0.00.408.704 I llama_context: n_ctx                 = 4096
+0.00.408.704 I llama_context: n_ctx_seq             = 512
+0.00.408.704 I llama_context: n_batch               = 2048
+0.00.408.704 I llama_context: n_ubatch              = 1
+0.00.408.704 I llama_context: causal_attn           = 1
+0.00.408.705 I llama_context: flash_attn            = auto
+0.00.408.705 I llama_context: kv_unified            = false
+0.00.408.706 I llama_context: freq_base             = 100000.0
+0.00.408.707 I llama_context: freq_scale            = 1
+0.00.408.707 I llama_context: n_rs_seq              = 0
+0.00.408.707 I llama_context: rs_replay             = false
+0.00.408.707 I llama_context: n_outputs_max         = 8
+0.00.408.707 I llama_context: n_outputs_max_per_seq = 1
+0.00.408.708 I llama_context: n_ctx_seq (512) < n_ctx_train (8192) -- the full capacity of the model will not be utilized
+0.00.408.904 I llama_context:        CPU  output buffer size =     1.50 MiB
+0.00.421.113 I llama_kv_cache:        CPU KV buffer size =    90.00 MiB
+0.00.421.136 I llama_kv_cache: size =   90.00 MiB (   512 cells,  30 layers,  8/8 seqs), K (f16):   45.00 MiB, V (f16):   45.00 MiB
+0.00.421.138 I llama_kv_cache: n_rot_k = 0, n_embd_head_k_all = 64
+0.00.421.139 I llama_kv_cache: n_rot_v = 0, n_embd_head_k_all = 64
+0.00.466.616 I srv    load_model: initializing, n_slots = 8, n_ctx_slot = 512, kv_unified = 'false'

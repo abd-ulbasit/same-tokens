@@ -255,6 +255,7 @@ Not used: `n_busy_slots_per_decode`. It is an average since the start and counts
 | tokens per answer | 128; after a first part, cut + new = 128 |
 | requests per step, at least | written / (calls + (read + written + lost) / largest step). Needs shared memory and 1 stream, else refused |
 | together | 2 or more requests per step |
+| together, with either largest step | calls >= tokens per answer: a request writes at most one token per call. This also keeps requests per step at or below the number of questions |
 | the same with largest step 1 | written / calls is 2 or more: "sent together, calculated apart". Else refused |
 | alone, finished, second half of a kill | calls >= written |
 | too little memory | pushed > 0 and lost / pushed > tokens in the longest question. Every other row: pushed = 0 |
