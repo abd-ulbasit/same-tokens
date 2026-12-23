@@ -1,0 +1,20 @@
+float32 n 64 base ties 0 of 8192
+  k=32 changed 0 tie(either) 0 tie(base) 0 firststep min/med [] [] atk 0 maxbasegap 0
+  k=64 changed 0 tie(either) 0 tie(base) 0 firststep min/med [] [] atk 0 maxbasegap 0
+  k=96 changed 0 tie(either) 0 tie(base) 0 firststep min/med [] [] atk 0 maxbasegap 0
+  prompts changed at any k 0
+float16 n 64 base ties 15 of 8192
+  k=32 changed 1 tie(either) 1 tie(base) 0 firststep min/med [36] [36] atk 0 maxbasegap 0.0156
+  k=64 changed 0 tie(either) 0 tie(base) 0 firststep min/med [] [] atk 0 maxbasegap 0
+  k=96 changed 0 tie(either) 0 tie(base) 0 firststep min/med [] [] atk 0 maxbasegap 0
+  prompts changed at any k 1
+bfloat16 n 64 base ties 108 of 8192
+  k=32 changed 15 tie(either) 15 tie(base) 6 firststep min/med [33] [52] atk 0 maxbasegap 0.25
+  k=64 changed 2 tie(either) 1 tie(base) 0 firststep min/med [66] [70] atk 0 maxbasegap 0.25
+  k=96 changed 0 tie(either) 0 tie(base) 0 firststep min/med [] [] atk 0 maxbasegap 0
+  prompts changed at any k 16
+bf16up n 64 base ties 0 of 8192
+  k=32 changed 5 tie(either) 0 tie(base) 0 firststep min/med [32] [59] atk 1 maxbasegap 0.0618
+  k=64 changed 3 tie(either) 0 tie(base) 0 firststep min/med [68] [71] atk 0 maxbasegap 0.0618
+  k=96 changed 0 tie(either) 0 tie(base) 0 firststep min/med [] [] atk 0 maxbasegap 0
+  prompts changed at any k 5

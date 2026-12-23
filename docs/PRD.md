@@ -1,0 +1,175 @@
+# Same tokens: what we are building
+
+Status: draft for the owner to read. No product code is written until it is accepted.
+Written 2026-12-23. Facts marked (spike) were measured that day; see [Evidence](#evidence).
+
+## In one minute
+
+Ask a language model the same question twice with randomness turned off, and you expect the same answer. On a shared
+server you may not get it. Servers save time by working on several people's requests together, and that can change
+the tiny rounding in the sums, which can change a word, after which the rest of the answer goes its own way.
+
+We measured it on a popular server on an ordinary CPU (spike):
+
+| [llama.cpp](https://github.com/ggml-org/llama.cpp), temperature 0, common 8-bit model file | Answers that changed |
+|---|---|
+| Asked again, nobody else asking | 0 of 48 |
+| Asked while seven other questions were running | **16 or 17 of 48** |
+| The same, with too little memory for everyone | 11 of 48 |
+| Cut off after 32, 64 or 96 of 128 tokens, and finished by a new request | 3, 8 and 3 of 48 |
+
+The last row is what happens when a server dies and another one finishes its answer. Whether the first server was really
+killed makes no difference: the same answers change either way. What matters is that the new request reads the first part
+again *in one go*.
+
+That is also why answers change when requests run together. When we told the server to take at most one or two tokens in
+each step, both rows became 0. But a server that may not take many tokens at once cannot combine many requests either, and combining is
+what makes it fast. **This project is about keeping both.**
+
+With a file twice the size (16-bit instead of 8-bit) at most one answer changed. So this is about settings people use to save
+memory, not about every server all the time.
+
+**What exists at the end**
+1. `sametokens`, a tool that puts a server through all of these situations and reports how many answers change, and where they first change.
+2. A small engine we can read from top to bottom, built so that none of these situations changes a single bit: not requests being combined, not one being pushed out of memory, and not its Pod being killed half way while another Pod finishes the answer.
+3. The price of that promise, in speed.
+
+A **token** is a piece of text the model reads or writes, roughly a short word.
+
+## Why it is worth doing
+
+- A bug report that cannot be repeated cannot be fixed. The same goes for a test of model quality.
+- When a Pod dies half way through a long answer, another one can carry on only if it would have said the same thing. Otherwise the reader gets the first half of one answer and the second half of another.
+- It is the clearest way to learn how a model server really works: combining requests, sharing memory between them, and pushing one out to make room.
+
+**Who it is for:** people who run model servers and need to know whether answers can be repeated, and people who want
+to read a complete small engine.
+
+## What exists already
+
+This is a busy area, and most of the pieces appeared in the last three months. The README must say so.
+
+| Work | What it does | What is left for us |
+|---|---|---|
+| **Answers change when requests run together:** [Thinking Machines](https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/) explained why, on GPUs. [This article](https://huggingface.co/blog/wwoosshh/temperature-0-different-answers) measured llama.cpp with an 8-bit file: 41 of 100 | Our first table row, already known | Nothing. We say it is known |
+| **Answers change with the prompt cache:** [Same Request, Different Answer](https://arxiv.org/abs/2609.04748) | On llama.cpp, more so the smaller the file | We keep the cache off, so the two causes do not mix |
+| **Tools to test a server:** [flipbisect](https://github.com/gfxroy/flipbisect), [flipcheck](https://github.com/companys1234/flipcheck), [llm-determinism-harness](https://github.com/pmerrison/llm-determinism-harness) | Compare answers with and without other traffic. flipbisect also finds which llama.cpp setting is to blame | Low memory, a killed server, and proof from the server's counters that requests really ran together |
+| **Finish a killed answer elsewhere:** [undead](https://github.com/Pessimist228/undead) (Nov 2026) | For vLLM on GPUs. 94 of 94 killed answers were finished with the same tokens. Without vLLM's special setting, 55 to 65% came out different | The same test for other servers, on a CPU, and with low memory |
+| The same idea in big projects: [NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo/blob/main/docs/fern/pages/kubernetes/fault-tolerance/request-migration.md), [LiteLLM](https://github.com/BerriAI/litellm/pull/41127), [Mesh-LLM](https://github.com/Mesh-LLM/mesh-llm/pull/3395) | Continue a half-finished answer on another worker | Dynamo has a test that checks the start of the answer. We check all of it |
+| **Engines that keep every bit:** [defer](https://github.com/convo-lang/defer) (Nov 2026) | A small CPU engine in Rust for the same model. Resumes from a log of tokens after a crash | It serves one request at a time |
+| [GeulPU](https://github.com/wwoosshh/GeulPUv2) (Oct 2026), [vLLM](https://docs.vllm.ai/en/latest/features/batch_invariance.html) and SGLang settings, [CoRun](https://arxiv.org/abs/2608.14376) | Keep the promise with many requests, on GPUs | A CPU engine small enough to read |
+| [Vosti](https://arxiv.org/abs/2609.38981) (2026) | A machine-checked proof that scheduling and shared memory cannot change an answer. Found that the vLLM and SGLang settings still give different scores in some cases | We do not compete with the proof |
+
+So be clear about why we would build this: it is the project where **you learn how a model server works inside**. As
+something new for others it is the weakest of the three. What we have not found in one place is a single command that puts any
+server through all five situations, and a readable CPU engine that passes all of them.
+
+## Words with a fixed meaning
+
+- **Same answer:** the same list of token numbers, from the first to the last. Compared as numbers, never as text.
+- **Same scores:** before choosing a token, the engine gives every possible token a score. Our engine must produce scores that are identical **bit for bit**, because two different scores can give the same token by luck. In high precision a broken engine passes a tokens-only test almost every time (spike: 0 of 64 answers changed although nearly every score did).
+- **Same conditions:** one model file, one build of the engine, one type of processor. We promise nothing across types of processor until we have measured it. The number of threads is *not* on this list: our engine must give the same bits with any number.
+- **Together:** averaged over the run, the server worked on at least two requests in each step. The tool reads this from the server's own counters before and after, and refuses to report a result if it is less.
+- **Changed at:** the position of the first different token.
+
+## How it will work
+
+**The tool** is given the command that starts a server, because it has to kill it. It sends the same questions in five
+situations and compares: alone, alone again (this must match, or nothing else means anything), together, with too little
+memory, and killed half way. For the last one it also asks without killing anything, to see whether the kill itself matters.
+
+**The engine** is one Go program for one small open model, [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M).
+It uses 32-bit numbers, takes token numbers in and gives token numbers out, and can return a short fingerprint of all
+scores for every token. We write the sums ourselves instead of using a maths library, because a library may choose a
+different method for different group sizes. Four rules:
+
+1. **One way to do each sum.** The same loop in the same order, whatever the group size, and no sum is ever split between threads. Libraries do the opposite, for speed. To prove the rule matters we also build the opposite: a fast path that handles several requests in one loop with another order. The tool must catch it.
+2. **A block of memory is used only by requests with exactly the same beginning, and only once it is complete.** This is the rule in the [model](../specs/README.md). A block that is only partly filled is never shared.
+3. **Rebuilding gives the same numbers as keeping.** A request that lost its memory can be recomputed in any pieces.
+4. **Randomness depends on the seed and the position, not on what happened before.** The position counts from the first token of the question. So a second Pod can carry on even when temperature is above 0.
+
+**The rescue.** A small router remembers the tokens already sent. If the engine's Pod dies, it sends the question plus
+those tokens, the seed and the remaining length to another Pod and continues the same stream.
+
+## Milestones
+
+Weeks assume 20 to 30 hours a week **on this project alone**, and are a guess. Next to the other two projects, count two
+to three times as long.
+
+| | You can see | Done when | About |
+|---|---|---|---|
+| **0. Reference** (setup, now) | `make reference`: the pinned model and the exact tokens a well-known library gives for 16 questions | The tokens match the committed list. The model in [specs/](../specs/README.md) passes and catches its three planted mistakes | now |
+| **1. The tool** | A table for llama.cpp in two formats, in all five situations | On this Mac, with the same build: alone twice gives 0, together gives more than 0 for the 8-bit file, and with one token per step everything gives 0. The table also shows what that setting costs in speed. On a GitHub runner it gives a table of its own, whatever that says. A fake server with one wrong token is caught, and so is one that never combines requests | weeks 1 to 2 |
+| **2. One question at a time** | The engine answers, slowly, one request at a time | Tokens match the reference for all 16 questions | weeks 3 to 4 |
+| **3. Many at once** | The engine combines requests, shares memory and pushes requests out | 0 changed answers and 0 differing fingerprints, in a run whose counters show shared blocks and pushed-out requests. **On the fast path that breaks rule 1, the fingerprints must differ.** Stories produced by the model also pass against the real code | weeks 5 to 7 |
+| **4. Kill it** | A Pod is killed in the middle of an answer, and the answer finishes | 100 kills without a grace period, each after the first token and before the last, with both Pods having written part of the answer. 100 identical answers and fingerprints, at temperature 0 and at 0.8 with a seed. A version that starts counting positions again after the hand-over must fail | weeks 8 to 9 |
+| **5. The price, and others** | Speed on the safe path and on the fast one, and the tool's table for one more server | Every number links to a run | weeks 10 to 11 |
+
+Milestone 1 stands on its own. If you stop there, you still have a working tool and a small result to publish.
+
+## How we know it is right
+
+Different parts need different kinds of checking. This is the main thing to learn from this project.
+
+| Part | How we check it | Why not something stronger |
+|---|---|---|
+| Who may use which block of memory | **A model**, [specs/blocks.qnt](../specs/blocks.qnt): the checker tries every order of events within a small size. It passes as written and catches three planted mistakes. Then the stories it produces are replayed against the real Go code | A full proof exists elsewhere (Vosti). It would take most of the project |
+| Carrying on after a kill | **A second, smaller model**, written in milestone 4: what the reader has received is always the beginning of the full answer, with nothing lost or doubled. Then 100 real kills | The same |
+| The sums | **Testing, bit for bit**, over many group sizes, with one version that must fail | The proof tools we looked at cannot reason about this kind of rounding in Go |
+| The engine as a whole | **An outside reference**: a well-known library must give the same tokens | |
+
+**What this does not show:** a pass means "no difference in these situations, for this model, on this type of
+processor". We write it that way every time.
+
+An optional extra, only if you enjoy the first model: prove the block counter correct for any number of blocks, in
+[Dafny](https://dafny.org). It is not a milestone.
+
+## Your part and Claude's part
+
+| You | Claude |
+|---|---|
+| Before each experiment, write how many answers you expect to change, and why | Builds the tool, the engine and the router |
+| Read the model line by line, remove one condition, predict, run it | Writes the model and explains any line you ask about |
+| Read one part of the engine each week and explain it in [the notebook](NOTEBOOK.md): how a score is made, how memory is shared, how a request is pushed out | Keeps each part small enough to read in one sitting |
+| Decide which promise is worth its price in speed | Measures the price |
+| Find the planted mistake, once per milestone | Has a separate session hide it, and reveals it after your answer |
+
+**What you will learn:** what a model does with your text, step by step; why servers combine requests; how memory
+for earlier tokens is stored, shared and taken away; why computer sums depend on their order; and how to stop and
+resume work without losing any.
+
+## Not doing
+
+Training, more than one model, a chat page, speed records, GPUs, several machines per answer, an API that copies
+every option of other servers, or proving the sums correct.
+
+## Risks and when to stop
+
+| Risk | What we do |
+|---|---|
+| The engine is too slow in Go. A quick test of the main sum suggests about 40 tokens a second on one core (spike, an estimate) | If a real answer is under 10 tokens a second in milestone 2, stop and decide about Rust |
+| 135M is a toy model and larger ones behave differently | Run the tool from milestone 1 on one larger model too |
+| Others get there first; six close projects appeared since October | Check again before each milestone. If one covers our part, use it and move on to the next |
+| Different types of processor give different answers | Measure Mac against GitHub's Intel or AMD runner in milestone 3, and publish either way |
+| It grows | The engine stays under about 3,000 lines. If it needs more, cut a feature |
+
+## Decisions for you
+
+1. **Do you still want this one, and when?** I suggest yes, but third: start it when the other two have their first public table. It teaches the most about how model servers work. If you would rather have two projects finished than three started, this is the one to leave out.
+2. **Is Go right for the engine?** I recommend it: you can read all of it, and part of the tooling around model serving on Kubernetes is in Go. Rust would be faster. Python would be closer to most model code, but hides the sums inside a library.
+3. **Is stopping after milestone 1 acceptable if time gets short?** I suggest yes, and to publish it by then.
+4. **When does this go public?** I suggest with the first table, at milestone 1.
+
+## Evidence
+
+The raw files are in [evidence/](evidence/README.md).
+
+Measured on 2026-12-23 on an M1 Pro, on the CPU only.
+
+- **The first table:** llama.cpp build b13647 (CPU only, `-np 8 -kvu`, 4 threads, 4096 tokens of memory), SmolLM2-135M as Q8_0 and as F16, temperature 0, 128 tokens per answer. The 48 questions are 16 openings, each in three lengths. "Together" was run twice for Q8_0: 16 and 17 changed. The server's own counters showed about 9.5 tokens per step. The prompt cache was off. The low-memory row used 768 tokens of memory, and requests were pushed out 29 times; it mixes two causes, because requests also ran together. 11 of the 48 changed at one or more of the three kill points.
+- **Is it Apple's maths library?** No. The release build includes it, so everything was repeated with a build without it: 0, then 15 and 16, then 16, then 3, 8 and 3. Only the low-memory row moved.
+- **The cause,** tested in a separate run. Finishing the answer in a new request without killing anything changed the same 3, 8 and 3 answers. With `-ub 1` and with `-ub 2` (at most one or two tokens per step) the 8-bit file gave 0 for together and for finished by a new request, and the answers were the ones the normal server gives when nobody else is asking. With `-ub 1` a real kill also gave 0. We did not repeat the low-memory row, did not measure the speed, and do not know at how many tokens per step the changes begin.
+- **The 16-bit file:** together changed 0 of 48 in one session and 1 of 48 in another; low memory changed 1.
+- **A well-known library** (PyTorch with Transformers), 64 questions, memory thrown away and rebuilt after 32, 64 or 96 tokens: 0 changed in 32-bit; 1, 0 and 0 in 16-bit float; 15, 2 and 0 in bfloat16.
+- **An early test of rule 1** in a throwaway Python version, where a maths library does the sums. There the way to get one fixed order was to always compute in blocks of the same size, one position at a time. Differing scores went from nearly all to zero, and speed from 49.5 to 29.6 tokens a second: 16 questions, 48 tokens each, one block size, one run for speed.
+- The model used is a specific version of SmolLM2-135M, recorded in the reference files. One model, one machine. How this behaves on larger models or other processors is not known yet.

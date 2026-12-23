@@ -1,0 +1,34 @@
+# Does another type of processor give the same tokens as the committed ones?
+name: reference
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["reference/**"]
+  pull_request:
+    paths: ["reference/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hf
+          # reference.py names the model commit.
+          key: model-${{ hashFiles('reference/reference.py') }}
+          restore-keys: model-
+      - run: lscpu
+      - run: make reference

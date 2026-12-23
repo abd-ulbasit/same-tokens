@@ -1,0 +1,11 @@
+# Early measurements, 2026-12-23
+
+Raw output behind the numbers in the [PRD](../PRD.md), from throwaway code on an M1 Pro. "changed 16/48" means 16 of 48
+answers had at least one different token; the lists show the first few as `[question, position]`.
+
+| File | What it is |
+|---|---|
+| `llama-cpp.txt` | llama.cpp b13647, release build, F16 and Q8_0: alone twice, together, low memory, killed |
+| `llama-cpp-without-accelerate.txt` | The same with a build that does not use Apple's maths library |
+| `llama-cpp-cause.txt` | Is it the kill? The same start of an answer sent as a new request without killing anything, and all of it again with `-ub 1` and `-ub 2` (at most one or two tokens per step) |
+| `torch.txt` | PyTorch with Transformers: memory thrown away and rebuilt, in four number formats |

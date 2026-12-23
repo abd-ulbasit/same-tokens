@@ -1,0 +1,46 @@
+q8_0 base done {'ties': 0, 'below_001': 14} 30s
+q8_0 alone2 changed 0/48 [] []  68s
+q8_0 conc8_run1 changed 17/48 [[18, 20], [20, 3], [22, 33], [23, 22], [24, 22]] [0.1271839141845703, 0.008356094360351562, 0.07373046875, 0.13536643981933594, 0.11572265625] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.41112} 80s
+q8_0 conc8_run2 changed 16/48 [[18, 20], [20, 22], [22, 33], [23, 21], [24, 22]] [0.1271839141845703, 0.048473358154296875, 0.07373046875, 0.007160186767578125, 0.11572265625] {'n_decode_total': 772.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.45, 'busy_slots_per_decode': 1.77649} 91s
+q8_0 new_request_no_kill_k32 changed 3/48 [[38, 32], [39, 38], [45, 37]] [0.102020263671875, 0.032299041748046875, 0.27601611614227295]  125s
+q8_0 new_request_no_kill_k64 changed 8/48 [[3, 69], [6, 95], [13, 66], [17, 75], [20, 67]] [0.13548851013183594, 0.21759033203125, 0.06614494323730469, 0.012582778930664062, 0.10856819152832031]  150s
+q8_0 new_request_no_kill_k96 changed 3/48 [[29, 106], [39, 102], [41, 100]] [0.09751498699188232, 0.0793914794921875, 0.028200149536132812]  164s
+DONE q8_0
+q8_0-ub1 base done {'ties': 0, 'below_001': 14} 26s
+q8_0-ub1 alone2 changed 0/48 [] []  51s
+q8_0-ub1 conc8_run1 changed 0/48 [] [] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.41112} 77s
+q8_0-ub1 conc8_run2 changed 0/48 [] [] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.77624} 105s
+q8_0-ub1 new_request_no_kill_k32 changed 0/48 [] []  157s
+q8_0-ub1 new_request_no_kill_k64 changed 0/48 [] []  193s
+q8_0-ub1 new_request_no_kill_k96 changed 0/48 [] []  219s
+q8_0-ub1 alone1 differs from the default server's alone1: 0 of 48
+q8_0-ub1 kill_resume_k64 changed 0/48 [] [] {'prekill_mismatch': 0} 276s
+DONE q8_0-ub1
+f16 base done {'ties': 0, 'below_001': 11} 36s
+f16 alone2 changed 0/48 [] []  70s
+f16 conc8_run1 changed 1/48 [[22, 23]] [9.34600830078125e-05] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.41112} 83s
+f16 conc8_run2 changed 1/48 [[22, 23]] [9.34600830078125e-05] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.77624} 96s
+f16 new_request_no_kill_k32 changed 0/48 [] []  131s
+f16 new_request_no_kill_k64 changed 0/48 [] []  155s
+f16 new_request_no_kill_k96 changed 0/48 [] []  169s
+DONE f16
+f16-ub1 base done {'ties': 0, 'below_001': 9} 38s
+f16-ub1 alone2 changed 0/48 [] []  75s
+f16-ub1 conc8_run1 changed 0/48 [] [] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.41112} 116s
+f16-ub1 conc8_run2 changed 0/48 [] [] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.77624} 158s
+f16-ub1 new_request_no_kill_k32 changed 0/48 [] []  208s
+f16-ub1 new_request_no_kill_k64 changed 0/48 [] []  251s
+f16-ub1 new_request_no_kill_k96 changed 0/48 [] []  284s
+f16-ub1 alone1 differs from the default server's alone1: 0 of 48
+f16-ub1 kill_resume_k64 changed 0/48 [] [] {'prekill_mismatch': 0} 371s
+DONE f16-ub1
+q8_0-ub2 base done {'ties': 0, 'below_001': 14} 27s
+q8_0-ub2 alone2 changed 0/48 [] []  47s
+q8_0-ub2 conc8_run1 changed 0/48 [] [] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.41112} 60s
+q8_0-ub2 conc8_run2 changed 0/48 [] [] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.77624} 74s
+q8_0-ub2 new_request_no_kill_k32 changed 0/48 [] []  96s
+q8_0-ub2 new_request_no_kill_k64 changed 0/48 [] []  135s
+q8_0-ub2 new_request_no_kill_k96 changed 0/48 [] []  174s
+q8_0-ub2 alone1 differs from the default server's alone1: 0 of 48
+DONE q8_0-ub2
+ALLDONE

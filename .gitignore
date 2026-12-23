@@ -1,0 +1,5 @@
+.cache/
+__pycache__/
+specs/node_modules/
+specs/_apalache-out/
+.DS_Store

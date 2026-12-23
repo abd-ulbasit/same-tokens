@@ -1,0 +1,50 @@
+f16 base done {'ties': 0, 'below_001': 11} 41s
+f16 alone2 changed 0/48 [] []  77s
+f16 conc8_run1 changed 0/48 [] [] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.41112} 90s
+f16 conc8_run2 changed 0/48 [] [] {'n_decode_total': 774.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.42, 'busy_slots_per_decode': 1.77624} 103s
+f16 cache_on_first changed 0/48 [] []  210s
+f16 cache_on_same_again changed 0/48 [] [] {'tokens_cached_min': 131} 210s
+f16 cache_on_continue_k64 changed 0/48 [] [] {'cache_n_min': 67, 'cache_n_max': 105} 210s
+f16 conc8_ctx768_preempt changed 1/48 [[22, 23]] [9.34600830078125e-05] {'n_decode_total': 979.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 29.0, 'mean_tokens_per_decode': 7.45, 'busy_slots_per_decode': 7.50664} 227s
+DONE f16
+q8_0 base done {'ties': 0, 'below_001': 14} 25s
+q8_0 alone2 changed 0/48 [] []  46s
+q8_0 conc8_run1 changed 16/48 [[18, 20], [20, 3], [22, 2], [23, 21], [26, 27]] [0.1271839141845703, 0.008356094360351562, 0.033908963203430176, 0.007160186767578125, 0.02362823486328125] {'n_decode_total': 771.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.46, 'busy_slots_per_decode': 1.41144} 54s
+q8_0 conc8_run2 changed 17/48 [[20, 3], [22, 2], [23, 21], [24, 27], [26, 29]] [0.008356094360351562, 0.033908963203430176, 0.007160186767578125, 0.016704559326171875, 0.15215301513671875] {'n_decode_total': 771.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 0.0, 'mean_tokens_per_decode': 9.46, 'busy_slots_per_decode': 1.77701} 61s
+q8_0 cache_on_first changed 0/48 [] []  146s
+q8_0 cache_on_same_again changed 0/48 [] [] {'tokens_cached_min': 131} 146s
+q8_0 cache_on_continue_k64 changed 0/48 [] [] {'cache_n_min': 67, 'cache_n_max': 105} 146s
+q8_0 conc8_ctx768_preempt changed 11/48 [[20, 22], [26, 27], [27, 12], [29, 31], [32, 21]] [0.048473358154296875, 0.02362823486328125, 0.009527206420898438, 0.0595017671585083, 0.048091888427734375] {'n_decode_total': 970.0, 'prompt_tokens_total': 1149.0, 'tokens_predicted_total': 6144.0, 'kv_preemptions_total': 29.0, 'mean_tokens_per_decode': 7.52, 'busy_slots_per_decode': 7.49588} 155s
+DONE q8_0
+q8_0 kill k 64 12 2 15s
+q8_0 kill k 64 24 5 27s
+q8_0 kill k 64 36 6 43s
+q8_0 kill k 64 48 8 57s
+q8_0 kill_resume_k64 changed 8/48 [[3, 69], [6, 95], [13, 66], [17, 75], [20, 67]] [0.13548851013183594, 0.21759033203125, 0.06614494323730469, 0.012582778930664062, 0.10856819152832031] {'prekill_mismatch': 0} 57s
+q8_0 kill k 32 12 0 69s
+q8_0 kill k 32 24 0 81s
+q8_0 kill k 32 36 0 92s
+q8_0 kill k 32 48 3 103s
+q8_0 kill_resume_k32 changed 3/48 [[38, 32], [39, 38], [45, 37]] [0.102020263671875, 0.032299041748046875, 0.27601611614227295] {'prekill_mismatch': 0} 103s
+q8_0 kill k 96 12 0 115s
+q8_0 kill k 96 24 0 126s
+q8_0 kill k 96 36 1 137s
+q8_0 kill k 96 48 3 149s
+q8_0 kill_resume_k96 changed 3/48 [[29, 106], [39, 102], [41, 100]] [0.09751498699188232, 0.0793914794921875, 0.028200149536132812] {'prekill_mismatch': 0} 149s
+DONE q8_0
+f16 kill k 64 12 0 12s
+f16 kill k 64 24 0 25s
+f16 kill k 64 36 0 37s
+f16 kill k 64 48 0 50s
+f16 kill_resume_k64 changed 0/48 [] [] {'prekill_mismatch': 0} 50s
+f16 kill k 32 12 0 62s
+f16 kill k 32 24 0 75s
+f16 kill k 32 36 0 88s
+f16 kill k 32 48 0 102s
+f16 kill_resume_k32 changed 0/48 [] [] {'prekill_mismatch': 0} 102s
+f16 kill k 96 12 0 117s
+f16 kill k 96 24 0 132s
+f16 kill k 96 36 0 145s
+f16 kill k 96 48 0 158s
+f16 kill_resume_k96 changed 0/48 [] [] {'prekill_mismatch': 0} 158s
+DONE f16

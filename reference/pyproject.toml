@@ -1,0 +1,32 @@
+[project]
+name = "reference"
+version = "0"
+description = "The exact tokens a well-known library gives for 16 questions."
+requires-python = "==3.12.*"
+dependencies = ["torch==2.16.0", "transformers==5.27.1"]
+
+# The tools "make check" uses. Installed without the two libraries above.
+[dependency-groups]
+check = ["ruff==0.17.8", "shellcheck-py==0.12.0.1"]
+
+[tool.uv]
+package = false
+environments = [
+    "sys_platform == 'darwin' and platform_machine == 'arm64'",
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+]
+
+# On Linux the default torch brings GPU libraries, so take the CPU build. The Mac build has none.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
