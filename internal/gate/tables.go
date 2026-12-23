@@ -77,14 +77,10 @@ func tablesOf(dir string, want layout, p *problems) {
 
 func compare(dir string, s stem, p *problems) {
 	path := filepath.Join(dir, s.name+".txt")
-	made, err := render(dir, s)
-	if err != nil {
+	made, notMade := render(dir, s)
+	kept, notRead := os.ReadFile(path)
+	if err := errors.Join(notMade, notRead); err != nil {
 		p.add("%s: making the table again: %w", path, err)
-		return
-	}
-	kept, err := os.ReadFile(path)
-	if err != nil {
-		p.add("reading a table: %w", err)
 		return
 	}
 	if !bytes.Equal(kept, made) {

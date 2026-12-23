@@ -46,10 +46,8 @@ func (p *problems) add(format string, args ...any) {
 }
 
 func folderName(dir string) string {
-	// Abs fails only when the working folder is gone. Then the name stays as
-	// given and matches no folder.
-	if full, err := filepath.Abs(dir); err == nil {
-		dir = full
-	}
-	return filepath.Base(dir)
+	// Abs fails only when the working folder is gone. It then gives "", whose
+	// name is ".", which is no folder of results: the check fails.
+	full, _ := filepath.Abs(dir)
+	return filepath.Base(full)
 }

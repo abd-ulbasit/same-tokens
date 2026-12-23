@@ -4,7 +4,6 @@ package gate
 
 import (
 	"slices"
-	"strings"
 
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
@@ -12,6 +11,8 @@ import (
 // Differs says what keeps two results files of one format from being about the
 // same thing, such as a table and its speed file, or "" when nothing does.
 func Differs(a, b record.Head) string {
+	info := func(s record.Server) string { return s.Info }
+	backend := func(s record.Server) string { return s.Backend }
 	if what := differsInFolder(a, b); what != "" {
 		return what
 	}
@@ -24,9 +25,9 @@ func Differs(a, b record.Head) string {
 		return "the questions"
 	case a.Processor != b.Processor:
 		return "the processor"
-	case said(a, func(s record.Server) string { return s.Info }) != said(b, func(s record.Server) string { return s.Info }):
+	case !slices.Equal(said(a, info), said(b, info)):
 		return "the system info line"
-	case said(a, func(s record.Server) string { return s.Backend }) != said(b, func(s record.Server) string { return s.Backend }):
+	case !slices.Equal(said(a, backend), said(b, backend)):
 		return "the CPU library"
 	}
 	return ""
@@ -40,7 +41,7 @@ func differsInFolder(a, b record.Head) string {
 	switch {
 	case a.System != b.System:
 		return "the system"
-	case said(a, build) != said(b, build):
+	case !slices.Equal(said(a, build), said(b, build)):
 		return "the build line"
 	case !slices.Equal(serverFiles(a), serverFiles(b)):
 		return "the server file " + firstNotShared(serverFiles(a), serverFiles(b))
@@ -49,13 +50,13 @@ func differsInFolder(a, b record.Head) string {
 }
 
 // said is every value that the servers of one file give, each once.
-func said(h record.Head, value func(record.Server) string) string {
+func said(h record.Head, value func(record.Server) string) []string {
 	var all []string
 	for _, s := range h.Servers {
 		all = append(all, value(s))
 	}
 	slices.Sort(all)
-	return strings.Join(slices.Compact(all), "\n")
+	return slices.Compact(all)
 }
 
 // serverFiles are the program and its libraries: all files but the model.
@@ -65,18 +66,16 @@ func serverFiles(h record.Head) []record.File {
 }
 
 func firstNotShared(a, b []record.File) string {
-	for _, pair := range [][2][]record.File{{a, b}, {b, a}} {
-		for _, f := range pair[0] {
-			if !slices.Contains(pair[1], f) {
-				return f.Name
-			}
+	for _, f := range slices.Concat(a, b) {
+		if !slices.Contains(a, f) || !slices.Contains(b, f) {
+			return f.Name
 		}
 	}
 	return "list, which has the same entries another way"
 }
 
-// same holds each file to the first of its format, and the first of the other
-// format to the first file.
+// same holds each file to the first of its format, and the first of each format
+// to the first file.
 func same(results []result, p *problems) {
 	firsts := map[string]result{}
 	for _, r := range results {
@@ -85,7 +84,7 @@ func same(results []result, p *problems) {
 		switch {
 		case known:
 			what = Differs(other.head, r.head)
-		case len(firsts) > 0:
+		default: // the first file is so held to itself, and nothing differs
 			other = results[0]
 			what = differsInFolder(other.head, r.head)
 		}

@@ -50,9 +50,7 @@ func counts(r result, p *problems) {
 // refuses every row when it is not.
 func numbers(results []result, p *problems) {
 	for _, r := range results {
-		if r.kind == speed {
-			continue
-		}
+		// A speed file has no record, so all its rows here are refused ones.
 		for _, row := range judge.Table(r.record) {
 			if row.Code != judge.Counts {
 				continue

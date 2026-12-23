@@ -43,6 +43,12 @@ func TestHonestOnDisk(t *testing.T) {
 	change(s.records["f16-one"], iFirst)
 	planted := s.write(t, t.TempDir())
 	problemsAre(t, Milestone1(planted), []string{filepath.Join(planted, "f16-one.json") + ": with one token per step"})
+
+	// Evidence decides about what it read.
+	l := honest("larger")
+	l.records["q8_0-normal"].Processor = ""
+	planted = l.write(t, t.TempDir())
+	problemsAre(t, Evidence(planted), []string{filepath.Join(planted, "q8_0-normal.json") + ": the processor is not recorded"})
 }
 
 func TestFolder(t *testing.T) {
@@ -155,6 +161,10 @@ func TestTablesOnDisk(t *testing.T) {
 			servers("f16-speed", func(s *record.Server) { s.Build = "b" })(s)
 		}), []string{"/f16-one.txt: making the table again: "}},
 		"speed files alone": {"mac", func(s *set) { s.records = nil }, []string{": there is no table"}},
+		"one speed file alone": {"mac", func(s *set) {
+			s.records = nil
+			delete(s.speeds, "q8_0-speed")
+		}, []string{": there is no table"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

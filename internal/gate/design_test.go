@@ -95,6 +95,23 @@ func TestHonestFiles(t *testing.T) {
 	}
 }
 
+// One plant for each thing decide asks, so that none of them can be left out.
+func TestDecide(t *testing.T) {
+	decided := func(s *set) error {
+		var p problems
+		decide(s.results(), s.name, layouts[s.name].cuts, &p)
+		return join(p)
+	}
+	run(t, decided, []planted{
+		{"the design", "larger", heads("", func(h *record.Head) { h.Processor = "" }),
+			[]string{larg + "the processor is not recorded"}},
+		{"the judge", "larger", inRecord("q8_0-normal", func(r *record.Record) { r.Runs[iLow].After.Pushed = r.Runs[iLow].Before.Pushed }),
+			[]string{larg + `the row "too little memory"`}},
+		{"one experiment", "mac", inRecord("q8_0-one", func(r *record.Record) { r.Files[1].SHA256 = "0000" }),
+			[]string{"mac/q8_0-one.json: not one experiment with mac/q8_0-normal.json"}},
+	})
+}
+
 func dropKVU(h *record.Head) {
 	h.Command = slices.DeleteFunc(slices.Clone(h.Command), func(a string) bool { return a == "-kvu" })
 }
@@ -114,6 +131,9 @@ func TestCommandAndFiles(t *testing.T) {
 			[]string{commandProblem(larg, "llama-server", ""), larg + `the list of files holds the model "" 0 times, want once`}},
 		{"-m last in the larger", "larger", inRecord("q8_0-normal", func(r *record.Record) { r.Command = []string{"-m"} }),
 			[]string{commandProblem(larg, "-m", ""), larg + `the list of files holds the model "" 0 times`}},
+		// -m and its value are all there is: the name must still be found.
+		{"-m and a name alone", "larger", inRecord("q8_0-normal", func(r *record.Record) { r.Command = []string{"-m", "large.gguf"} }),
+			[]string{commandProblem(larg, "-m large.gguf", "large.gguf")}},
 		{"another model", "mac", heads("q8_0", func(h *record.Head) { h.Files[3].SHA256 = "1234" }),
 			[]string{q8 + `the model has sha256 "1234", scripts/get-llama.sh makes ` + q8Sum,
 				`mac/q8_0-one.json: the model has sha256 "1234"`, `mac/q8_0-speed.json: the model has sha256 "1234"`}},
@@ -147,6 +167,8 @@ func TestMachine(t *testing.T) {
 			[]string{"runner/f16-one.json: a server's CPU library is not recorded"}},
 		{"another build", "mac", servers("f16-one", func(s *record.Server) { s.Build = "build 13648 (x)" }),
 			[]string{f16 + `a server's build is "build 13648 (x)", want one that begins "build 13647 ("`}},
+		{"one server among many", "mac", inRecord("f16-one", func(r *record.Record) { r.Servers[len(r.Servers)-1].Info = "" }),
+			[]string{f16 + "a server's system info is not recorded"}},
 		{"no server", "mac", inRecord("f16-one", func(r *record.Record) { r.Servers = nil }),
 			[]string{f16 + "no server is listed, so its build is not known"}},
 		{"the larger on Linux", "larger", func(s *set) {
@@ -207,6 +229,10 @@ func TestSettings(t *testing.T) {
 			[]string{f16 + "server 5 has memory 900, want 768"}},
 		{"normal limit of the speed", "mac", inSpeed("f16-speed", func(s *record.Speed) { s.Rounds[0].Limit = 256 }),
 			[]string{fsp + "the normal limit is 256, want 512"}},
+		{"one round with another limit", "mac", inSpeed("f16-speed", func(s *record.Speed) {
+			s.Rounds = s.Rounds[:1]
+			s.Rounds[0].Limit = 256
+		}), []string{fsp + "the normal limit is 256, want 512"}},
 		{"a limit of the speed", "mac", inSpeed("f16-speed", func(s *record.Speed) { s.Servers[3].Limit = 256 }),
 			[]string{fsp + "server 4 has limit 256 and memory 4096, want limit 512 or 1 and memory 4096"}},
 		{"memory of the speed", "mac", inSpeed("f16-speed", func(s *record.Speed) { s.Servers[1].Memory = 2048 }),
