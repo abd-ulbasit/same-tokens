@@ -16,25 +16,32 @@ import (
 )
 
 type fixture struct {
-	url string
-	log *bytes.Buffer
+	url  string
+	log  *bytes.Buffer
+	held *server // set by serveHeld, nil for serve
 }
 
 // serve starts a server. Zero values in o get ordinary ones.
 func serve(t *testing.T, o Options) fixture {
 	t.Helper()
-	log := &bytes.Buffer{}
-	o.Slots, o.Memory, o.Limit, o.Log = orElse(o.Slots, 8), orElse(o.Memory, 4096), orElse(o.Limit, 512), log
-	if o.State == "" {
-		o.State = t.TempDir()
-	}
+	o, log := filled(t, o)
 	handler, err := New(o)
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := httptest.NewServer(handler)
 	t.Cleanup(server.Close)
-	return fixture{server.URL, log}
+	return fixture{url: server.URL, log: log}
+}
+
+func filled(t *testing.T, o Options) (Options, *bytes.Buffer) {
+	t.Helper()
+	log := &bytes.Buffer{}
+	o.Slots, o.Memory, o.Limit, o.Log = orElse(o.Slots, 8), orElse(o.Memory, 4096), orElse(o.Limit, 512), log
+	if o.State == "" {
+		o.State = t.TempDir()
+	}
+	return o, log
 }
 
 func orElse(n, other int) int {
@@ -103,9 +110,13 @@ func events(t *testing.T, r io.Reader) []event {
 	return all
 }
 
-// askAll asks every question at the same time.
+// askAll asks every question at the same time. On a held server the first call
+// is made only when all of them have arrived, however long that takes.
 func askAll(t *testing.T, f fixture, asked [][]int, length int) []event {
 	t.Helper()
+	if f.held != nil {
+		f.held.hold(t)
+	}
 	answers := make([]event, len(asked))
 	var done sync.WaitGroup
 	for i, q := range asked {
@@ -114,6 +125,9 @@ func askAll(t *testing.T, f fixture, asked [][]int, length int) []event {
 			defer done.Done()
 			answers[i] = ask(t, f, q, length)
 		}()
+	}
+	if f.held != nil {
+		f.held.release(t, len(asked))
 	}
 	done.Wait()
 	return answers
