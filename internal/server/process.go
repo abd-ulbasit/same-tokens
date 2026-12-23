@@ -17,9 +17,12 @@ const noSignal = -1
 type End struct {
 	// Signal is the number of the signal that ended the program, read from its
 	// wait status. It is -1 when no signal did, for example when the program
-	// exited. It is also -1 when the program ended with signal 9 that Kill or
-	// the context did not send (the system does that when memory runs out):
-	// 9 always means that we killed it.
+	// exited. 9 means that signal 9 ended it and that we had not seen it end
+	// before we sent ours: a 9 from outside just before Kill looks the same. A
+	// program seen to have ended with a 9 that we did not send is -1.
+	//
+	// The program is the one the command names. For a wrapper script this
+	// describes the script, not the server that the script started.
 	Signal int
 	// PortClosed is true when a connection to the port was refused.
 	PortClosed bool
@@ -138,7 +141,6 @@ func (p *Process) killAll() error {
 // Kill sends signal 9 to the server and everything in its process group, waits
 // until they have ended and then tries the port.
 func (p *Process) Kill() (End, error) {
-	p.forget()
 	if err := p.stop(); err != nil {
 		return End{}, fmt.Errorf("kill the server on port %d: %w", p.Port, err)
 	}

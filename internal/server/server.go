@@ -1,11 +1,10 @@
-// Package server starts the server that the tool is testing, kills it and
-// everything it started, and lists the files it is made of.
+// Package server starts the server that the tool is testing, and kills it and
+// everything it started.
 //
-// It exists because the tool has to kill a server half way through an answer and
-// say what exactly was running. If it were wrong, a server left behind could
-// answer in place of the one that was "killed", an answer could look as if it
-// survived a kill that never happened, or the listed files could differ from
-// the ones that ran.
+// It exists because the tool has to kill a server half way through an answer. If
+// it were wrong, a server left behind could answer in place of the one that was
+// "killed", or an answer could look as if it survived a kill that never
+// happened.
 //
 // No server is left when the tool stops, whether that is Ctrl-C, SIGTERM, a
 // panic, an error path or even signal 9. Each server has guards for this, see
@@ -34,7 +33,6 @@ type Process struct {
 	group           int // the process group of the server
 	anchor, sweeper guard
 	done            chan struct{} // closed when the program has been waited for
-	forget          func() bool   // stops watching the context
 
 	once    sync.Once // for stop, which writes the two below
 	stopped error     // what went wrong while stopping
@@ -77,7 +75,7 @@ func Start(ctx context.Context, command []string, memory, limit int, log string)
 	}
 	go p.wait()
 	// An error here is not lost: Kill gets the same one from stop.
-	p.forget = context.AfterFunc(ctx, func() { _ = p.stop() })
+	context.AfterFunc(ctx, func() { _ = p.stop() })
 	return p, nil
 }
 
