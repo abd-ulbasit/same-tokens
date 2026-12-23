@@ -19,10 +19,11 @@ if [ -z "$packages" ]; then
   exit 0
 fi
 # Every change is compiled, and Go keeps all of it for days: over a gigabyte for
-# each run. A cache of its own, removed at the end, keeps the disk free.
-GOCACHE=$(mktemp -d)
-export GOCACHE
-trap 'rm -rf "$GOCACHE"' EXIT
+# each run. One folder for that and for all temporary files, removed at the end,
+# keeps the disk free.
+own=$(mktemp -d)
+trap 'rm -rf "$own"' EXIT
+export GOCACHE="$own/cache" TMPDIR="$own"
 
 # A listed folder that is gone makes this fail.
 failed=0
