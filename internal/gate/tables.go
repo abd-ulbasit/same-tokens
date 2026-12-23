@@ -8,10 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
-	"github.com/abd-ulbasit/same-tokens/internal/record"
 	"github.com/abd-ulbasit/same-tokens/internal/table"
 )
 
@@ -42,6 +40,10 @@ func allTables(dir string, p *problems) {
 	}
 	for _, entry := range entries {
 		path := filepath.Join(dir, entry.Name())
+		// Words about the files may stand beside the folders.
+		if entry.Name() == "README.md" && entry.Type().IsRegular() {
+			continue
+		}
 		if want, known := layouts[entry.Name()]; known && entry.IsDir() {
 			tablesOf(path, want, p)
 		} else {
@@ -95,52 +97,27 @@ func render(dir string, s stem) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var price *judge.Price
+	var sp result
 	if s.kind == one {
-		if price, err = priceOf(dir, s, r.head); err != nil {
+		if sp, err = read(dir, stem{s.format, speed, s.format + "-" + speed}); err != nil {
 			return nil, err
 		}
 	}
-	var out bytes.Buffer
-	err = table.Print(&out, r.head, judge.Table(r.record), price)
-	return out.Bytes(), err
+	return makeTable(r, sp)
 }
 
-// priceOf gives the price that goes under a one-token table, from the speed file
-// of the same format, which must be about the same thing as the table.
-func priceOf(dir string, s stem, h record.Head) (*judge.Price, error) {
-	sp, err := read(dir, stem{s.format, speed, s.format + "-" + speed})
-	if err != nil {
-		return nil, err
-	}
-	if what := otherSubject(h, sp.head); what != "" {
-		return nil, fmt.Errorf("%s names another %s than the results file: its price does not belong under this table", sp.path, what)
-	}
-	price := judge.Speed(sp.speed)
-	return &price, nil
-}
-
-// otherSubject names what two heads do not share, or "".
-func otherSubject(a, b record.Head) string {
-	builds := func(h record.Head) []string {
-		var all []string
-		for _, s := range h.Servers {
-			all = append(all, s.Build)
+// makeTable prints the table of r. Under a one-token table goes the price from
+// sp, the speed file of its format, which must be about the same thing.
+func makeTable(r, sp result) ([]byte, error) {
+	var price *judge.Price
+	if r.kind == one {
+		if what := Differs(r.head, sp.head); what != "" {
+			return nil, fmt.Errorf("%s and the results file differ in %s: its price does not belong under this table", sp.path, what)
 		}
-		slices.Sort(all)
-		return slices.Compact(all)
+		found := judge.Speed(sp.speed)
+		price = &found
 	}
-	switch {
-	case !slices.Equal(builds(a), builds(b)):
-		return "build"
-	case !slices.Equal(a.Files, b.Files):
-		return "model or server file"
-	case a.QuestionsSHA256 != b.QuestionsSHA256 || a.Questions != b.Questions || a.Length != b.Length:
-		return "question set"
-	case !slices.Equal(a.Command, b.Command):
-		return "command"
-	case a.Processor != b.Processor || a.System != b.System:
-		return "processor or system"
-	}
-	return ""
+	var out bytes.Buffer
+	err := table.Print(&out, r.head, judge.Table(r.record), price)
+	return out.Bytes(), err
 }

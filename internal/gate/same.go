@@ -1,6 +1,6 @@
 package gate
 
-// The files of a folder against each other: one experiment, on one machine.
+// Two files against each other: one experiment, on one machine.
 
 import (
 	"slices"
@@ -9,115 +9,91 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
-func same(results []result, p *problems) {
-	sameMachine(results, p)
-	sameBuild(results, p)
-	models(results, p)
+// Differs says what keeps two results files of one format from being about the
+// same thing, such as a table and its speed file, or "" when nothing does.
+func Differs(a, b record.Head) string {
+	if what := differsInFolder(a, b); what != "" {
+		return what
+	}
+	switch {
+	case !slices.Equal(a.Files, b.Files):
+		return "the model file"
+	case !slices.Equal(a.Command, b.Command):
+		return "the command"
+	case a.QuestionsSHA256 != b.QuestionsSHA256 || a.Questions != b.Questions || a.Length != b.Length:
+		return "the questions"
+	case a.Processor != b.Processor:
+		return "the processor"
+	case said(a, func(s record.Server) string { return s.Info }) != said(b, func(s record.Server) string { return s.Info }):
+		return "the system info line"
+	case said(a, func(s record.Server) string { return s.Backend }) != said(b, func(s record.Server) string { return s.Backend }):
+		return "the CPU library"
+	}
+	return ""
 }
 
-// splitModel gives the model's entry in the list of files, and all the others:
-// the program and its libraries. A file without exactly one gives a zero entry.
-func splitModel(h record.Head) (model record.File, others []record.File) {
-	name, found := modelName(h.Command), 0
-	for _, f := range h.Files {
-		if f.Name == name {
-			model, found = f, found+1
-		} else {
-			others = append(others, f)
-		}
+// differsInFolder is the part of Differs that holds across the two formats too.
+// Their jobs on GitHub can get two processors, with their own info line and CPU
+// library, so those are compared within a format only.
+func differsInFolder(a, b record.Head) string {
+	build := func(s record.Server) string { return s.Build }
+	switch {
+	case a.System != b.System:
+		return "the system"
+	case said(a, build) != said(b, build):
+		return "the build line"
+	case !slices.Equal(serverFiles(a), serverFiles(b)):
+		return "the server file " + firstNotShared(serverFiles(a), serverFiles(b))
 	}
-	if found != 1 {
-		return record.File{}, others
-	}
-	return model, others
+	return ""
 }
 
-// sameMachine holds every file to the server files, processor and system of the
-// first one.
-func sameMachine(results []result, p *problems) {
-	if len(results) == 0 {
-		return
+// said is every value that the servers of one file give, each once.
+func said(h record.Head, value func(record.Server) string) string {
+	var all []string
+	for _, s := range h.Servers {
+		all = append(all, value(s))
 	}
-	first := results[0]
-	_, want := splitModel(first.head)
-	for _, r := range results[1:] {
-		if _, got := splitModel(r.head); !slices.Equal(got, want) {
-			p.add("%s: the server's files are not those of %s: %s", r.path, first.path, differingFiles(got, want))
-		}
-		if r.head.Processor != first.head.Processor {
-			p.add("%s: the processor is %q, in %s it is %q", r.path, r.head.Processor, first.path, first.head.Processor)
-		}
-		if r.head.System != first.head.System {
-			p.add("%s: the system is %q, in %s it is %q", r.path, r.head.System, first.path, first.head.System)
-		}
-	}
+	slices.Sort(all)
+	return strings.Join(slices.Compact(all), "\n")
 }
 
-// differingFiles names the entries that only one of the two lists has.
-func differingFiles(got, want []record.File) string {
-	var names []string
-	for _, pair := range [][2][]record.File{{got, want}, {want, got}} {
+// serverFiles are the program and its libraries: all files but the model.
+func serverFiles(h record.Head) []record.File {
+	model := modelName(h.Command)
+	return slices.DeleteFunc(slices.Clone(h.Files), func(f record.File) bool { return f.Name == model })
+}
+
+func firstNotShared(a, b []record.File) string {
+	for _, pair := range [][2][]record.File{{a, b}, {b, a}} {
 		for _, f := range pair[0] {
-			if !slices.Contains(pair[1], f) && !slices.Contains(names, f.Name) {
-				names = append(names, f.Name)
+			if !slices.Contains(pair[1], f) {
+				return f.Name
 			}
 		}
 	}
-	if len(names) == 0 {
-		return "the same entries, listed another way"
-	}
-	return "differing: " + strings.Join(names, ", ")
+	return "list, which has the same entries another way"
 }
 
-// build is what a server's log says it is. Not all of it is in the list of files.
-type build struct{ version, info, backend string }
-
-// sameBuild holds every server of every file to the first. The judge compares
-// the servers within one file only.
-func sameBuild(results []result, p *problems) {
-	var want build
-	var from string
+// same holds each file to the first of its format, and the first of the other
+// format to the first file.
+func same(results []result, p *problems) {
+	firsts := map[string]result{}
 	for _, r := range results {
-		if len(r.head.Servers) == 0 {
-			p.add("%s: no server is listed, so its build is not known", r.path)
+		other, known := firsts[r.format]
+		what := ""
+		switch {
+		case known:
+			what = Differs(other.head, r.head)
+		case len(firsts) > 0:
+			other = results[0]
+			what = differsInFolder(other.head, r.head)
 		}
-		for _, s := range r.head.Servers {
-			got := build{s.Build, s.Info, s.Backend}
-			if s.Build == "" {
-				p.add("%s: a server's build is not recorded", r.path)
-				break
-			}
-			if from == "" {
-				want, from = got, r.path
-			}
-			if got != want {
-				p.add("%s: a server says %+v, one of %s says %+v: not one build", r.path, got, from, want)
-				break
-			}
+		if !known {
+			firsts[r.format] = r
 		}
-	}
-}
-
-// models wants one model file for each format, and another one for the other.
-func models(results []result, p *problems) {
-	first := map[string]result{}
-	for _, r := range results {
-		model, _ := splitModel(r.head)
-		if model.SHA256 == "" {
-			p.add("%s: the list of files does not hold the model once", r.path)
-			continue
-		}
-		for format, other := range first {
-			sum, _ := splitModel(other.head)
-			switch {
-			case format == r.format && sum.SHA256 != model.SHA256:
-				p.add("%s: the model's sha256 is not that in %s", r.path, other.path)
-			case format != r.format && sum.SHA256 == model.SHA256:
-				p.add("%s: the model has the sha256 of the other format's, in %s", r.path, other.path)
-			}
-		}
-		if _, seen := first[r.format]; !seen {
-			first[r.format] = r
+		if what != "" {
+			p.add("%s: not one experiment with %s: they differ in %s", r.path, other.path, what)
 		}
 	}
 }

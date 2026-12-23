@@ -17,9 +17,9 @@ check: check-go check-shell check-python check-text check-tokens ## all the chea
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
 
-mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time
+mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time (PACKAGE=folder for one)
 	scripts/check-go-test.sh
-	scripts/mutants.sh
+	scripts/mutants.sh $(PACKAGE)
 
 check-shell: ## shellcheck every shell script
 	$(TOOL) shellcheck $$(git ls-files --cached --others --exclude-standard "*.sh")

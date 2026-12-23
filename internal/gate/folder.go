@@ -85,6 +85,30 @@ func list(dir string, names []string, p *problems) map[string]bool {
 	return found
 }
 
+// readFolder reports what is missing or should not be there, and gives the
+// results files it could read, in the order of the design.
+func readFolder(dir string, want layout, p *problems) []result {
+	found := list(dir, want.names(), p)
+	for _, name := range want.names() {
+		if !found[name] {
+			p.add("%s: %s is missing", dir, name)
+		}
+	}
+	var results []result
+	for _, s := range want.stems() {
+		if !found[s.name+".json"] {
+			continue
+		}
+		r, err := read(dir, s)
+		if err != nil {
+			p.add("%s: %w", r.path, err)
+			continue
+		}
+		results = append(results, r)
+	}
+	return results
+}
+
 // result is one results file: a record, or for the kind speed a speed file.
 type result struct {
 	stem

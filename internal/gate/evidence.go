@@ -1,13 +1,13 @@
 package gate
 
-// Each file on its own: there, readable, made as the design says, and counting.
+// The decisions about the files of a folder, once they are read.
 
 import (
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
-// evidence gives the files it could read, in the order of the design.
+// evidence reads the folder and decides about what it could read.
 func evidence(dir string, p *problems) []result {
 	name := folderName(dir)
 	want, known := layouts[name]
@@ -15,28 +15,18 @@ func evidence(dir string, p *problems) []result {
 		p.add("%s: a folder of results is called mac, runner or larger, not %q", dir, name)
 		return nil
 	}
-	found := list(dir, want.names(), p)
-	for _, name := range want.names() {
-		if !found[name] {
-			p.add("%s: %s is missing", dir, name)
-		}
-	}
-	var results []result
-	for _, s := range want.stems() {
-		if !found[s.name+".json"] {
-			continue
-		}
-		r, err := read(dir, s)
-		if err != nil {
-			p.add("%s: %w", r.path, err)
-			continue
-		}
-		madeAsDesigned(r, want.cuts, p)
+	results := readFolder(dir, want, p)
+	decide(results, name, want.cuts, p)
+	return results
+}
+
+// decide asks everything of the files of the folder named folder.
+func decide(results []result, folder string, cuts []int, p *problems) {
+	for _, r := range results {
+		madeAsDesigned(r, folder, cuts, p)
 		counts(r, p)
-		results = append(results, r)
 	}
 	same(results, p)
-	return results
 }
 
 // counts asks the judge. One refused row, or a refused price, is no result.
@@ -74,11 +64,6 @@ func numbers(results []result, p *problems) {
 			if r.kind == normal && r.format == "q8_0" && row.Name == record.Together && row.Changed == 0 {
 				p.add("%s: together must give more than 0 changed for the 8-bit file, run %d gives 0", r.path, row.Run)
 			}
-		}
-	}
-	for _, r := range results {
-		if r.head.System != macSystem {
-			p.add("%s: milestone 1 asks its numbers of a Mac, the system is %q, want %q", r.path, r.head.System, macSystem)
 		}
 	}
 }
