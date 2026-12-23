@@ -23,7 +23,7 @@ func TestReadRefuses(t *testing.T) {
 	// Built from two parts so that this file holds no home path itself.
 	home := "/" + "Users/someone/model.gguf"
 	for _, c := range []struct{ name, old, new, want string }{
-		{"unknown field", `"Cuts"`, `"Extra":1,"Cuts"`, `found "\"Extra\":1,\"Cuts\"`},
+		{"unknown field", `"Cuts"`, `"Extra":1,"Cuts"`, `line 10: found "\"Extra\":1,\"Cuts\"`},
 		{"unknown field in an answer", `"Cached":3}`, `"Cached":3,"Extra":1}`, `\"Extra\":1}`},
 		{"missing field", `"Questions":2,`, ``, `\"Questions\":0`},
 		{"missing field in an answer", `,"Cached":3}`, `}`, `\"Cached\":0}`},
