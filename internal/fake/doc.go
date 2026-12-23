@@ -6,6 +6,9 @@
 // calls, share a memory and are pushed out of it, and the counters are counted
 // where those things happen, never worked out from a formula.
 //
+// It can be told to lie (lies.go), each lie changing one habit (habits.go) of
+// the honest server (turn.go, server.go), which can be read without them.
+//
 // One known difference: when the memory is full, llama.cpp first tries the call
 // again in halves and so makes a few calls more. This server makes one.
 //

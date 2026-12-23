@@ -131,11 +131,26 @@ func metrics(t *testing.T, f fixture) (map[string]int, string) {
 	lines := bufio.NewScanner(response.Body)
 	for lines.Scan() {
 		name, value, _ := strings.Cut(strings.TrimPrefix(lines.Text(), "llamacpp:"), " ")
-		if n, err := strconv.ParseFloat(value, 64); err == nil {
-			values[name] = int(n)
+		n, err := strconv.ParseFloat(value, 64)
+		if err != nil {
+			continue // a comment
 		}
+		// The tool takes a counter only as a whole number written in full.
+		if strings.HasSuffix(name, "_total") && strings.Trim(value, "0123456789") != "" {
+			t.Errorf("%s is written %q", name, value)
+		}
+		values[name] = int(n)
 	}
 	return values, response.Header.Get("Process-Start-Time-Unix")
+}
+
+func port(t *testing.T, f fixture) int {
+	t.Helper()
+	n, err := strconv.Atoi(f.url[strings.LastIndex(f.url, ":")+1:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
 }
 
 // handle gives the server a request without a network.

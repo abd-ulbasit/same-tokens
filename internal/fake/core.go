@@ -9,6 +9,8 @@ type counters struct {
 	steps   int // the pieces those calls were cut into; llama.cpp does not report it
 	read    int // question tokens calculated, each counted once
 	written int // answer tokens, added when the answer ends
+	cached  int // question tokens from a cache; an honest server has none
+	drafts  int // guesses ahead; an honest server makes none
 	pushed  int // requests whose memory was taken away
 	lost    int // tokens that memory held; calculating them again is not "read"
 	busy    int // requests with a slot at each call, added up, for one gauge
@@ -21,6 +23,10 @@ type request struct {
 	want     int   // how long the answer must be
 	inMemory int   // how many of the tokens are calculated and held
 	stream   bool
+	pushes   int // how often it was pushed out
+	cached   int // tokens of the question that came from a cache
+	textAt   int // the position, from 1, that shows the text of textOf; 0 for none
+	textOf   int
 	out      chan int // one value for each token of the answer, then closed
 }
 
@@ -45,6 +51,11 @@ type core struct {
 	waiting              []*request // no slot yet, oldest first
 	running              []*request // holding a slot, oldest first
 	counters
+	habits
+}
+
+func newCore(slots, memory, limit int) *core {
+	return &core{slots: slots, memory: memory, limit: limit, habits: honest()}
 }
 
 func (c *core) add(r *request) { c.waiting = append(c.waiting, r) }
@@ -58,6 +69,8 @@ func (c *core) drop(r *request) {
 	if i := slices.Index(c.running, r); i >= 0 {
 		c.running = slices.Delete(c.running, i, i+1)
 		c.written += len(r.answer())
+		c.cached += r.cached
+		c.ended(c, r)
 	}
 }
 
