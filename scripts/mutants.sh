@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 # The folders of the packages that decide a verdict, separated by spaces.
 # Empty until internal/judge is written: the change that adds it lists it here.
-packages=""
+packages="internal/judge"
 
 # So that the judge cannot be written, or unlisted, without being mutated.
 if [ -n "$(find internal/judge -name '*.go' 2>/dev/null)" ] && [[ " $packages " != *" internal/judge "* ]]; then
