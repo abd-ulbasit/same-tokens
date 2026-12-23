@@ -62,7 +62,7 @@ func TestOneAtATime(t *testing.T) {
 
 func TestTogether(t *testing.T) {
 	t.Parallel()
-	f := serve(t, Options{})
+	f := serveHeld(t, Options{})
 	asked := questions(8, 5)
 	right(t, asked, askAll(t, f, asked, length))
 	read, _ := total(asked)
@@ -79,7 +79,7 @@ func TestTogether(t *testing.T) {
 
 func TestLittleMemory(t *testing.T) {
 	t.Parallel()
-	f := serve(t, Options{Memory: 400})
+	f := serveHeld(t, Options{Memory: 400})
 	asked := questions(8, 5)
 	right(t, asked, askAll(t, f, asked, length))
 	read, longest := total(asked)

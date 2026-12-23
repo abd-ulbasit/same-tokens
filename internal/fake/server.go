@@ -51,14 +51,19 @@ func New(o Options) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	return s.handler(), nil
+}
+
+// handler writes the log and puts the server behind its addresses.
+func (s *server) handler() http.Handler {
 	if s.core.lateLog == 0 {
-		writeLog(o.Log, s.core.logged(logLines(o)))
+		writeLog(s.options.Log, s.core.logged(logLines(s.options)))
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /metrics", s.metrics)
 	mux.HandleFunc("POST /completion", s.completion)
-	return mux, nil
+	return mux
 }
 
 func newServer(o Options) (*server, error) {
