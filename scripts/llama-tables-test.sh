@@ -18,8 +18,8 @@ cp "$here/llama-tables.sh" "$repo/scripts/"
 cat >"$tmp/tool" <<'TOOL'
 #!/usr/bin/env bash
 echo "$*" >>"$CALLS"
-if [[ -e $CODES/wait ]]; then # says it is up, then waits to be told to end, and takes a while to do it
-  trap 'kill $!; sleep 1; echo ended >>"$CODES/got"; exit 2' TERM
+if [[ -e $CODES/wait ]]; then # says it is up, waits to be told to end, takes a while; more TERMs change nothing
+  trap 'trap "" TERM; kill $!; sleep 1; echo ended >>"$CODES/got"; exit 2' TERM
   sleep 20 >/dev/null 2>&1 &
   echo $$ >"$CODES/up"
   wait
