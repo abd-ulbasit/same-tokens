@@ -1,0 +1,22 @@
+Server build: 13647 (00756dea4) with AppleClang 21.0.0.21000101 for Darwin arm64
+Command: llama-server -m q8_0.gguf --port {port}
+Processor: Apple M1 Pro
+Largest step: 1 token (server's log)
+
+3 questions, 4 tokens each              changed       changed at    requests per step    pushed out
+alone, again                            0 of 3        -             -                    0
+sent together, calculated apart, run 1  0 of 3        -             1, of 3.0 per call   0
+sent together, calculated apart, run 2  0 of 3        -             1, of 3.0 per call   0
+too little memory                       REFUSED
+    nobody was pushed out: lower -low-memory
+finished by a new request, cut 1        0 of 3        -             -                    0
+finished by a new request, cut 2        0 of 3        -             -                    0
+killed, cut 1                           0 of 3        -             -                    0
+killed, cut 2                           0 of 3        -             -                    0
+speed with 1 token per step: normal is 3.10 times as fast (2.80 to 3.30)
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.
