@@ -10,6 +10,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 )
 
 // wrongInStreamAt is before every cut the tool and its tests use.
@@ -85,6 +86,10 @@ var lies = map[string]func(s *server){
 			}
 		}
 	},
+
+	// Not a lie: llama.cpp can be ready before its log says the settings. Every
+	// row must count.
+	"late-log": func(s *server) { s.core.lateLog = 300 * time.Millisecond },
 
 	"never-combines": func(s *server) { s.core.slots = 1 },
 	"claims-busy": func(s *server) {

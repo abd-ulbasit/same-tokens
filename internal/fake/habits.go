@@ -24,6 +24,10 @@ type habits struct {
 	report func(all []metric) []metric
 	logged func(lines []string) []string
 	cost   func(d time.Duration) time.Duration // how long a call takes
+	// lateLog is 0 when the settings are logged before the server can be asked
+	// anything. Else they are logged in two parts, each this long after the one
+	// before, counted from the first time it said it was ready.
+	lateLog time.Duration
 }
 
 func honest() habits {

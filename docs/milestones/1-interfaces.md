@@ -276,6 +276,7 @@ words.
 | Lie | Must give |
 |---|---|
 | none | 0 in every row, no refusal |
+| `late-log` (not a lie: ready before the log says its settings, as llama.cpp can be) | as none: every row counts |
 | `wrong-first`, `wrong-middle`, `wrong-last` (when together) | 1 changed, at exactly that position |
 | `wrong-again` (second start, nothing was in progress) | all rows refused: `control-changed` |
 | `beside-alone` (fewer calls than tokens written) | alone refused, and with it all rows: `not-alone` |
