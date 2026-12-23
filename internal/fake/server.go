@@ -38,6 +38,8 @@ type server struct {
 	start     string // the start mark, another one after every start
 	arrived   chan struct{}
 
+	lateLog sync.Once // so that a late log is written once
+
 	mu      sync.Mutex // guards all below
 	core    *core
 	working bool // a goroutine is making calls
@@ -49,7 +51,9 @@ func New(o Options) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
-	writeLog(o.Log, s.core.logged(logLines(o)))
+	if s.core.lateLog == 0 {
+		writeLog(o.Log, s.core.logged(logLines(o)))
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", s.health)
 	mux.HandleFunc("GET /metrics", s.metrics)

@@ -101,7 +101,7 @@ var differs = map[string][]string{
 }
 
 // testedElsewhere never answer, or end the process.
-var testedElsewhere = []string{"dies-early", "hangs-in-answer"}
+var testedElsewhere = []string{"dies-early", "hangs-in-answer", "late-log"}
 
 func TestEveryLieHasATest(t *testing.T) {
 	tested := slices.Sorted(maps.Keys(differs))
