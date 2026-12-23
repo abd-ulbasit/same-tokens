@@ -53,6 +53,10 @@ func freePort() (int, error) {
 
 // unusedPort picks a port and makes sure that nobody answers there: the tool
 // must never talk to a server it did not start.
+//
+// Two calls of Start at the same moment can make a free port look busy: the
+// program that one of them starts holds the other's listener for an instant.
+// The tool starts one server after another.
 func unusedPort() (int, error) {
 	port, err := pickPort()
 	if err != nil {

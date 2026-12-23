@@ -291,7 +291,7 @@ words.
 | `same-start-mark` (after a kill in the middle of an answer) | killed refused: `same-start` |
 | `wrong-in-stream` (one wrong token in a streamed first half, before the first cut) | killed changed at that position, finished 0 |
 | `beside-continued` (fewer calls than tokens written, only for continued answers) | finished and killed refused: `not-alone`; the other rows count |
-| `restarts-midway` (the start mark changes among answers asked together, counters go on) | that run refused: `restarted` |
+| `restarts-midway` (the start mark changes among answers asked together, counters go on) | the first together run and the low-memory row refused: `restarted`. The second together run begins with the new mark, which is not in the list of servers, so it is refused as `no-settings` |
 | `short`, `long` | refused: 1 token too few or too many |
 | `uses-cache`, `drafts`, `no-counter`, `resets-counters`, `other-traffic` | refused, each with its own reason |
 | `traffic-in-first-half` | **not caught.** Killed counts as usual, and the note under the table is there |
