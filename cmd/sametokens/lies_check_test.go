@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -37,15 +38,22 @@ func runLie(t *testing.T, verb, name, limit string, e entry) (bench, result) {
 }
 
 // endGhosts ends the processes that the lie survives leaves outside the server's
-// process group. Each server names its own in its log. They end by themselves
-// too, but later than the test.
+// process group. Each server names its own in its log. Most have ended by
+// themselves when the test gets here, and their numbers may be another
+// program's by then, so only one that still is such a ghost is killed.
 func endGhosts(b bench) {
 	logs, _ := filepath.Glob(b.path("logs/*.log"))
 	for _, log := range logs {
 		text, _ := os.ReadFile(log)
 		if _, rest, found := strings.Cut(string(text), "holds the port, pid "); found {
 			id, _, _ := strings.Cut(rest, "\n")
-			if pid, err := strconv.Atoi(id); err == nil && pid > 1 {
+			pid, err := strconv.Atoi(id)
+			if err != nil || pid <= 1 {
+				continue
+			}
+			// ps fails for a number that nobody has.
+			command, _ := exec.Command("ps", "-p", id, "-o", "command=").Output()
+			if strings.TrimSpace(string(command)) == fakeserver+" -ghost" {
 				_ = syscall.Kill(pid, syscall.SIGKILL) // it may have ended
 			}
 		}
