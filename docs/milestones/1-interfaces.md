@@ -288,7 +288,10 @@ words.
 | `pushes-when-together` | together refused |
 | `forgets-position` | finished and killed: all changed, at cut + 1 |
 | `wrong-after-restart` (an answer was in progress) | killed changed, finished 0 |
-| `same-start-mark` | killed refused: `same-start` |
+| `same-start-mark` (after a kill in the middle of an answer) | killed refused: `same-start` |
+| `wrong-in-stream` (one wrong token in a streamed first half, before the first cut) | killed changed at that position, finished 0 |
+| `beside-continued` (fewer calls than tokens written, only for continued answers) | finished and killed refused: `not-alone`; the other rows count |
+| `restarts-midway` (the start mark changes among answers asked together, counters go on) | that run refused: `restarted` |
 | `short`, `long` | refused: 1 token too few or too many |
 | `uses-cache`, `drafts`, `no-counter`, `resets-counters`, `other-traffic` | refused, each with its own reason |
 | `traffic-in-first-half` | **not caught.** Killed counts as usual, and the note under the row is there |

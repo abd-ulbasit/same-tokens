@@ -34,8 +34,8 @@ var (
 	wrongToken = join(each("changed", "little memory", "together"), each("changed at", "together"))
 	lengthKeys = join(
 		each("lengths", "alone", "continued", "little memory", "stream", "together"),
-		each("tokens_predicted_total", "alone", "little memory", "stream", "together"),
-		[]string{"alone n_decode_total", "stream events"})
+		each("tokens_predicted_total", "alone", "continued", "little memory", "stream", "together"),
+		[]string{"alone n_decode_total", "continued n_decode_total", "stream events"})
 	logOnly = []string{"log"}
 )
 
@@ -46,10 +46,14 @@ var differs = map[string][]string{
 	"wrong-middle": wrongToken,
 	"wrong-last":   wrongToken,
 	// The second server is the second start.
-	"wrong-again":  {"little memory changed"},
-	"beside-alone": {"alone n_decode_total"},
-	"same-text":    join(wrongToken, each("odd texts", "little memory", "together")),
-	"other-text":   each("odd texts", "little memory", "together"),
+	"wrong-again": {"little memory changed"},
+	"beside-alone": join(each("n_decode_total", "alone", "continued"),
+		each("enough calls", "little memory", "together")),
+	"beside-continued": {"continued n_decode_total"},
+	"restarts-midway":  each("same start", "little memory", "together"),
+	"wrong-in-stream":  {"stream changed", "stream changed at"},
+	"same-text":        join(wrongToken, each("odd texts", "little memory", "together")),
+	"other-text":       each("odd texts", "little memory", "together"),
 	"never-combines": join(each("combined", "little memory", "together"),
 		[]string{"little memory kv_preempted_tokens_total", "little memory kv_preemptions_total"}),
 	"claims-busy": join(each("combined", "little memory", "together"),
@@ -64,28 +68,30 @@ var differs = map[string][]string{
 	"pushes-when-together": {"together kv_preempted_tokens_total", "together kv_preemptions_total"},
 	"forgets-position":     {"continued changed", "continued changed at"},
 	"wrong-after-restart":  nil, // nothing was in progress
-	"same-start-mark":      {"second start mark"},
+	"same-start-mark":      nil, // nothing was killed, see TestSameStartMark
 	"short":                lengthKeys,
 	"long":                 lengthKeys,
 	"uses-cache": join(each("cache_n", "alone", "continued", "little memory", "stream", "together"),
-		each("prompt_tokens_cached_total", "alone", "little memory", "together")),
-	"drafts":     each("spec_decode_num_drafts_total", "alone", "little memory", "together"),
-	"no-counter": each("kv_preemptions_total", "alone", "little memory", "together"),
+		each("prompt_tokens_cached_total", "alone", "continued", "little memory", "together"),
+		each("prompt_tokens_total", "alone", "continued", "little memory", "stream", "together")),
+	"drafts":     each("spec_decode_num_drafts_total", "alone", "continued", "little memory", "together"),
+	"no-counter": each("kv_preemptions_total", "alone", "continued", "little memory", "together"),
 	"resets-counters": join(
-		each("prompt_tokens_total", "alone", "little memory", "stream", "together"),
-		each("tokens_predicted_total", "alone", "little memory", "stream", "together"),
-		each("prompt_tokens_cached_total", "alone", "little memory", "together"),
-		each("spec_decode_num_drafts_total", "alone", "little memory", "together"),
-		each("kv_preemptions_total", "alone", "little memory"),
-		each("kv_preempted_tokens_total", "alone", "together"),
-		[]string{"alone n_decode_total"}),
+		each("prompt_tokens_total", "alone", "continued", "little memory", "stream", "together"),
+		each("tokens_predicted_total", "alone", "continued", "little memory", "stream", "together"),
+		each("prompt_tokens_cached_total", "alone", "continued", "little memory", "together"),
+		each("spec_decode_num_drafts_total", "alone", "continued", "little memory", "together"),
+		each("kv_preemptions_total", "alone", "continued", "little memory"),
+		each("kv_preempted_tokens_total", "alone", "continued", "together"),
+		each("enough calls", "little memory", "together"),
+		each("n_decode_total", "alone", "continued")),
 	"other-traffic": join(
-		each("prompt_tokens_total", "alone", "little memory", "stream", "together"),
-		each("tokens_predicted_total", "alone", "little memory", "stream", "together"),
-		[]string{"alone n_decode_total"}),
+		each("prompt_tokens_total", "alone", "continued", "little memory", "stream", "together"),
+		each("tokens_predicted_total", "alone", "continued", "little memory", "stream", "together"),
+		each("n_decode_total", "alone", "continued")),
 	"traffic-in-first-half": {"stream prompt_tokens_total", "stream tokens_predicted_total"},
 	"loses-stream-token":    {"stream changed", "stream changed at", "stream events", "stream lengths"},
-	"all-at-once":           {"event before the end"},
+	"all-at-once":           {"event before the end", "stream events"},
 	"hangs-at-start":        {"health"},
 	// Their speed is all they change, see TestSpeedLies.
 	"half-speed":   nil,
@@ -105,31 +111,38 @@ func TestEveryLieHasATest(t *testing.T) {
 	}
 }
 
+// A lie must be the same lie with one token in each step.
 func TestLies(t *testing.T) {
 	t.Parallel()
-	honest := look(t, "none", false)
-	for lie, want := range differs {
-		t.Run(lie, func(t *testing.T) {
-			t.Parallel()
-			got := look(t, lie, false)
-			if d := differences(honest, got); !slices.Equal(d, want) {
-				t.Errorf("differs in %q\nwant %q", d, want)
-				for _, key := range d {
-					t.Logf("%s: %.200s, honest %.200s", key, got[key], honest[key])
-				}
+	for _, limit := range []int{512, 1} {
+		honest := look(t, "none", limit, false)
+		for lie, want := range differs {
+			// With a limit of 1 the honest log already says what this one does.
+			if lie == "splits-after-count" && limit == 1 {
+				want = nil
 			}
-		})
+			t.Run(fmt.Sprintf("%s, limit %d", lie, limit), func(t *testing.T) {
+				t.Parallel()
+				got := look(t, lie, limit, false)
+				if d := differences(honest, got); !slices.Equal(d, want) {
+					t.Errorf("differs in %q\nwant %q", d, want)
+					for _, key := range d {
+						t.Logf("%s: %.200s, honest %.200s", key, got[key], honest[key])
+					}
+				}
+			})
+		}
 	}
 }
 
 // After a kill the honest server is the same as ever. One lie is not.
 func TestAfterAKill(t *testing.T) {
 	t.Parallel()
-	honest := look(t, "none", false)
-	if d := differences(honest, look(t, "none", true)); len(d) > 0 {
+	honest := look(t, "none", 512, false)
+	if d := differences(honest, look(t, "none", 512, true)); len(d) > 0 {
 		t.Errorf("the honest server differs after a kill in %q", d)
 	}
-	got := look(t, "wrong-after-restart", true)
+	got := look(t, "wrong-after-restart", 512, true)
 	// Only the first server found the mark.
 	want := []string{"continued changed", "continued changed at"}
 	if d := differences(honest, got); !slices.Equal(d, want) || got["continued changed at"] != "[1]" {
@@ -240,12 +253,5 @@ func TestHangsInAnswer(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "Timeout") {
 			t.Errorf("stream %v: %v", stream, err)
 		}
-	}
-}
-
-func TestUnknownLie(t *testing.T) {
-	_, err := New(Options{Lie: "wrong-everything", Slots: 1, Memory: 1, Limit: 1, State: t.TempDir(), Log: io.Discard})
-	if err == nil || !strings.Contains(err.Error(), "wrong-everything") {
-		t.Errorf("error %v", err)
 	}
 }

@@ -14,6 +14,7 @@ import (
 const (
 	startsFile = "starts"    // how often a server has started here
 	markFile   = "answering" // there while an answer is in progress
+	givenFile  = "startmark" // the start mark given last, for the lie that repeats it
 )
 
 // countStart adds one start and returns how many there were, this one included.
@@ -34,6 +35,25 @@ func countStart(folder string) (int, error) {
 		return 0, fmt.Errorf("writing the number of starts: %w", err)
 	}
 	return starts, nil
+}
+
+// repeatStartMark gives the mark a server is to show: after a kill in the middle
+// of an answer that of the killed server, else its own. It writes it down for
+// the next one.
+func repeatStartMark(folder, own string, afterKill bool) (string, error) {
+	path := filepath.Join(folder, givenFile)
+	if afterKill {
+		switch last, err := os.ReadFile(path); {
+		case err == nil:
+			own = string(last)
+		case !errors.Is(err, fs.ErrNotExist): // none: no server here has given one
+			return "", fmt.Errorf("reading the start mark given last: %w", err)
+		}
+	}
+	if err := os.WriteFile(path, []byte(own), 0o600); err != nil {
+		return "", fmt.Errorf("writing the start mark: %w", err)
+	}
+	return own, nil
 }
 
 // takeMark says whether a mark was left behind, and removes it.

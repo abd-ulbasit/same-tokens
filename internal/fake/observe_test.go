@@ -64,9 +64,10 @@ var counterNames = []string{
 
 // counted runs a phase and writes down how much each counter grew, as the tool does.
 func (s seenOutside) counted(t *testing.T, f fixture, phase string, names []string, run func()) map[string]int {
-	before, _ := metrics(t, f)
+	before, start := metrics(t, f)
 	run()
-	after, _ := metrics(t, f)
+	after, end := metrics(t, f)
+	s[phase+" same start"] = fmt.Sprint(start == end)
 	grew := map[string]int{}
 	for _, name := range names {
 		a, there := after[name]
@@ -88,7 +89,9 @@ func (s seenOutside) alone(t *testing.T, f fixture, asked [][]int) {
 	})
 	s.answers("alone", asked, answers)
 	first := append(slices.Clone(asked[0]), ruleAnswer(asked[0], 5)...)
-	s.answers("continued", [][]int{first}, []event{ask(t, f, first, short-5)})
+	var rest event
+	s.counted(t, f, "continued", counterNames, func() { rest = ask(t, f, first, short-5) })
+	s.answers("continued", [][]int{first}, []event{rest})
 	got, _ := metrics(t, f)
 	s["busy"] = fmt.Sprint(got["n_busy_slots_per_decode"])
 }
@@ -135,6 +138,8 @@ func (s seenOutside) together(t *testing.T, f fixture, phase string, asked [][]i
 	// How many calls and push-outs there are depends on who arrived when.
 	pushed, lost := grew["kv_preemptions_total"], grew["kv_preempted_tokens_total"]
 	_, longest := total(asked)
+	// A request writes at most one token in a call.
+	s[phase+" enough calls"] = fmt.Sprint(grew["n_decode_total"] >= len(answers[0].Tokens))
 	s[phase+" combined"] = fmt.Sprint(grew["n_decode_total"] < grew["tokens_predicted_total"]/2)
 	if s[phase+" kv_preemptions_total"] != "missing" {
 		s[phase+" kv_preemptions_total"] = fmt.Sprint(pushed > 0)
@@ -147,7 +152,7 @@ func (s seenOutside) together(t *testing.T, f fixture, phase string, asked [][]i
 }
 
 // look does everything to two servers that share a state folder.
-func look(t *testing.T, lie string, afterKill bool) seenOutside {
+func look(t *testing.T, lie string, limit int, afterKill bool) seenOutside {
 	t.Helper()
 	s := seenOutside{}
 	state := t.TempDir()
@@ -157,7 +162,7 @@ func look(t *testing.T, lie string, afterKill bool) seenOutside {
 		}
 	}
 	asked := questions(6, 5)
-	first := serve(t, Options{Lie: lie, State: state})
+	first := serve(t, Options{Lie: lie, State: state, Limit: limit})
 	response, err := http.Get(first.url + "/health")
 	if err != nil {
 		t.Fatal(err)
@@ -171,7 +176,7 @@ func look(t *testing.T, lie string, afterKill bool) seenOutside {
 	s.early(t, first, state)
 	s.together(t, first, "together", asked)
 
-	second := serve(t, Options{Lie: lie, State: state, Memory: 100})
+	second := serve(t, Options{Lie: lie, State: state, Memory: 100, Limit: limit})
 	_, s["second start mark"] = metrics(t, second)
 	s.together(t, second, "little memory", asked)
 	return s

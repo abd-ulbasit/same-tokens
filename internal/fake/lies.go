@@ -10,8 +10,10 @@ import (
 	"os"
 	"slices"
 	"strings"
-	"time"
 )
+
+// wrongInStreamAt is before every cut the tool and its tests use.
+const wrongInStreamAt = 8
 
 // Lies gives the names a server can be started with, "none" among them.
 func Lies() []string { return slices.Sorted(maps.Keys(lies)) }
@@ -49,6 +51,38 @@ var lies = map[string]func(s *server){
 	"wrong-after-restart": func(s *server) {
 		if s.afterKill {
 			wrongContinuations(s)
+		}
+	},
+
+	// One wrong token in each streamed answer. A tool streams what it is going to
+	// kill, and asks for the rest of it without a stream.
+	"wrong-in-stream": func(s *server) {
+		s.core.write = func(_ *core, r *request) int {
+			if r.stream && len(r.answer())+1 == wrongInStreamAt {
+				return wrong(next(r.tokens))
+			}
+			return next(r.tokens)
+		}
+	},
+	// Every second call goes uncounted while it carries on from part of an answer.
+	"beside-continued": func(s *server) {
+		calls := 0
+		s.core.called = func(c *core) {
+			if slices.ContainsFunc(c.running, continues) {
+				if calls++; calls%2 == 0 {
+					c.calls--
+				}
+			}
+		}
+	},
+	// The start mark changes once, half way through answers written side by
+	// side. The counters go on.
+	"restarts-midway": func(s *server) {
+		done := false
+		s.core.called = func(c *core) {
+			if !done && len(c.running) > 1 && len(c.running[0].answer()) >= middle(c.running[0].want) {
+				done, s.start = true, fmt.Sprint(s.starts+1000)
+			}
 		}
 	},
 
@@ -94,14 +128,23 @@ var lies = map[string]func(s *server){
 		}
 	},
 
-	"same-start-mark": func(s *server) { s.start = "1" },
-	"short":           func(s *server) { s.core.length = func(n int) int { return max(1, n-1) } },
-	"long":            func(s *server) { s.core.length = func(n int) int { return n + 1 } },
+	// After a kill in the middle of an answer it gives the killed server's mark.
+	"same-start-mark": func(s *server) {
+		mark, err := repeatStartMark(s.options.State, s.start, s.afterKill)
+		if err != nil {
+			panic(fmt.Sprintf("fake server: %v", err))
+		}
+		s.start = mark
+	},
+	"short": func(s *server) { s.core.length = func(n int) int { return max(1, n-1) } },
+	"long":  func(s *server) { s.core.length = func(n int) int { return n + 1 } },
 	"uses-cache": func(s *server) {
 		s.core.accept = func(s *server, r *request) {
 			r.cached = 1
 			s.submit(r)
 		}
+		// llama.cpp's count of tokens read leaves out those from the cache.
+		s.core.ended = func(c *core, r *request) { c.read -= r.cached }
 	},
 	"drafts": func(s *server) { s.core.called = func(c *core) { c.drafts++ } },
 	"no-counter": func(s *server) {
@@ -150,14 +193,19 @@ var lies = map[string]func(s *server){
 		}
 	},
 	"all-at-once": func(s *server) {
+		// All tokens in one event, then the final one. One by one, a kill could
+		// still land between them.
 		s.core.events = func(send func(reply)) func(reply) {
-			var held []reply
+			var all reply
 			return func(e reply) {
-				if held = append(held, e); e.Stop {
-					for _, h := range held {
-						send(h)
-					}
+				if e.Stop {
+					send(all)
+					send(e)
+					return
 				}
+				all.Tokens = append(all.Tokens, e.Tokens...)
+				all.Content += e.Content
+				all.Predicted, all.Timings = e.Predicted, e.Timings
 			}
 		}
 	},
@@ -188,86 +236,4 @@ var lies = map[string]func(s *server){
 			slower(s, 3)
 		}
 	},
-}
-
-func wrong(token int) int { return (token + 1) % vocabulary }
-
-func middle(n int) int { return max(1, n/2) }
-
-// inCompany changes what is written at one position of one answer: that of the
-// first request to get there beside others, and of the same question after that,
-// so that two runs on one server each have one.
-func inCompany(s *server, at func(length int) int, change func(r *request, token int) int) {
-	var chosen []int
-	s.core.write = func(c *core, r *request) int {
-		token := next(r.tokens)
-		question := r.tokens[:r.question]
-		if len(r.answer())+1 != at(r.want) || len(c.running) < 2 ||
-			chosen != nil && !slices.Equal(chosen, question) {
-			return token
-		}
-		chosen = slices.Clone(question)
-		return change(r, token)
-	}
-}
-
-// wrongInCompany writes a wrong token there. also, when given, sees the right one.
-func wrongInCompany(s *server, at func(length int) int, also func(r *request, right int)) {
-	inCompany(s, at, func(r *request, token int) int {
-		if also != nil {
-			also(r, token)
-		}
-		return wrong(token)
-	})
-}
-
-// wrongOnce writes one wrong token in the life of the server.
-func wrongOnce(s *server, when func(*request) bool) {
-	done := false
-	s.core.write = func(_ *core, r *request) int {
-		if done || !when(r) {
-			return next(r.tokens)
-		}
-		done = true
-		return wrong(next(r.tokens))
-	}
-}
-
-// wrongContinuations changes the first token after a prompt that ends in part of
-// an answer. The server knows one by its last token: it is what the rule gives.
-func wrongContinuations(s *server) {
-	s.core.write = func(_ *core, r *request) int {
-		token, n := next(r.tokens), len(r.tokens)
-		if len(r.answer()) == 0 && n > 1 && r.tokens[n-1] == next(r.tokens[:n-1]) {
-			return wrong(token)
-		}
-		return token
-	}
-}
-
-func changeMetric(name string, to func(float64) float64) func([]metric) []metric {
-	return func(all []metric) []metric {
-		for i := range all {
-			if all[i].name == name {
-				all[i].value = to(all[i].value)
-			}
-		}
-		return all
-	}
-}
-
-// changeLog replaces the line that holds mark.
-func changeLog(mark, with string) func([]string) []string {
-	return func(lines []string) []string {
-		for i := range lines {
-			if strings.Contains(lines[i], mark) {
-				lines[i] = with
-			}
-		}
-		return lines
-	}
-}
-
-func slower(s *server, times int) {
-	s.core.cost = func(d time.Duration) time.Duration { return d * time.Duration(times) }
 }

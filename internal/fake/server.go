@@ -22,12 +22,12 @@ const (
 	// A real server takes some milliseconds for a call. Without that the speed
 	// of this one would be the noise of the network.
 	callCost = 2 * time.Millisecond
-	// A call for a stream takes longer: a test that kills the server in the
-	// middle of an answer needs time to do it, also on a busy machine.
-	streamCallCost = 8 * time.Millisecond
 	// Requests sent together do not arrive together. An idle server waits until
 	// none has arrived for this long, so that they share their first call.
 	gatherPause = 20 * time.Millisecond
+	// Before the last token of a stream, so that a test has time to kill the
+	// server in the middle of it, also on a busy machine.
+	lastTokenPause = 2 * time.Second
 )
 
 // server drives the scheduler and puts it behind HTTP.
@@ -150,13 +150,7 @@ func (s *server) gather() {
 func (s *server) call() (cost time.Duration, more bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cost = callCost
-	for _, r := range s.core.running {
-		if r.stream {
-			cost = streamCallCost
-		}
-	}
-	cost = s.core.cost(cost)
+	cost = s.core.cost(callCost)
 	got := s.core.turn()
 	// Before the tokens leave: whoever has the last one may kill the server, and
 	// the mark must not say that this happened in the middle of an answer.
@@ -165,6 +159,11 @@ func (s *server) call() (cost time.Duration, more bool) {
 		r.out <- r.tokens[len(r.tokens)-1]
 		if r.done() {
 			close(r.out)
+		}
+	}
+	for _, r := range s.core.running {
+		if r.stream && r.want-len(r.answer()) == 1 { // the next call ends it
+			cost += lastTokenPause
 		}
 	}
 	s.working = s.core.hasWork()

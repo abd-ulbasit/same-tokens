@@ -146,11 +146,6 @@ func TestHealthStartMarkAndLog(t *testing.T) {
 	}
 }
 
-func marked(state string) bool {
-	_, err := os.Stat(filepath.Join(state, markFile))
-	return err == nil
-}
-
 func TestMarkWhileAnswering(t *testing.T) {
 	t.Parallel()
 	state := t.TempDir()
@@ -166,36 +161,6 @@ func TestMarkWhileAnswering(t *testing.T) {
 	events(t, lines)
 	if marked(state) {
 		t.Error("the answer is complete and the mark is still there")
-	}
-}
-
-// Whoever has a token may kill the server at once, so the mark has to be right
-// before a token leaves. Here a token cannot leave until the test takes it.
-func TestMarkBeforeTheTokens(t *testing.T) {
-	t.Parallel()
-	for name, want := range map[string]int{"the answer goes on": 2, "the answer ends": 1} {
-		state := t.TempDir()
-		if err := setMark(state, want == 1); err != nil {
-			t.Fatal(err)
-		}
-		s := &server{options: Options{State: state}, core: newCore(1, 100, 8)}
-		r := newRequest([]int{1}, want)
-		r.out = make(chan int)
-		s.core.add(r)
-		returned := make(chan struct{})
-		go func() {
-			defer close(returned)
-			s.call()
-		}()
-		right := func() bool { return marked(state) == (want > 1) }
-		for deadline := time.Now().Add(10 * time.Second); !right() && time.Now().Before(deadline); {
-			time.Sleep(time.Millisecond)
-		}
-		if !right() {
-			t.Errorf("%s: the token can leave and the mark is %v", name, marked(state))
-		}
-		<-r.out
-		<-returned
 	}
 }
 

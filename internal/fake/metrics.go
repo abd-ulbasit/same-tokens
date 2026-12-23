@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 )
 
 type metric struct {
@@ -34,14 +35,16 @@ func (c counters) metrics() []metric {
 func (s *server) metrics(w http.ResponseWriter, _ *http.Request) {
 	s.mu.Lock()
 	all := s.core.report(s.core.counters.metrics())
-	s.mu.Unlock()
 	w.Header().Set("Process-Start-Time-Unix", s.start)
+	s.mu.Unlock()
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")
 	writeMetrics(w, all)
 }
 
 func writeMetrics(w io.Writer, all []metric) {
 	for _, m := range all {
-		fmt.Fprintf(w, "# TYPE llamacpp:%s %s\nllamacpp:%s %v\n", m.name, m.kind, m.name, m.value)
+		// Written in full: llama.cpp writes no exponent, and the tool takes none.
+		value := strconv.FormatFloat(m.value, 'f', -1, 64)
+		fmt.Fprintf(w, "# TYPE llamacpp:%s %s\nllamacpp:%s %s\n", m.name, m.kind, m.name, value)
 	}
 }

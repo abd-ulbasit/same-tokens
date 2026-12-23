@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -18,8 +19,20 @@ import (
 // The test binary is also the server: started with this variable it runs main.
 const asServer = "FAKESERVER_UNDER_TEST"
 
+// With this one too, the server ends when its standard input does: when the test
+// that holds the other end is gone, however it went, Ctrl-C and -timeout too.
+const endsWithInput = "FAKESERVER_ENDS_WITH_ITS_INPUT"
+
 func TestMain(m *testing.M) {
 	if os.Getenv(asServer) != "" {
+		// The second process of the lie survives must not: it waits on its own
+		// input for the server to end, and then ends by itself.
+		if os.Getenv(endsWithInput) != "" && !slices.Contains(os.Args, "-ghost") {
+			go func() {
+				io.Copy(io.Discard, os.Stdin)
+				os.Exit(7)
+			}()
+		}
 		main()
 		return
 	}
@@ -36,7 +49,10 @@ type process struct {
 func start(t *testing.T, args ...string) process {
 	t.Helper()
 	cmd := exec.Command(os.Args[0], append(args, "--port", "0")...)
-	cmd.Env = append(os.Environ(), asServer+"=1")
+	cmd.Env = append(os.Environ(), asServer+"=1", endsWithInput+"=1")
+	if _, err := cmd.StdinPipe(); err != nil { // closed by Wait, or with this process
+		t.Fatal(err)
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	log, err := cmd.StderrPipe()
 	if err != nil {
@@ -110,6 +126,24 @@ func TestKilledInTheMiddle(t *testing.T) {
 	response.Body.Close()
 	if mark := response.Header.Get("Process-Start-Time-Unix"); mark != "2" {
 		t.Errorf("start mark %q, want 2", mark)
+	}
+}
+
+func TestEndsWithItsInput(t *testing.T) {
+	cmd := exec.Command(os.Args[0], "-state", t.TempDir(), "--port", "0")
+	cmd.Env = append(os.Environ(), asServer+"=1", endsWithInput+"=1")
+	input, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer cmd.Process.Kill()
+	input.Close()
+	cmd.Wait()
+	if code := cmd.ProcessState.ExitCode(); code != 7 {
+		t.Errorf("ended with %v", cmd.ProcessState)
 	}
 }
 
