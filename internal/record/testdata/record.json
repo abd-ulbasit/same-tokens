@@ -1,0 +1,23 @@
+{"Format":1,
+"System":"darwin/arm64","Processor":"Apple M1 Pro",
+"Command":["llama-server","-m","q8_0.gguf","--port","{port}","-c","{memory}","-ub","{limit}"],
+"Files":[
+{"Name":"llama-server","SHA256":"aa11"},
+{"Name":"q8_0.gguf","SHA256":"bb22"}],
+"QuestionsSHA256":"cc33","Questions":2,"Length":4,
+"Servers":[
+{"Start":"1000.5","Memory":4096,"Limit":512,"Build":"build 13647","Info":"system_info: <a & b> | [] : {\"x\"} \\ é","Backend":"libggml-cpu.so","LargestStep":512,"SharedMemory":true,"Streams":1}],
+"Cuts":[2,3],
+"Runs":[
+{"Situation":"finished by a new request","Cut":2,"Load":1.25,"Seconds":3.5,"Before":{"Start":"1000.5","Calls":1,"Read":2,"Cached":3,"Written":4,"Pushed":5,"Lost":6,"Drafts":7},"After":{"Start":"1000.5","Calls":11,"Read":12,"Cached":13,"Written":14,"Pushed":15,"Lost":16,"Drafts":17},
+"Answers":[
+{"Question":1,"Sent":[5,6,7,8],"Tokens":[9,10],"Cached":3},
+{"Question":2,"Sent":[11],"Tokens":[0],"Cached":0}],"Problem":"time limit"},
+{"Situation":"alone","Cut":0,"Load":0,"Seconds":0,"Before":{"Start":"","Calls":0,"Read":0,"Cached":0,"Written":0,"Pushed":0,"Lost":0,"Drafts":0},"After":{"Start":"","Calls":0,"Read":0,"Cached":0,"Written":0,"Pushed":0,"Lost":0,"Drafts":0},
+"Answers":[
+{"Question":1,"Sent":[5],"Tokens":[6],"Cached":0}],"Problem":""}],
+"Kills":[
+{"Question":1,"Cut":2,"Start":"1000.5","Received":[9,10,11],"Counts":[1,2,3],"Cached":1,"Final":true,"Signal":9,"PortClosed":true,"Before":{"Start":"1000.5","Calls":1,"Read":2,"Cached":3,"Written":4,"Pushed":5,"Lost":6,"Drafts":7},"After":{"Start":"1000.5","Calls":11,"Read":12,"Cached":13,"Written":14,"Pushed":15,"Lost":16,"Drafts":17},
+"Rest":{"Question":1,"Sent":[5,9,10],"Tokens":[11,12],"Cached":2},"Problem":"no second server"},
+{"Question":2,"Cut":3,"Start":"","Received":null,"Counts":null,"Cached":0,"Final":false,"Signal":-1,"PortClosed":false,"Before":{"Start":"","Calls":0,"Read":0,"Cached":0,"Written":0,"Pushed":0,"Lost":0,"Drafts":0},"After":{"Start":"","Calls":0,"Read":0,"Cached":0,"Written":0,"Pushed":0,"Lost":0,"Drafts":0},
+"Rest":{"Question":0,"Sent":null,"Tokens":null,"Cached":0},"Problem":""}]}
