@@ -87,8 +87,10 @@ func (s *session) firstHalf(ctx context.Context, r *running, k *record.Kill) (gi
 		note(&k.Problem, err)
 		k.Signal, k.PortClosed = end.Signal, end.PortClosed
 	}
+	counted := 0 // the server's last count, the final event's included
 	err := r.client.Stream(ctx, s.plan.Questions[k.Question-1], s.plan.Length, func(e llama.Event) {
 		heard(k, e)
+		counted = e.Count
 		if len(k.Received) >= k.Cut {
 			kill()
 		}
@@ -100,6 +102,9 @@ func (s *session) firstHalf(ctx context.Context, r *running, k *record.Kill) (gi
 		}
 		note(&k.Problem, fmt.Errorf("the stream ended with %d tokens, before the cut of %d and before the kill: %w",
 			len(k.Received), k.Cut, r.why(ctx, err)))
+		if counted > len(k.Received) {
+			note(&k.Problem, fmt.Errorf("the server counted %d: tokens were lost, replace this question", counted))
+		}
 		if ctx.Err() != nil {
 			giveUp = gaveUpAfter(k, "the stream took its whole time limit")
 		}
@@ -108,7 +113,8 @@ func (s *session) firstHalf(ctx context.Context, r *running, k *record.Kill) (gi
 	return giveUp
 }
 
-// heard writes down one event. The final one has no count of its own to keep.
+// heard writes down one event. Counts has one entry for each event before the
+// final one; the final one counts the whole answer, not a token that arrived.
 func heard(k *record.Kill, e llama.Event) {
 	k.Received = append(k.Received, e.Tokens...)
 	k.Cached = max(k.Cached, e.Cached)
