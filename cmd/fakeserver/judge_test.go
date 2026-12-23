@@ -207,11 +207,6 @@ func TestKillsAsJudged(t *testing.T) {
 		t.Run(lie, func(t *testing.T) {
 			t.Parallel()
 			row := killedRow(t, lie)
-			// The judge asks for the server's settings before it compares start
-			// marks, and two servers with one mark have none it can find.
-			if lie == "same-start-mark" && row.Code == judge.NoSettings {
-				return
-			}
 			if row.Code != want.code || row.Changed != want.changed || row.First != want.first {
 				t.Errorf("code %q, %d changed, first at %d (%s), want %+v", row.Code, row.Changed, row.First, row.Refused, want)
 			}
