@@ -12,6 +12,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -33,9 +34,9 @@ func init() {
 	}
 }
 
-// serveRecorder takes from the environment how long each of the first 8
-// questions is held (SPEED_HOLD), and one question of one start that is never
-// answered (SPEED_BLOCK) or refused (SPEED_FAIL), as "start:number".
+// serveRecorder takes from the environment one question of one start that is
+// never answered (SPEED_BLOCK) or refused (SPEED_FAIL), as "start:number". Each
+// read of the counters is noted with the time it arrived.
 func serveRecorder(journal string) error {
 	o := fake.Options{Log: os.Stderr}
 	flags := flag.NewFlagSet("recorder", flag.ContinueOnError)
@@ -58,13 +59,12 @@ func serveRecorder(journal string) error {
 		return err
 	}
 	fmt.Fprintf(file, "start limit=%d memory=%d\n", o.Limit, o.Memory)
-	hold, _ := time.ParseDuration(os.Getenv("SPEED_HOLD"))
 	var mu sync.Mutex
 	asked := 0
 	return http.ListenAndServe(fmt.Sprintf("127.0.0.1:%d", *port), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/metrics":
-			fmt.Fprintln(file, "counters")
+			fmt.Fprintln(file, "counters", time.Now().UnixNano())
 		case "/completion":
 			body, _ := io.ReadAll(r.Body)
 			var q struct{ Prompt []int }
@@ -83,9 +83,6 @@ func serveRecorder(journal string) error {
 				fmt.Fprintln(file, "blocked")
 				<-r.Context().Done()
 				return
-			}
-			if n <= warmUp {
-				time.Sleep(hold) // makes the warm-up long, to see where its time goes
 			}
 		}
 		handler.ServeHTTP(w, r)
@@ -106,13 +103,11 @@ func recorded(t *testing.T, env string) (p Plan, journal, pids string) {
 var limits = []int{512, 1, 1, 512, 512, 1, 1, 512}
 
 func TestSpeedRunsEightRoundsInOrderEachWarmedUp(t *testing.T) {
-	p, journal, pids := recorded(t, "SPEED_HOLD=100ms")
-	began := time.Now()
+	p, journal, pids := recorded(t, "")
 	got, err := Speed(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	took := time.Since(began).Seconds()
 	noneLeft(t, pids)
 
 	// 6 questions: the warm-up of 8 starts again from the first.
@@ -126,7 +121,19 @@ func TestSpeedRunsEightRoundsInOrderEachWarmedUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if said := strings.Split(strings.TrimSpace(string(text)), "\n"); !slices.Equal(said, want) {
+	var said []string
+	var reads []int64 // when each read of the counters arrived, three for each server
+	for _, line := range strings.Split(strings.TrimSpace(string(text)), "\n") {
+		if stamp, ok := strings.CutPrefix(line, "counters "); ok {
+			at, err := strconv.ParseInt(stamp, 10, 64)
+			if err != nil {
+				t.Fatal(err)
+			}
+			line, reads = "counters", append(reads, at)
+		}
+		said = append(said, line)
+	}
+	if !slices.Equal(said, want) {
 		t.Errorf("the server saw:\n%s", text)
 	}
 
@@ -138,7 +145,6 @@ func TestSpeedRunsEightRoundsInOrderEachWarmedUp(t *testing.T) {
 	if !reflect.DeepEqual(got.Head, head) || len(got.Servers) != 8 || len(got.Rounds) != 8 {
 		t.Fatalf("head %+v, want %+v; %d rounds", got.Head, head, len(got.Rounds))
 	}
-	seconds := 0.0
 	for i, round := range got.Rounds {
 		server, run := got.Servers[i], round.Run
 		if round.Limit != limits[i] || server.Limit != limits[i] || server.LargestStep != limits[i] || server.Memory != p.Memory {
@@ -150,12 +156,14 @@ func TestSpeedRunsEightRoundsInOrderEachWarmedUp(t *testing.T) {
 			run.After.Written-run.Before.Written != written {
 			t.Errorf("round %d: %+v", i+1, run)
 		}
-		seconds += run.Seconds
-	}
-	// Each warm-up was held for 800 ms or more, one after the other with the
-	// rounds. A time that holds its warm-up counts those twice.
-	if held := 8 * 8 * 0.1; seconds <= 0 || seconds+held > took {
-		t.Errorf("the rounds took %.2f s and the warm-ups %.2f s or more, but all of it only %.2f s", seconds, held, took)
+		// The clock ran between the counters before and after, as the server
+		// saw them. The warm-up is ahead of both.
+		if len(reads) != 3*8 {
+			continue // the journal is wrong, and that was said above
+		}
+		if gap := float64(reads[3*i+2]-reads[3*i+1]) / 1e9; run.Seconds <= 0 || run.Seconds > gap {
+			t.Errorf("round %d: %.3f s, but its counters were read %.3f s apart", i+1, run.Seconds, gap)
+		}
 	}
 	var file bytes.Buffer
 	if err := record.WriteSpeed(&file, got); err != nil {
@@ -206,6 +214,13 @@ func atLeast(t *testing.T, s record.Speed, round, times int) {
 
 func TestSpeedOfTheHonestFakeHasAPrice(t *testing.T) {
 	got := speedOf(t, "none", 32)
+	// The warm-up is asked AtOnce at a time too. One at a time would take a
+	// call for every token it wrote.
+	for i, round := range got.Rounds {
+		if before := round.Run.Before; 2*before.Calls > before.Written {
+			t.Errorf("round %d: the warm-up wrote %d tokens in %d calls", i+1, before.Written, before.Calls)
+		}
+	}
 	if price := priceByCalls(got, func(int) int { return 1 }); price.Code != judge.Counts || price.Ratio < 0.7 || price.Ratio > 1.4 {
 		t.Errorf("%+v", price)
 	}
@@ -238,7 +253,7 @@ func TestSpeedSeesAnUnevenServer(t *testing.T) {
 
 func TestSpeedIsRefusedWhenNothingIsCombined(t *testing.T) {
 	for _, lie := range []string{"never-combines", "claims-busy"} {
-		if price := judge.Speed(speedOf(t, lie, 16)); price.Code != judge.NotTogether {
+		if price := judge.Speed(speedOf(t, lie, 4)); price.Code != judge.NotTogether {
 			t.Errorf("%s: %+v", lie, price)
 		}
 	}
