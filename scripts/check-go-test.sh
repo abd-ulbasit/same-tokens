@@ -79,11 +79,42 @@ printf 'package b\n\ntype T struct{ N int }\n' >"$m/b/b.go"
 printf 'package b\n\nimport "testing"\n\nfunc TestT(t *testing.T) { _ = T{} }\n' >"$m/b/b_test.go"
 go_check pass "sample/b: no statements"
 
-# A main package needs neither tests nor coverage.
+# A main package under cmd/ needs neither tests nor coverage.
 module main-package
-mkdir "$m/cmd"
-printf 'package main\n\nfunc main() {\n\tprintln()\n}\n' >"$m/cmd/main.go"
+mkdir -p "$m/cmd/tool"
+printf 'package main\n\nfunc main() {\n\tprintln()\n}\n' >"$m/cmd/tool/main.go"
 go_check pass "ok      gofmt, go vet"
+
+# A TestMain that leaves early: no test runs, and no statement is counted.
+module test-main-exit
+mkdir "$m/b"
+printf 'package b\n\nfunc Two() int {\n\treturn 2\n}\n' >"$m/b/b.go"
+printf 'package b\n\nimport (\n\t"os"\n\t"testing"\n)\n\nfunc TestMain(m *testing.M) {\n\tos.Exit(0)\n}\n' >"$m/b/b_test.go"
+go_check fail "sample/b: no statements were counted"
+
+# left_out NAME FILE FIRST-LINE: a file with logic that the build passes over.
+left_out() {
+  module "$1"
+  mkdir -p "$(dirname "$m/$2")"
+  printf '%s\n\npackage a\n\nfunc Hidden() int {\n\treturn 2\n}\n' "$3" >"$m/$2"
+  go_check fail "not part of the build"
+}
+left_out build-tag a/tagged.go '//go:build never'
+left_out not-under-race a/quiet.go '//go:build !race'
+left_out only-under-race a/racy.go '//go:build race'
+left_out file-name-suffix a/a_windows.go '// Windows.'
+left_out tagged-package b/b.go '//go:build never'
+module nested-module
+mkdir "$m/sub"
+printf 'package sub\n' >"$m/sub/b.go"
+printf 'module other\n\ngo 1.26\n' >"$m/sub/go.mod"
+go_check fail "not part of the build"
+
+# Only main packages under cmd/ are excused.
+module main-outside-cmd
+mkdir -p "$m/internal/tool"
+printf 'package main\n\nfunc main() {\n\tprintln()\n}\n' >"$m/internal/tool/main.go"
+go_check fail "sample/internal/tool has no tests"
 
 module empty
 rm -r "$m/a"
@@ -92,7 +123,7 @@ go_check pass "no Go packages yet"
 # mutants.sh in a copy of its own, with its list of packages filled in by hand.
 module mutants
 mkdir -p "$m/scripts" "$m/internal/tools/mutate"
-cp "$root"/internal/tools/mutate/{main,mutations}.go "$m/internal/tools/mutate/"
+cp "$root"/internal/tools/mutate/{main,trial,mutations}.go "$m/internal/tools/mutate/"
 with_list() { sed "s|^packages=.*|packages=\"$1\"|" "$scripts/mutants.sh" >"$m/scripts/mutants.sh"; }
 mutants() { expect "$1" "$2" bash "$m/scripts/mutants.sh"; }
 with_list ""

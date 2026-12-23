@@ -19,5 +19,8 @@ if [ -z "$packages" ]; then
   exit 0
 fi
 # A listed folder that is gone makes this fail.
-# shellcheck disable=SC2086 # one argument for each folder
-go run ./internal/tools/mutate $packages
+failed=0
+for package in $packages; do
+  go run ./internal/tools/mutate "$package" || failed=1
+done
+exit "$failed"
