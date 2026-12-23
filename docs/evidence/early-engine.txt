@@ -1,0 +1,16 @@
+Early test of rule 1, 2026-12-23, M1 Pro, CPU. A throwaway engine in Python with numpy and Apple's maths library,
+SmolLM2-135M in 32-bit. 16 questions, 48 answer positions each (768 in all), compared with the same engine
+answering one question at a time. "differ" counts positions where at least one score is not bit for bit the same.
+"speed" is one run, one question at a time.
+
+engine                          full pass   chunks of 7   batch of 8   speed
+plain                           768 differ  764 differ    768 differ   49.5 tokens a second
+sums in one fixed order         0           0             0            29.6 tokens a second
+
+In every case the chosen token was the same; only the scores moved.
+
+Speed of the main sum alone, one core, an estimate and not a whole engine:
+Go, plain loop                  0.84 billion multiply-adds a second, about 6 tokens a second
+Go, loop unrolled by 8          5.40 billion multiply-adds a second, about 40 tokens a second
+Rust, plain loop                1.36, about 10
+Rust, unrolled                  6.24, about 46

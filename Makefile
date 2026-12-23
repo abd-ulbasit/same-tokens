@@ -15,7 +15,7 @@ help: ## list the targets
 check: check-shell check-python check-text check-tokens ## all the cheap checks (no model, no cluster)
 
 check-shell: ## shellcheck every shell script
-	$(TOOL) shellcheck scripts/*.sh specs/*.sh
+	$(TOOL) shellcheck $$(git ls-files --cached --others --exclude-standard "*.sh")
 
 check-python: ## format and lint the Python file
 	$(TOOL) ruff format --no-cache --check reference

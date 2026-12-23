@@ -26,14 +26,9 @@ time. The first run downloads Python, libraries and the model into `.cache/` (ab
 `make check` downloads Python and two lint tools there.
 A match means: the same tokens for these questions, for this model, on this type of processor.
 
-`make specs` needs Java 17 and Node 20 or newer. See [specs/README.md](specs/README.md). On a Mac with Homebrew
-Java, first run `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH`.
-
-Two known gaps in the model check:
-
-- `specs/check.sh NAME` can say "the promise holds" when the check did not run, after a misspelled name or a type
-  error. If an `error` line is printed above it, do not trust it. `make specs` does not have this problem.
-- The first run downloads the Apalache checker from GitHub and runs it without checking its sha256.
+`make specs` needs Java 21 and Node 20, or newer. See [specs/README.md](specs/README.md). On a Mac with Homebrew
+Java, first run `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH`. The first run also downloads the model checker
+into `~/.quint`, checked by sha256.
 
 ## Earlier work
 
