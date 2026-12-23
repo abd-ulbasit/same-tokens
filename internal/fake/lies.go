@@ -230,9 +230,14 @@ var lies = map[string]func(s *server){
 
 	"hangs-at-start":  func(s *server) { s.core.health = 503 },
 	"hangs-in-answer": func(s *server) { s.core.accept = func(*server, *request) {} },
+	// A call of 20 ms, and of 40 with one token per step. With the honest 2 ms a
+	// busy machine's own delays were as big as the difference, and the price was
+	// refused as too noisy.
 	"half-speed": func(s *server) {
 		if s.options.Limit == 1 {
-			slower(s, 2)
+			slower(s, 20)
+		} else {
+			slower(s, 10)
 		}
 	},
 	// One start is slow: the third round of a speed run on a new state folder.

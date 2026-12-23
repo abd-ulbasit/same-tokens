@@ -213,6 +213,7 @@ type Options struct {
 
 func New(o Options) (http.Handler, error)
 func Lies() []string
+func Answering(state string) (bool, error) // an answer is in progress, or was when the server ended
 
 // package gate
 func Evidence(dir string) error
