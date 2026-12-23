@@ -1,12 +1,13 @@
 # Milestone 2, for the builders
 
-Goes with [2.md](2.md). The types below compile, with empty bodies. Changing one after its task is merged needs a pull
-request that says who else uses it.
+Goes with [2.md](2.md). The types below compile. Changing one after its task is merged needs a pull request that says who
+else uses it.
 
 ## Shared types
 
-One job each: `weights` reads the file. `sums` has every sum. `memory` hands out blocks. `engine` turns rows into scores.
-`answer` turns scores into tokens. `report` is what the engine writes and the judge reads. `verdict` judges and runs nothing.
+One job each: `weights` reads the model file. `sums` has every sum. `memory` hands out blocks. `engine` turns rows into scores.
+`answer` turns scores into tokens. `report` is what goes into the engine and what comes out, as JSON. `verdict` judges: it
+has no files, clock or model.
 
 ```go
 package weights
@@ -30,13 +31,19 @@ func Gate(gate, up []float32)                                        // gate[i] 
 
 package memory
 
-type Pool struct{ Layers, Width, Positions int } // Width: numbers per position, 3*64. Positions: per block, 16
+// Pool owns the size of the blocks and how many there may be.
+type Pool struct {
+	Layers, Width, Positions int // Width: numbers per position, 3*64. Positions: per block, 16
+	Limit                    int // most blocks out at once
+	// its own fields
+}
 
 type Block struct { /* its own fields */
 }
 
-func (p *Pool) Take() *Block                                     // every number is NaN, on reuse too
+func (p *Pool) Take() *Block                                     // nil when Limit blocks are out. Every number is NaN, on reuse too
 func (p *Pool) Give(b *Block)                                    // back on the free list
+func (b *Block) Positions() int                                  // as in the pool it came from
 func (b *Block) At(layer, position int) (keys, values []float32) // position counts from the start of the question
 
 package engine
@@ -48,12 +55,13 @@ type Sizes struct {
 }
 
 var SmolLM2 = Sizes{576, 9, 3, 64, 30, 1536, 49152, 8192, 100000, 1e-5}
+var Tiny = Sizes{64, 4, 2, 16, 2, 80, 64, 256, 100000, 1e-5}
 
 type Row struct {
 	Token, Position int             // positions count from 0
 	Blocks          []*memory.Block // from position 0 on. Step writes at Position and reads all up to Position
 	WantScores      bool
-	Watch           func(part string, layer int, values []float32) // may be nil; values may be read only during the call
+	Watch           func(part string, layer int, numbers []float32) // may be nil; numbers may be read only during the call
 }
 
 type Model struct { /* its own fields */
@@ -66,41 +74,72 @@ package answer
 
 type Settings struct {
 	Length, Threads int
-	Piece           int                     // most rows of the question in one Step, 0 for all
-	Watch           func(position int) bool // rows whose step values are wanted, may be nil
+	Piece           int   // most rows of the question in one Step, 0 for all
+	Watch           []int // positions whose layer values are wanted
+}
+
+type Result struct {
+	report.Answer
+	Values      []report.Values // Question is left 0
+	LargestStep int
 }
 
 func Best(scores []float32) int           // lowest token number on a tie
 func Fingerprint(scores []float32) string // first 8 bytes of SHA-256 over the raw bits, lowest byte first
-func Run(m *engine.Model, p *memory.Pool, question []int, s Settings) (a report.Answer, steps []report.Step, largest int, err error)
+func Run(m *engine.Model, p *memory.Pool, question []int, s Settings) (Result, error)
 
 package report
 
-type Step struct {
-	Question, Position int     // question from 1, position from 0
-	Part               string  // embed, normalize, value, attention, gate, layer, scores
-	Layer              int     // from 0
-	Every              int     // Values holds every n-th number of the row; the engine writes all, so 1
-	Largest            float32 // largest absolute number of the whole row
-	Values             []float32
+// Parts are the compared parts, in the order they are made. "embed", "normalize 3" and "scores" stand outside the layers.
+var Parts = []string{
+	"embed",
+	"normalize 1", "query", "key", "value", "attention", "normalize 2", "think", "layer", // once per layer
+	"normalize 3", "scores",
+}
+
+// Values is one row of numbers inside the model: the layer values of one part.
+type Values struct {
+	Question int       `json:"question"` // from 1
+	Position int       `json:"position"` // from 0
+	Part     string    `json:"part"`
+	Layer    int       `json:"layer"`   // from 0, as in the tensor names; -1 outside the layers
+	Every    int       `json:"every"`   // Numbers holds numbers 0, Every, 2*Every ... of the row
+	Largest  float32   `json:"largest"` // largest absolute number of the whole row
+	Numbers  []float32 `json:"numbers"`
 }
 
 type Answer struct {
-	Tokens       []int
-	Fingerprints []string // one per token, 16 hex digits
-	First, Last  float64  // seconds from sending the question to the first and to the last token
+	Tokens       []int    `json:"tokens"`
+	Fingerprints []string `json:"fingerprints"` // one per token, 16 hex digits
+	First        float64  `json:"first"`        // seconds from sending the question to the first token
+	Last         float64  `json:"last"`         // seconds from sending the question to the last token
 }
 
 type Run struct {
-	SHA256               string // of the model file that was loaded
-	Threads, LargestStep int    // LargestStep: most rows in one Step, counted, not configured
-	Load                 float64
-	Answers              []Answer
-	Steps                []Step
+	SHA256      string   `json:"sha256"`       // of the model file that was loaded
+	Threads     int      `json:"threads"`      // most threads that worked at once, counted
+	LargestStep int      `json:"largest_step"` // most rows in one Step, counted
+	Load        float64  `json:"load"`         // 1-minute load average, read just before the first question
+	Answers     []Answer `json:"answers"`
+	Values      []Values `json:"values"` // of the watched positions; Every is 1
 }
 
-func Write(w io.Writer, r Run) error
-func Read(rd io.Reader) (Run, error)
+// Ask is what the engine is told: the questions without their answers.
+type Ask struct {
+	Length    int     `json:"length"` // tokens per answer
+	Questions [][]int `json:"questions"`
+	Watch     []Place `json:"watch"` // whose layer values are wanted
+}
+
+type Place struct {
+	Question int `json:"question"` // from 1
+	Position int `json:"position"` // from 0
+}
+
+func WriteRun(w io.Writer, r Run) error
+func ReadRun(rd io.Reader) (Run, error)
+func WriteAsk(w io.Writer, a Ask) error
+func ReadAsk(rd io.Reader) (Ask, error)
 
 package verdict
 
@@ -108,22 +147,92 @@ type Reference struct {
 	SHA256    string
 	Questions []struct{ Prompt, Answer []int }
 	Tolerance float64
-	Steps     []report.Step
+	Values    []report.Values
 }
 
-func Read(tokens, steps io.Reader) (Reference, error)
-func Steps(want, got []report.Step, tolerance float64) error // names the first question, layer and part that is off
+func Read(tokens, values io.Reader) (Reference, error) // error if the two files name another sha256
+func Ask(want Reference) report.Ask
+func Values(want, got []report.Values, tolerance float64) error // names the first question, position, layer and part that is off
 func Runs(want Reference, first, second report.Run) error
+
+type Decision string
+
+const (
+	FastEnough Decision = "fast enough"
+	TooSlow    Decision = "too slow: stop"
+	TooBusy    Decision = "too busy to say: take all three again"
+)
+
+func Speed(runs []report.Run) (Decision, error) // error unless there are three, each on 1 thread with 16 answers of 64 tokens
 ```
 
 What the names leave open:
 
-- `Step` checks its input: token and position in range, enough blocks, a `Position` no other row of the same blocks has. It returns an error, never a wrong score.
-- `Step` may use threads for whole rows of `Multiply` only. `sums` never starts a second thread for one sum.
-- `Watch` is part of the engine, not of the sums. The parts, in order: `embed`, then per layer `normalize`, `value`, `attention`, `gate`, `layer` (the row after step 6), then `scores`. In the library: the token table, `input_layernorm`, `v_proj`, `self_attn`, `mlp`, the whole layer, the scores.
-- `Load` refuses a tensor that is missing, extra, of another shape, or holds a number that is not finite. Weights are bfloat16, the top half of a float32: `math.Float32frombits(uint32(b) << 16)` is exact.
-- `Run` stores the last answer token nowhere: 64 tokens need 63 steps after the question. The last position of question 16's answer is 80 + 62 = 142.
-- Every result from `math` goes through `float32( )` before anything else touches it.
+- **Blocks.** The pool owns the size of a block. A block is told its size when it is made and answers `Positions()`. `Step` finds the block of a row as `Blocks[Position / Blocks[0].Positions()]`; all blocks of a row have the same size. `At` takes the position counted from the start of the question and finds the place inside the block itself. The keys and values of one position are next to each other, key 0 first. When `Take` gives nil, `answer.Run` returns an error that says how many blocks there are.
+- **`Step` checks its input** and returns an error, never a wrong score: token and position in range, enough blocks, and no other row that writes the same position of the same block. Two rows of different requests may share earlier blocks and write to their own later ones.
+- **`WantScores`.** `scores[r]` belongs to `rows[r]`, also when only some rows ask. A wanted score that is not finite is an error. A NaN in a row that did not ask stays in its block and reaches every later row of that request.
+- **Threads** share out the output numbers of one `Multiply`, in pieces that whichever thread is free takes next. `sums` never starts a second thread for one sum. `Run.Threads` is the number `Step` was given.
+- **`Load`** refuses a tensor that is missing, extra, of another shape, or holds a number that is not finite. Weights are bfloat16, the top half of a float32: `math.Float32frombits(uint32(b) << 16)` is exact.
+- **`answer.Run`** takes no step for the last token: 64 tokens need 63 steps after the question. So the last position read for question 16 is 80 + 62 = 142.
+- **Results from `math`** go through `float32( )` before anything else touches them. For the angles: `f := float32(math.Pow(base, -i/half))`, then `float32(math.Cos(float64(position) * float64(f)))`. The product is exact in 64 bits.
+
+## Parts and tensors
+
+The order of the steps is in [2.md](2.md). `N` is the layer, from 0. Every tensor name ends in `.weight`; a shape is outputs by
+inputs, for SmolLM2.
+
+| Part | Made in step | Tensor behind it | Shape | In the library |
+|---|---|---|---|---|
+| `embed` | the token's stored row | `model.embed_tokens` | 49,152 x 576 | `model.embed_tokens` |
+| `normalize 1` | 1 | `model.layers.N.input_layernorm` | 576 | `input_layernorm` |
+| `query`, `key`, `value` | 2, **before** step 3 turns them | `...N.self_attn.q_proj`, `k_proj`, `v_proj` | 576, 192, 192 x 576 | the same modules |
+| `attention` | 5, after the last multiplication, before adding | `...N.self_attn.o_proj` | 576 x 576 | `self_attn` |
+| `normalize 2` | 6 | `...N.post_attention_layernorm` | 576 | `post_attention_layernorm` |
+| `think` | 6, 576 numbers, before adding | `...N.mlp.gate_proj`, `up_proj`, then `down_proj` | 1,536 x 576 twice, 576 x 1,536 | `mlp` |
+| `layer` | 6, after adding | | | the whole layer |
+| `normalize 3` | after the last layer | `model.norm` | 576 | `model.norm` |
+| `scores` | `Dot` with the token table | `model.embed_tokens` again | | the scores |
+
+The function `Gate` gives the 1,536 wide numbers. They are not a compared part.
+
+## Files
+
+All JSON is written with one entry of the longest list per line. Unknown keys are an error, and so is a key that is missing. Positions
+count from 0, questions from 1.
+
+| File | Made by | Holds | Size |
+|---|---|---|---|
+| `reference/tokens.json` | exists | as today | |
+| `reference/values.json` | `reference.py`, J4 | question 16 at positions 79 and 142. Every 9th number, every 99th score. 486 lines | 417 KB (probe) |
+| `reference/tiny/model.safetensors` | `reference.py tiny`, J2 | the tiny model | 121 KB (probe) |
+| `reference/tiny/tokens.json` | `reference.py`, J2 | the keys of `tokens.json`, without `model`, `commit` and the text `question` | about 3 KB |
+| `reference/tiny/values.json` | `reference.py`, J2 | 6 questions, each at the end of the question and at the last position read. Every number. 228 lines | 203 KB (probe) |
+| `plants/NAME.txt` | every task | one planted mistake, see J3 | |
+| `.cache/engine/*.json` | `make engine` | what the engine is asked, and two runs. Not committed | |
+| `results/engine/speed-001.json` ... | `make speed` | one run each, three per try, all committed | |
+
+`values.json` looks like this. The keys of a line are those of `report.Values`. `largest` belongs to the whole row, also where only every 9th number is
+kept. A number has 9 digits, which is enough to give back the same float32.
+
+```
+{
+  "sha256": "...",         of the model file
+  "tolerance": 5e-06,      0.000005 for the tiny model, 0.00002 for the real one
+  "values": [
+    {"question": 1, "position": 0, "part": "embed", "layer": -1, "every": 1, "largest": 0.0546875, "numbers": [-0.0115966797, ...]},
+```
+
+## Commands
+
+```
+engine -model FILE -sizes smollm2|tiny -ask FILE -out FILE [-threads 1] [-piece 0]
+verdict ask   TOKENS VALUES            > ask.json    the questions without answers, the length, the positions to watch
+verdict runs  TOKENS VALUES RUN1 RUN2                tokens, layer values and fingerprints
+verdict speed FOLDER                                 the PRD's rule over all runs in the folder, in the order of their names
+```
+
+`ask.json` is a `report.Ask`: `{"length": 64, "questions": [[19556], ...], "watch": [{"question": 16, "position": 79}, ...]}`. `-sizes` picks `engine.SmolLM2` or
+`engine.Tiny`. If the file has other shapes, `Load` refuses it. There is nothing to guess. Exit code 0: passed. 1: judged and not passed. 2: could not run.
 
 ## The file reader
 
@@ -142,50 +251,71 @@ must give an error:
 
 The real header must pass: 272 tensors in 30,528 bytes of header.
 
-## The judge's rules
+## Rules with a number in them
 
 | Rule | Limit |
 |---|---|
-| tokens | every one equal, 16 questions, 64 each. Tiny model: 6 questions, 24 each |
-| step values | for each part: largest difference / `Largest`, the largest number of the whole row in the reference. Tiny 5e-6, real 2e-5. The limit is written in the reference file. A missing or an extra part is an error |
-| second run | `LargestStep` and `Threads` both differ from the first run. Then every fingerprint is equal, and each run has 1,024 |
-| model file | both runs report the sha256 in `reference/tokens.json` |
+| tokens | every one equal: 16 questions, 64 each. Tiny model: 6 questions, 24 each |
+| layer values | for each number kept: difference / `largest` at most the tolerance in the reference file. The tolerance is 0.000005 or 0.00002; the PRD fixes both, and a test reads both committed files and compares. A missing or an extra line is an error |
+| two runs | `largest_step` and `threads` both differ. All 1,024 fingerprints are there and equal. Both name the sha256 in the reference |
+| speed | runs come in threes, 1 thread, 16 answers of 64 tokens. Speed of an answer = 64 / `last`. Any run in the folder with an answer under 10 and a load under 4: "too slow: stop". Else, if every answer in the last three reaches 10: "fast enough". Else: "too busy to say" |
 
-**The library may differ on an Intel runner.** `make reference` compares tokens exactly and step values within the same limits.
+**The library may differ on an Intel runner.** `make reference` compares tokens exactly and layer values within the same limits.
 On this Mac the library differs from itself by up to 6.6e-7 (tiny, first weights) and 4.7e-6 (real) when it does attention
-another way. If a runner goes over a limit, that is a finding: stop and look, do not raise the limit.
+another way. If a runner goes over a limit, that is a finding: stop and look for the cause, do not raise the limit.
+
+## Planted mistakes
+
+| Mistake | What must fail | Task |
+|---|---|---|
+| Shift by 15 bits instead of 16 | a known number | 2 |
+| Position 0 turns; the pairs are neighbours; the wrong direction | small results by hand | 3 |
+| A block is cleared only the first time | `Take`, `Give`, `Take` | 4 |
+| The key at position 0 is turned (every position one too high) | the stored key at position 0 is bit for bit the `key` part, in every layer; at position 1 it is not. In `engine`, because the mistake is there | 6 |
+| Wrong base; wrong divisor; wrong key for a query; square weights read transposed; looking ahead; adding to the normalized row; 0.000001 in each of the three normalizes, one plant each | layer values, tiny model, end of the question | 6 |
+| Position one too high after the question | tiny tokens, and layer values at the last position read | 7 |
+| Fingerprint of the first half of the scores; highest byte first; the sign of zero lost | `Fingerprint([1, -0, 2.5, -3])` is `858aadf5f0978ed9`, made by Python | 7 |
+| Each sum split between the threads, partial totals added at the end | random groups: 2,987 of 3,117 rows (probe) | J7 |
+| The eight totals joined as `((0+1)+(2+3)) + ((4+5)+(6+7))` for two or more rows | random groups: 3,114 of 3,117 rows (probe) | J7 |
+| Scores handed out in the order asked, not by row | random groups: 1,193 of 1,532 rows (probe) | J7 |
+| A request starts again at position 1 | random groups: not a number (probe) | J7 |
+| The last three additions of `Dot` in another order | the committed fingerprint | J8 |
 
 ## Tasks
 
-One branch and one pull request each, under 300 changed lines without data. **J** is the judge. Before all of them:
-milestone 1's tasks 1 (Go checks) and 3 (questions, also in `reference.py`), and J1. Tasks in one wave touch different files.
+One branch and one pull request each, under 300 changed lines without data; split it if it grows. **J** is the judge. Before all of them:
+milestone 1's tasks 1 (Go checks) and 3 (questions, also in `reference.py`), and J1. Tasks in one wave touch different files. Each may use
+everything merged in earlier waves and the types above, nothing else.
 
 | Wave | Task | Files | Proof |
 |---|---|---|---|
 | 0 | **J1** PRD | `docs/PRD.md` | Reading |
-| 1 | **J2** Tiny model | `reference/reference.py`, `reference/tiny/` | `make reference` answers again from the committed weights: tokens exact, step values within the limit. One changed number fails |
-| 1 | **1** Read the file | `internal/weights` | Every seed above. Mistake: shift by 15 bits |
-| 1 | **2** Sums | `internal/sums` | Small results worked out by hand; 1 to 8 threads; 1, 2, 3, 7, 8, 9 rows. Mistake: position 0 rotates |
-| 1 | **3** Blocks | `internal/memory` | A block is all NaN after `Take`, also the second time. Mistake: only the first time |
-| 1 | **4** Report | `internal/report` | Write, then read, gives the same. Fuzz test |
-| 2 | **J3** Real step values | `reference/reference.py`, `reference/steps.json` | As J2, for question 16, positions 79 and 142. About 220 KB |
-| 2 | **J4** Verdict, with the limits | `internal/verdict`, `cmd/verdict` | Each refused: one wrong token, one value just over the limit, a missing answer, a missing part, a second run with the same step or threads, another sha256. Mutants |
-| 2 | **J5** Joined instructions | `scripts/check-joined.sh` | The plants below |
-| 2 | **J6** Plants | `scripts/plant.sh`, `plants/`, `Makefile` | A plant that no test catches, and one that does not compile: both make the script fail |
-| 2 | **5** Load | `internal/engine/load.go` | Wrong shape, missing and extra tensor, NaN in a weight |
-| 3 | **6** Step | `internal/engine/step.go` | Tiny step values, at the end of the question |
-| 4 | **7** Answer | `internal/answer` | Tiny tokens, and step values at the end of the answer |
-| 4 | **J7** Random groups | `internal/engine/random_test.go` | The two wrong sums, and a rebuild that forgets position 0 |
-| 5 | **J8** One fingerprint | `internal/answer/fingerprint_test.go` | The order of the last three additions changed: it fails |
-| 5 | **8** Command | `cmd/engine` | The tiny questions through the program |
-| 6 | **9** Real run | `Makefile`, `.github/workflows/engine.yml`, `docs/evidence/` | `make engine` on this Mac and on a runner. The speed rule, measured as the PRD says. **Under 10: stop** |
-| 7 | **10** README and fresh clone | `README.md`, `docs/milestones/2.md` | An agent that knows only the README repeats "Done when" |
+| 1 | **J2** Tiny model | `reference/reference.py`, `reference/tiny/` | `make reference` answers again from the committed weights. One changed number fails |
+| 1 | **J3** Plants | `scripts/plant.sh`, `scripts/plant-test.sh`, `Makefile` | On a sample module: a plant that is caught, one that no test catches, one that does not compile, one whose old text is not there |
+| 1 | **1** Report | `internal/report` | Write, then read, gives the same. Fuzz tests |
+| 2 | **2** Read the file | `internal/weights` | Every seed above |
+| 2 | **3** Sums | `internal/sums` | Small results by hand; the same bits with 1 to 8 threads and with 1, 2, 3, 7, 8, 9 rows |
+| 2 | **4** Blocks | `internal/memory` | All NaN after `Take`, also the second time. Nil at the limit |
+| 2 | **J4** Real layer values | `reference/reference.py`, `reference/values.json` | As J2 |
+| 2 | **J5** Verdict | `internal/verdict/values.go`, `runs.go`, `scripts/mutants.sh` | Each refused: one wrong token, one number just over the limit, a missing answer, a missing line, a second run with the same step or the same threads, another sha256. Mutants |
+| 3 | **J6** Joined instructions | `scripts/check-joined.sh`, `Makefile` | The three plants below |
+| 3 | **5** Load | `internal/engine/load.go`, `sizes.go` | Wrong shape, missing and extra tensor, NaN in a weight |
+| 4 | **6** Step | `internal/engine/step.go` | Tiny layer values at the end of the question |
+| 5 | **7** Answer | `internal/answer` | Tiny tokens; layer values at the last position read; the fingerprint above; too few blocks |
+| 6 | **J7** Random groups | `internal/engine/random_test.go`, package `engine_test` | Its four plants |
+| 6 | **J8** One fingerprint | `internal/answer/fingerprint_test.go` | Its plant, on this Mac and on `ubuntu-latest` |
+| 6 | **J9** Verdict on speed | `internal/verdict/speed.go`, `cmd/verdict` | Every limit, just inside and just outside: 10 and load 4, two runs, a slow run in an earlier try. Mutants |
+| 6 | **8** Command | `cmd/engine` | The tiny questions through the program; wrong `-sizes` |
+| 7 | **J10** The real check | `Makefile` (`engine`, `speed`), `scripts/engine.sh`, `.github/workflows/engine.yml` | Each fails: no model file, one token changed in a run, the engine run twice in the same way |
+| 8 | **9** Real runs | `results/engine/`, `docs/evidence/` | `make engine` here and on a runner. `make speed` here. **"Too slow": stop and tell the owner** |
+| 9 | **10** README and fresh clone | `README.md`, `docs/milestones/2.md` | An agent that knows only the README repeats "Done when" |
 
 Notes for single tasks:
 
-- **J2.** `LlamaConfig` with 64 tokens, width 64, 4 queries, 2 keys, head width 16, 2 layers, widened to 80, base 100,000, 0.00001, shared token table, `initializer_range` 0.15, seed 1. Normalize weights: 0.5 plus a random number from 0 to 1. Then the token table, `o_proj` and `down_proj` times 0.2, and all saved as bfloat16. Six questions of 1, 2, 5, 12, 23 and 40 random tokens, 24 answer tokens each. Two keys are needed: with one key the wrong-key mistake passed. Commit the weights; do not make them again on another machine, only the answers.
-- **J2, J3.** The library must go as `reference.py` does it now, with its cache, one token at a time.
-- **J5.** `go build -gcflags=-S` on every engine package by name, for arm64 and for amd64 with `GOAMD64=v3`. Fail on any instruction that starts with `FMADD`, `FMSUB`, `FNMADD`, `FNMSUB`, `VFMADD`, `VFMSUB`, `VFNMADD` or `VFNMSUB`. Fail also if the listing has no `FMULS` (arm64) or `MULSS` (amd64): then it looked at nothing. Do not use `go tool objdump`: on amd64 it found 0 where the listing has 1.
+- **J2.** `reference.py tiny` makes the weights, once. `write` and `compare` only answer, with the library as it is used now: its cache, one token at a time. The model: `LlamaConfig` with 64 tokens, width 64, 4 queries, 2 keys, head width 16, 2 layers, 80 wide numbers, base 100,000, constant 0.00001, shared token table, `initializer_range` 0.15, seed 1. Weights of the normalizes: 0.5 plus a random number from 0 to 1. Then the token table, `o_proj` and `down_proj` times 0.2, and all saved as bfloat16. Small rows make the constant matter: before, the mistake in the last normalize could not be seen. Six questions of 1, 2, 5, 12, 23 and 40 random tokens, 24 answer tokens each. Two keys are needed: with one, the wrong-key mistake passed.
+- **J3.** A plant is a text file with these lines: `file:` (the one to change), `old:` and `new:` (the old text must occur exactly once) or `whole:` (a text file that replaces it), `run:` (the command that must fail) and `says:` (text that must be in its output, such as `--- FAIL: TestLayerValues`). The script copies the source to a temporary folder, changes it there, and runs `go vet`: a plant that does not compile is an error, not a catch. `make check` runs all plants. Every later task brings its own from the table above.
+- **J5.** Adds `internal/verdict` to the list in `scripts/mutants.sh`.
+- **J6.** `go build -gcflags=-S` on every package under `internal/` that `cmd/engine` will use, by name, for arm64 and for amd64 with `GOAMD64=v3`. Fail on any instruction that starts with `FMADD`, `FMSUB`, `FNMADD`, `FNMSUB`, `VFMADD`, `VFMSUB`, `VFNMADD` or `VFNMSUB`. To know that it looked at something: every package must have a listing, and that of `internal/sums` must have `FMULS` (arm64) or `MULSS` (amd64). Ask that of `sums` only: a package that only adds has none. Do not use `go tool objdump`: on amd64 it found 0 where the listing has 1.
 
   | Take `float32( )` away from | arm64 | amd64 v3 |
   |---|---|---|
@@ -193,7 +323,7 @@ Notes for single tasks:
   | `b*sin` in `a*cos - b*sin`, in `Rotate` | `FMSUBS`: the plant for subtraction | none. Go has no joined subtraction for amd64 |
   | the first line of `Dot` | `FMADDS`: the plant for addition | none |
 
-- **J6.** One text file per plant, `plants/NAME.txt`, so that two tasks never touch the same one: the file to change, the old text and the new text (or a whole new file), and the test that must fail. The old text must occur exactly once. The script copies the source to a temporary folder, changes it there and runs `go vet`: a plant that does not compile is an error, not a catch. Then the test must fail. `make check` runs all plants and `check-joined.sh`. Tasks 6, 7, J7 and J8 each bring the plants from the table in [2.md](2.md) that belong to them; J6 brings those for the tasks of wave 1.
-- **J7.** Tiny model. 2 to 6 requests of 5 to 44 random tokens. Each step takes 0 to 8 tokens of each, requests in random order, with 1 to 8 threads. One time in eight a request loses its blocks and starts again. Blocks of 1, 3 and 16. Every fingerprint must equal that of the same request alone, token by token. It prints its seed and takes one. It fails if nothing was thrown away or no step had two requests. Two of its plants replace the file with `Multiply`: one splits each sum between the threads, one joins the eight totals as `((0+1)+(2+3)) + ((4+5)+(6+7))` for two or more rows. The third plant is in the test's own bookkeeping, where a request starts again at position 1.
-- **J8.** This Mac and emulated amd64 gave the same value. If a real chip does not, keep one per type of processor and write it down.
-- **9.** Reports for one and for four threads: the speed of every answer as the PRD measures it, the slowest of them (with one thread it decides), the average, the speed after the first token, the load, and what else was running. `make engine` finds the model in `.cache/hf` and fails if it is not there.
+- **J7.** Tiny model. 2 to 6 requests of 5 to 44 random tokens. Each step takes 0 to 8 tokens of each, requests in random order, with 1 to 8 threads. Each row asks for scores with a chance of one half. One time in eight a request gives its blocks back and starts again. Blocks of 1, 3 and 16. Every fingerprint must equal that of the same request alone, token by token. It prints its seed and takes one. It fails if nothing was thrown away, no step had two requests, or no step mixed rows that ask with rows that do not. It imports `answer`, which imports `engine`: that only works from the outside package `engine_test`.
+- **J8.** The pull request's own run on `ubuntu-latest` is the first real Intel or AMD chip. If the fingerprint differs there: stop and look for the cause, as for the library. Whether to keep one per type of processor is a decision for afterwards, and it goes into the PRD. The test never accepts two.
+- **J10.** `make engine` finds the model that `make reference` put into `.cache/hf`, writes the ask file, runs the engine whole on 1 thread and in pieces of 7 on 4 threads, and calls `verdict runs`. `make speed` makes three runs, one after the other, adds them to `results/engine/`, and calls `verdict speed`. It never deletes or overwrites a run.
+- **9.** Reports the speed of every answer and what else was running. Also the average, the speed after the first token and the speed with 4 threads. Those decide nothing.
