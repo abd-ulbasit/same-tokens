@@ -11,8 +11,10 @@ import (
 const apartName = "sent together, calculated apart"
 
 // Table gives the rows for r, in the order of the table: one for every run that
-// should be there, also when it is not, and then one for everything that is there
-// and should not be. The first "alone" has a row only when it is refused.
+// should be there, also when it is not. The first "alone" has a row only when it
+// is refused.
+//
+// A file with anything in it that should not be there gives refused rows only.
 //
 // The first "alone" is what every answer is compared with, and "alone, again" is
 // the control of that comparison. When either is refused, or the second differs,
