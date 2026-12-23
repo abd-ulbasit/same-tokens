@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -25,12 +24,6 @@ const (
 	cut          = 32
 )
 
-// starting lets one server start at a time. server.Start picks a port by
-// listening on it and closing it. A process forked at that moment, by another
-// start, holds the listener until its exec, and the port then looks busy. The
-// tool starts one server at a time.
-var starting sync.Mutex
-
 type hand struct {
 	t       *testing.T
 	lie     string
@@ -44,9 +37,7 @@ func (h *hand) start() (*server.Process, llama.Client) {
 	h.t.Helper()
 	log := filepath.Join(h.t.TempDir(), "log")
 	command := []string{os.Args[0], "-state", h.state, "-lie", h.lie, "--port", "{port}", "-c", "{memory}", "-ub", "{limit}"}
-	starting.Lock()
 	p, err := server.Start(h.t.Context(), command, 4096, 512, log)
-	starting.Unlock()
 	if err != nil {
 		h.t.Fatal(err)
 	}

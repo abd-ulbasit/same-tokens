@@ -3,15 +3,22 @@ package server
 import (
 	"errors"
 	"fmt"
+	"math/rand/v2"
 	"net"
 	"strconv"
 	"syscall"
 	"time"
 )
 
+// Server ports are 20000 to 24999 and claims are 5000 higher. The system hands
+// out neither by itself: Linux starts at 32768
+// (https://docs.kernel.org/networking/ip-sysctl.html, ip_local_port_range),
+// macOS at 49152 (sysctl net.inet.ip.portrange.first).
+const firstPort, portCount, claimOffset = 20000, 5000, 5000
+
 // Variables so that tests can make a busy port and a connection that hangs.
 var (
-	pickPort  = freePort
+	pickPort  = func() int { return firstPort + rand.IntN(portCount) }
 	dialLimit = time.Second     // for one attempt to connect
 	portWait  = 5 * time.Second // for a killed server's port to close
 )
@@ -23,7 +30,7 @@ var (
 // may die later than its parent. So we try again until the deadline, and call
 // the port open if it never refused.
 func refusesBefore(port int, deadline time.Time) bool {
-	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(port))
+	address := local(port)
 	for {
 		conn, err := net.DialTimeout("tcp", address, dialLimit)
 		if errors.Is(err, syscall.ECONNREFUSED) {
@@ -41,29 +48,27 @@ func refusesBefore(port int, deadline time.Time) bool {
 
 func closes(port int) bool { return refusesBefore(port, time.Now().Add(portWait)) }
 
-// freePort asks the system for a port that nothing listens on.
-func freePort() (int, error) {
-	listener, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return 0, fmt.Errorf("pick a free port: %w", err)
-	}
-	port := listener.Addr().(*net.TCPAddr).Port
-	return port, listener.Close()
-}
+func local(port int) string { return net.JoinHostPort("127.0.0.1", strconv.Itoa(port)) }
 
-// unusedPort picks a port and makes sure that nobody answers there: the tool
-// must never talk to a server it did not start.
-//
-// Two calls of Start at the same moment can make a free port look busy: the
-// program that one of them starts holds the other's listener for an instant.
-// The tool starts one server after another.
-func unusedPort() (int, error) {
-	port, err := pickPort()
-	if err != nil {
-		return 0, err
+// claimPort picks a port for a server that nobody answers on, and claims it by
+// listening claimOffset higher until the claim is closed, which the system also
+// does when the tool ends. No other user of this package can then have the port.
+// The system's own choice of a free port would not do: it can give the number
+// to another program before our server listens on it.
+func claimPort() (int, net.Listener, error) {
+	var last error
+	for range 100 {
+		port := pickPort()
+		claim, err := net.Listen("tcp", local(port+claimOffset))
+		if err == nil {
+			if refusesBefore(port, time.Now()) {
+				return port, claim, nil
+			}
+			claim.Close()
+			err = errors.New("it does not refuse a connection")
+		}
+		last = fmt.Errorf("port %d: %w", port, err)
 	}
-	if !refusesBefore(port, time.Now()) {
-		return 0, fmt.Errorf("port %d of 127.0.0.1 is busy: it does not refuse a connection", port)
-	}
-	return port, nil
+	return 0, nil, fmt.Errorf("no port from %d to %d was free in 100 tries, the last: %w",
+		firstPort, firstPort+portCount-1, last)
 }

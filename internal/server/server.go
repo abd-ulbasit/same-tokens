@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strconv"
@@ -30,6 +31,7 @@ import (
 type Process struct {
 	Port int
 
+	claim           io.Closer // keeps others off Port until Kill
 	program         *exec.Cmd
 	group           int // the process group of the server
 	anchor, sweeper guard
@@ -44,15 +46,27 @@ type Process struct {
 // {memory} and {limit} filled in. Everything it prints goes to the file log,
 // which is replaced. Start does not wait until the server answers. The server is
 // killed when ctx ends. Call Kill in every case, also after Done is closed: the
-// program may have left processes behind.
+// program may have left processes behind, and the port stays claimed until then.
+// Several calls may run at once.
 func Start(ctx context.Context, command []string, memory, limit int, log string) (*Process, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("start server %q: %w", command, err)
 	}
-	port, err := unusedPort()
+	port, claim, err := claimPort()
 	if err != nil {
 		return nil, fmt.Errorf("start server %q: %w", command, err)
 	}
+	p, err := run(ctx, command, port, memory, limit, log)
+	if err != nil {
+		claim.Close() // no server, so nobody needs the port
+		return nil, err
+	}
+	p.claim = claim
+	return p, nil
+}
+
+// run is Start on a port that is already claimed.
+func run(ctx context.Context, command []string, port, memory, limit int, log string) (*Process, error) {
 	args, err := fill(command, port, memory, limit)
 	if err != nil {
 		return nil, fmt.Errorf("start server %q: %w", command, err)
