@@ -40,7 +40,9 @@ go vet ./... || fail "go vet found a problem"
 profile=$(mktemp)
 log=$(mktemp)
 trap 'rm -f "$profile" "$log"' EXIT
-go test -race -coverprofile="$profile" ./... | tee "$log" || fail "go test failed"
+# -count=1: some tests build a command and start it. The go command does not know
+# that, and would show a kept "ok" after that command has changed.
+go test -count=1 -race -coverprofile="$profile" ./... | tee "$log" || fail "go test failed"
 
 # A package is missing from the profile when it has no statements, but also when
 # its tests leave before counting. Only the go command's own word tells which.
