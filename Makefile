@@ -7,12 +7,19 @@ export UV_PYTHON_PREFERENCE := only-managed
 UV := uv run --project reference --locked
 TOOL := $(UV) --only-group check
 
-.PHONY: help check check-shell check-python check-text check-tokens specs reference reference-write
+.PHONY: help check check-go mutants check-shell check-python check-text check-tokens specs reference reference-write
 
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-shell check-python check-text check-tokens ## all the cheap checks (no model, no cluster)
+check: check-go check-shell check-python check-text check-tokens ## all the cheap checks (no model, no cluster)
+
+check-go: ## format, vet, race and coverage of the Go code, and that these checks can fail
+	scripts/check-go.sh
+	scripts/check-go-test.sh
+
+mutants: ## change the judging code one place at a time; a test must fail each time
+	scripts/mutants.sh
 
 check-shell: ## shellcheck every shell script
 	$(TOOL) shellcheck $$(git ls-files --cached --others --exclude-standard "*.sh")
