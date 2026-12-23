@@ -36,11 +36,12 @@ jobs:
           go-version-file: go.mod
           # There is no go.sum: the module has no dependencies.
           cache-dependency-path: go.mod
-      # pipefail, so that a comparison that fails stops the job.
+      # pipefail, so that a comparison that fails stops the job. --no-renames, or a
+      # moved file would show its new name only.
       - id: affected
         shell: bash
         run: |
-          git diff --name-only HEAD^1 HEAD | tee /dev/stderr | scripts/verdicts-affected.sh | sed 's/^/verdicts=/' >> "$GITHUB_OUTPUT"
+          git diff --name-only --no-renames HEAD^1 HEAD | tee /dev/stderr | scripts/verdicts-affected.sh | sed 's/^/verdicts=/' >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
       - run: make check
 

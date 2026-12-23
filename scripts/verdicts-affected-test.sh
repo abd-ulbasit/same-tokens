@@ -25,7 +25,7 @@ built=$(go list -test -deps -f '{{with .Module}}{{$.ImportPath}}{{end}}' "${fold
 [ "$(wc -w <<<"$built")" -ge "${#folders[@]}" ] || { echo "verdicts-affected-test: go list named too few packages" >&2; exit 1; }
 for package in $built; do gives yes "${package#"$module"/}/any.go"; done
 
-# What their tests read by name.
+# What their tests read by name. This finds only paths written as "../../name": write them so.
 for file in $(grep -rhoE '"\.\./\.\./[^"]+"' "${folders[@]}" | tr -d '"' | sort -u); do gives yes "${file#../../}"; done
 
 # What runs them.
