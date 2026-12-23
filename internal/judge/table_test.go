@@ -67,6 +67,16 @@ func TestOneRunOfStepOneIsNotCalledTogether(t *testing.T) {
 	}
 }
 
+// Each of the two rows takes its name from its own run.
+func TestTheFirstRunOfStepOne(t *testing.T) {
+	r := honest()
+	server(&r, iFirst).LargestStep = 1
+	got := refusals(t, Table(r))
+	if want := (map[string]Code{"sent together, calculated apart#1": NoSettings}); !maps.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 // server is the list entry of the server of one run.
 func server(r *record.Record, run int) *record.Server {
 	i := slices.IndexFunc(r.Servers, func(s record.Server) bool { return s.Start == r.Runs[run].Before.Start })

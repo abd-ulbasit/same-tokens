@@ -86,7 +86,6 @@ func TestServerUsedAgainAfterAKill(t *testing.T) {
 // The control is on a new server, or it shows nothing.
 func TestAloneAgainOnTheSameServer(t *testing.T) {
 	check(t, honest, []ruleCase{{name: "same server", spoil: func(r *record.Record) {
-		x, alone := &r.Runs[iAgain], r.Runs[iAlone]
-		x.Before.Start, x.After.Start = alone.Before.Start, alone.After.Start
+		onServerOf(r, iAgain, iAlone, 0)
 	}, every: SameStart, control: true}})
 }
