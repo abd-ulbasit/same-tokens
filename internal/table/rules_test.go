@@ -147,3 +147,21 @@ func TestPriceRounding(t *testing.T) {
 		}
 	}
 }
+
+// With two different servers in the file, naming one of them would say that it
+// gave all the answers.
+func TestHeadNamesEveryValue(t *testing.T) {
+	h := head(512)
+	h.Servers[1].LargestStep, h.Servers[1].Build = 1, ""
+	h.Processor = ""
+	got := printed(t, h, nil, nil)
+	for _, want := range []string{
+		"\nLargest step: not one value: 512 | 1 (server's log)\n",
+		" | not recorded\n",
+		"\nProcessor: not recorded\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no %q in:\n%s", want, got)
+		}
+	}
+}
