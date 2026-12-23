@@ -104,7 +104,7 @@ func TestScheduler(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			c := &core{slots: tc.slots, memory: tc.memory, limit: tc.limit}
+			c := newCore(tc.slots, tc.memory, tc.limit)
 			var all []*request
 			for _, q := range asked {
 				all = append(all, newRequest(q, length))
@@ -134,7 +134,7 @@ func TestSchedulerRandomOrders(t *testing.T) {
 	t.Logf("seed %d", seed)
 	for round := range 400 {
 		rng := rand.New(rand.NewPCG(seed, uint64(round)))
-		c := &core{slots: 1 + rng.IntN(5), memory: 30 + rng.IntN(100), limit: 1 + rng.IntN(8)}
+		c := newCore(1+rng.IntN(5), 30+rng.IntN(100), 1+rng.IntN(8))
 		asked := questions(2+rng.IntN(8), 6)
 		var all, live []*request
 		var count seen

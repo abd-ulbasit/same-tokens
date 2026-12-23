@@ -21,19 +21,19 @@ func (c counters) metrics() []metric {
 	count := func(name string, n int) metric { return metric{name, "counter", float64(n)} }
 	return []metric{
 		count("prompt_tokens_total", c.read),
-		count("prompt_tokens_cached_total", 0), // it has no prompt cache
+		count("prompt_tokens_cached_total", c.cached),
 		count("tokens_predicted_total", c.written),
 		count("n_decode_total", c.calls),
 		count("kv_preemptions_total", c.pushed),
 		count("kv_preempted_tokens_total", c.lost),
-		count("spec_decode_num_drafts_total", 0), // it never guesses ahead
+		count("spec_decode_num_drafts_total", c.drafts),
 		{"n_busy_slots_per_decode", "gauge", busy},
 	}
 }
 
 func (s *server) metrics(w http.ResponseWriter, _ *http.Request) {
 	s.mu.Lock()
-	all := s.core.metrics()
+	all := s.core.report(s.core.counters.metrics())
 	s.mu.Unlock()
 	w.Header().Set("Process-Start-Time-Unix", s.start)
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4")

@@ -6,6 +6,9 @@
 // calls, share a memory and are pushed out of it, and the counters are counted
 // where those things happen, never worked out from a formula.
 //
+// It can be told to lie (lies.go), each lie changing one habit (habits.go) of
+// the honest server (turn.go, server.go), which can be read without them.
+//
 // If it were wrong, the tests of the tool would pass for the wrong reason: a
 // dishonest counter here could hide the same mistake in the code that judges.
 package fake

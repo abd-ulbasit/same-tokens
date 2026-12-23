@@ -36,6 +36,18 @@ func countStart(folder string) (int, error) {
 	return starts, nil
 }
 
+// takeMark says whether a mark was left behind, and removes it.
+func takeMark(folder string) (bool, error) {
+	_, err := os.Stat(filepath.Join(folder, markFile))
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("looking for the mark of an answer in progress: %w", err)
+	}
+	return true, setMark(folder, false)
+}
+
 // setMark writes or removes the mark.
 func setMark(folder string, answering bool) error {
 	path := filepath.Join(folder, markFile)
