@@ -156,6 +156,15 @@ func TestTheHonestFakeGivesTheExpectedRecord(t *testing.T) {
 		t.Fatalf("the alone answers cannot tell anything apart: %v", alone)
 	}
 	sameCounters(t, got)
+	if err := record.Write(io.Discard, got); err != nil {
+		t.Error(err)
+	}
+	// The kills have their own tests. Here only that they were made, each with a
+	// server of its own, and one more for the last second half.
+	if len(got.Kills) != 12 || len(got.Servers) != 4+13 {
+		t.Fatalf("%d kills, %d servers", len(got.Kills), len(got.Servers))
+	}
+	got.Kills, got.Servers = nil, got.Servers[:4]
 
 	want := expected(p, alone)
 	// What no test can know in advance. Load and time only have to be there.
@@ -195,9 +204,6 @@ func TestTheHonestFakeGivesTheExpectedRecord(t *testing.T) {
 		if !reflect.DeepEqual(gotAll.Field(i).Interface(), wantAll.Field(i).Interface()) {
 			t.Errorf("%s:\n got %+v\nwant %+v", gotAll.Type().Field(i).Name, gotAll.Field(i), wantAll.Field(i))
 		}
-	}
-	if err := record.Write(io.Discard, got); err != nil {
-		t.Error(err)
 	}
 	for i := 1; i <= 4; i++ {
 		if _, err := os.Stat(filepath.Join(p.Logs, fmt.Sprintf("server-%d.log", i))); err != nil {
@@ -284,7 +290,8 @@ func TestAServerThatIsNeverReadyIsWrittenDownWithTheLimit(t *testing.T) {
 		t.Fatal(err)
 	}
 	noneLeft(t, pids)
-	if len(got.Servers) != 4 || len(got.Runs) != 6 {
+	// The first server of the kills is not ready either, so no other is started.
+	if len(got.Servers) != 5 || len(got.Runs) != 6 || len(got.Kills) != 6 {
 		t.Fatalf("%d servers, %d runs", len(got.Servers), len(got.Runs))
 	}
 	for _, run := range got.Runs {
@@ -344,7 +351,7 @@ func TestALaterServerThatEndsIsWrittenDownAndTheRunGoesOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	noneLeft(t, pids)
-	if len(got.Servers) != 4 || len(got.Runs) != 7 || got.Servers[2].Start != "" {
+	if len(got.Servers) != 4+13 || len(got.Runs) != 7 || got.Servers[2].Start != "" {
 		t.Fatalf("servers: %+v, %d runs", got.Servers, len(got.Runs))
 	}
 	for i, run := range got.Runs {
