@@ -1,0 +1,70 @@
+package situations
+
+// What the machine says about itself. macOS and Linux only.
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"runtime"
+	"strconv"
+	"strings"
+)
+
+// processor is the name of the processor.
+func processor() (string, error) {
+	text, err := ask("machdep.cpu.brand_string", "/proc/cpuinfo")
+	if err == nil && runtime.GOOS == "linux" {
+		text, err = modelName(text)
+	}
+	if err != nil {
+		return "", fmt.Errorf("finding the name of the processor: %w", err)
+	}
+	return strings.TrimSpace(text), nil
+}
+
+// load is the load average of the last minute.
+func load() (float64, error) {
+	text, err := ask("vm.loadavg", "/proc/loadavg")
+	if err != nil {
+		return 0, fmt.Errorf("reading the load average: %w", err)
+	}
+	return firstNumber(text)
+}
+
+// ask reads a value that macOS has under name and Linux in file.
+func ask(name, file string) (string, error) {
+	switch runtime.GOOS {
+	case "darwin":
+		said, err := exec.Command("/usr/sbin/sysctl", "-n", name).Output()
+		return string(said), err
+	case "linux":
+		said, err := os.ReadFile(file)
+		return string(said), err
+	}
+	return "", errors.New("only macOS and Linux are known, this is " + runtime.GOOS)
+}
+
+// modelName finds the name in the text of /proc/cpuinfo.
+func modelName(cpuinfo string) (string, error) {
+	for line := range strings.Lines(cpuinfo) {
+		key, value, _ := strings.Cut(line, ":")
+		if strings.TrimSpace(key) == "model name" {
+			return strings.TrimSpace(value), nil
+		}
+	}
+	return "", errors.New("/proc/cpuinfo has no line \"model name\"")
+}
+
+// firstNumber reads the load from "{ 1.25 2.00 3.00 }" (macOS) or
+// "1.25 2.00 3.00 1/200 12" (Linux).
+func firstNumber(text string) (float64, error) {
+	fields := strings.Fields(strings.Trim(text, "{ \n"))
+	if len(fields) > 0 {
+		if number, err := strconv.ParseFloat(fields[0], 64); err == nil && number >= 0 {
+			return number, nil
+		}
+	}
+	return 0, fmt.Errorf("reading the load average from %q", text)
+}

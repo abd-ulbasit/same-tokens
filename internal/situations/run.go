@@ -1,0 +1,180 @@
+// Package situations puts a server through every situation of the table and
+// writes down what it saw: the tokens sent and received, the server's counters
+// before and after, its settings and whatever went wrong.
+//
+// It is the half of the tool that runs; package judge is the half that decides,
+// from the record alone. So this package never judges: an answer of the wrong
+// length, a counter that fell or a changed answer goes into the record as it
+// came. If it were wrong, the record would describe an experiment that did not
+// happen, say questions sent one at a time and written down as "together", and
+// judge could not tell.
+package situations
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"time"
+
+	"github.com/abd-ulbasit/same-tokens/internal/record"
+)
+
+// Plan says what to run.
+type Plan struct {
+	Command                 []string
+	Questions               [][]int
+	Length, AtOnce          int // 128, 8
+	Cuts                    []int
+	Memory, LowMemory       int
+	Limit                   int // the normal limit; Speed compares it with 1
+	StartLimit, AnswerLimit time.Duration
+	Logs                    string // folder for the servers' logs, never committed
+}
+
+// session is one run of the tool: the plan and the record that grows.
+type session struct {
+	plan    Plan
+	record  record.Record
+	checked bool // the head has been written once, to see that it can be
+}
+
+// Run puts the server through the situations, in the order of the table. What
+// goes wrong is written into the record. It returns an error only when nothing
+// useful can be recorded: the plan cannot be run, the first server cannot be
+// started or ends before it is ready, the file would be refused, or ctx ended.
+//
+// The record's QuestionsSHA256 stays empty: a Plan holds only the numbers, so
+// whoever read the questions from a file fills it in.
+func Run(ctx context.Context, p Plan) (record.Record, error) {
+	s := &session{plan: p}
+	err := s.run(ctx)
+	if ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return record.Record{}, fmt.Errorf("running the situations: %w", err)
+	}
+	return s.record, nil
+}
+
+func (s *session) run(ctx context.Context) error {
+	p := s.plan
+	if err := p.check(); err != nil {
+		return err
+	}
+	head, err := newHead(p)
+	if err != nil {
+		return err
+	}
+	s.record = record.Record{Head: head, Cuts: slices.Clone(p.Cuts)}
+	if err := os.MkdirAll(p.Logs, 0o700); err != nil {
+		return fmt.Errorf("making the folder for the logs: %w", err)
+	}
+	alone := p.alone()
+	err = s.onServer(ctx, p.Memory, func(r *running) {
+		s.measure(ctx, r, record.Run{Situation: record.Alone}, alone, 1)
+	})
+	if err != nil {
+		return err
+	}
+	// The second server, so that "again" is not the same process twice.
+	err = s.onServer(ctx, p.Memory, func(r *running) {
+		s.measure(ctx, r, record.Run{Situation: record.AloneAgain}, alone, 1)
+		for range 2 {
+			s.measure(ctx, r, record.Run{Situation: record.Together}, alone, p.AtOnce)
+		}
+	})
+	if err != nil {
+		return err
+	}
+	err = s.onServer(ctx, p.LowMemory, func(r *running) {
+		s.measure(ctx, r, record.Run{Situation: record.LowMemory}, alone, p.AtOnce)
+	})
+	if err != nil {
+		return err
+	}
+	return s.onServer(ctx, p.Memory, func(r *running) { s.finished(ctx, r) })
+}
+
+func (p Plan) check() error {
+	switch {
+	case len(p.Questions) == 0 || slices.ContainsFunc(p.Questions, func(q []int) bool { return len(q) == 0 }):
+		return errors.New("the plan needs questions, none of them empty")
+	case p.Length < 1 || p.AtOnce < 1:
+		return fmt.Errorf("length %d and %d at once must each be 1 or more", p.Length, p.AtOnce)
+	case slices.ContainsFunc(p.Cuts, func(cut int) bool { return cut < 1 || cut >= p.Length }):
+		return fmt.Errorf("every cut of %v must be from 1 to %d", p.Cuts, p.Length-1)
+	case p.StartLimit <= 0 || p.AnswerLimit <= 0:
+		return fmt.Errorf("the limits %v to start and %v for an answer must be more than 0", p.StartLimit, p.AnswerLimit)
+	}
+	return nil
+}
+
+// alone is every question, asked for the whole length.
+func (p Plan) alone() []question {
+	asks := make([]question, len(p.Questions))
+	for i, q := range p.Questions {
+		asks[i] = question{number: i + 1, send: q, length: p.Length}
+	}
+	return asks
+}
+
+// onServer starts a server with this much memory, lets runs use it and kills
+// it, also when runs panics.
+func (s *session) onServer(ctx context.Context, memory int, runs func(*running)) (err error) {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	first := len(s.record.Servers) == 0
+	log := fmt.Sprintf("server-%d.log", len(s.record.Servers)+1)
+	r := s.plan.start(ctx, memory, s.plan.Limit, log)
+	defer func() {
+		// Too late for the runs' own text, so it is added to the last of them.
+		if stopped := r.stop(); stopped != nil && len(s.record.Runs) > 0 {
+			note(&s.record.Runs[len(s.record.Runs)-1].Problem, stopped)
+		}
+	}()
+	// A server that never came up at all is a wrong command, not a result. One
+	// that takes too long is a result: the rows say so, with the limit.
+	if first && r.gone() {
+		return fmt.Errorf("the first server, log in %s: %w", log, r.failed)
+	}
+	if r.process != nil {
+		s.record.Servers = append(s.record.Servers, r.info)
+	}
+	if !s.checked && r.failed == nil {
+		s.checked = true
+		if err := record.Write(io.Discard, record.Record{Head: s.record.Head}); err != nil {
+			return err
+		}
+	}
+	runs(r)
+	return nil
+}
+
+// finished asks, for each cut, for the rest of each answer of "alone": the
+// question and the first cut tokens are sent as one new request.
+func (s *session) finished(ctx context.Context, r *running) {
+	alone := s.record.Runs[0].Answers
+	for _, cut := range s.plan.Cuts {
+		var asks []question
+		var missing error
+		for i, q := range s.plan.Questions {
+			at := slices.IndexFunc(alone, func(a record.Answer) bool { return a.Question == i+1 })
+			if at < 0 || len(alone[at].Tokens) < cut {
+				if missing == nil {
+					missing = fmt.Errorf("question %d: no answer of at least %d tokens when alone", i+1, cut)
+				}
+				continue
+			}
+			send := slices.Concat(q, alone[at].Tokens[:cut])
+			asks = append(asks, question{number: i + 1, send: send, length: s.plan.Length - cut})
+		}
+		run := record.Run{Situation: record.Finished, Cut: cut}
+		note(&run.Problem, missing)
+		s.measure(ctx, r, run, asks, 1)
+	}
+}
