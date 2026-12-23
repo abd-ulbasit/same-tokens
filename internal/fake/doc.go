@@ -1,0 +1,14 @@
+// Package fake is a server that speaks the part of llama.cpp's API that the tool
+// uses, and answers from a rule instead of a model.
+//
+// It exists so that the tool can be tested against a server whose right table is
+// known in advance. It has a small real scheduler: requests are combined into
+// calls, share a memory and are pushed out of it, and the counters are counted
+// where those things happen, never worked out from a formula.
+//
+// One known difference: when the memory is full, llama.cpp first tries the call
+// again in halves and so makes a few calls more. This server makes one.
+//
+// If it were wrong, the tests of the tool would pass for the wrong reason: a
+// dishonest counter here could hide the same mistake in the code that judges.
+package fake
