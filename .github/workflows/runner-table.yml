@@ -28,7 +28,7 @@ jobs:
       matrix:
         format: ${{ fromJSON(contains(github.event.head_commit.message, '[larger only]') && '["larger"]' || '["q8_0","f16","larger"]') }}
     runs-on: ubuntu-latest
-    timeout-minutes: ${{ matrix.format == 'larger' && 360 || 180 }}
+    timeout-minutes: 180
     env:
       TRY: ${{ (inputs.try || startsWith(github.event.head_commit.message, 'try:')) && '1' || '' }}
     steps:
@@ -47,7 +47,7 @@ jobs:
       # Results that are already in git must not be uploaded as this run's.
       - run: rm -rf results/runner results/larger
       - run: lscpu
-      # The larger model takes 5.3 GB while it is converted. The log says how much there was.
+      # The larger model takes 5.2 GB while it is converted. The log says how much there was.
       - run: df -h .
       # No actions/cache: every file is downloaded and made here.
       - id: models

@@ -152,7 +152,7 @@ larger_model() {
   model=$ROOT/.cache/large-model model_name=SmolLM2-1.7B
   if [[ ! -f $gguf/large.gguf ]]; then
     echo "get-llama: the larger model downloads 3.4 GB, and Python packages if they are not there." \
-      "The model takes 5.3 GB of disk while it is converted, and 1.9 GB after."
+      "The model takes 5.2 GB of disk while it is converted, and 1.8 GB after."
     mkdir -p "$model" || return 1
     while read -r sum file; do
       fetch "$LARGE_URL/$file" "$model/$file" "$sum" || return 1
