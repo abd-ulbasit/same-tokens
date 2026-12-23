@@ -139,6 +139,7 @@ func TestHealthStartMarkAndLog(t *testing.T) {
 		"llama_context: n_ubatch              = 1\n",
 		"llama_context: kv_unified            = true\n",
 		"(  4096 cells,  30 layers,  8/1 seqs)",
+		"srv  server_run_i: model loaded\n",
 	} {
 		if !strings.Contains(first.log.String(), line) {
 			t.Errorf("the log has no %q:\n%s", line, first.log)
