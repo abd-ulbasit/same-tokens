@@ -48,7 +48,7 @@ to read a complete small engine.
 ## What exists already
 
 This is a busy area, and most of the pieces appeared in the last three months. The README must say so. Last searched on
-2026-12-24. We ran none of these projects. We read their pages, code or tests; of some papers, CoRun and SamePath among
+2026-12-24. We ran none of these projects except llama.cpp. We read their pages, code or tests; of some papers, CoRun and SamePath among
 them, only the summary.
 
 | Work | What it does | What is left for us |
@@ -59,7 +59,7 @@ them, only the summary.
 | The same, and they ask the server whether requests really overlapped, and refuse a result if not: [llamacpp-batch-invariance](https://github.com/addiplus/llamacpp-batch-invariance) (llama.cpp), [LockStep](https://github.com/u7k4rs6/LockStep) (its overlap check is for vLLM; it also has its own small GPU engine, tested with planted mistakes and with requests pushed out) | Alone against together | Low memory and a killed server, in the same run. A count of requests for each step |
 | **Too little memory:** [llama.cpp](https://github.com/ggml-org/llama.cpp/pull/33562) pushes requests out since 2026-12-18, and counts it. Our low-memory row uses exactly that. [vLLM's own test](https://github.com/vllm-project/vllm/blob/main/tests/v1/e2e/general/test_async_scheduling.py) compares answers with too little memory and fails if nobody was pushed out | The llama.cpp tests check that every request finishes | Whether the answers stay the same on llama.cpp |
 | **Finish a killed answer elsewhere:** [undead](https://github.com/Pessimist228/undead) (Nov 2026) | For vLLM on GPUs. 94 of 94 killed answers were finished with the same tokens. Without vLLM's special setting, 55 to 65% came out different | The same test for llama.cpp, on a CPU, and with low memory |
-| The same idea in big projects: [NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo/blob/main/docs/fern/pages/kubernetes/fault-tolerance/request-migration.md), [LiteLLM](https://github.com/BerriAI/litellm/pull/41127), [Mesh-LLM](https://github.com/Mesh-LLM/mesh-llm/pull/3395) | Continue a half-finished answer on another worker. An [open pull request for Dynamo](https://github.com/ai-dynamo/dynamo/pull/19831) kills vLLM and SGLang in the middle of an answer and compares every token and score. With the servers' special settings all 178 and all 120 answers were the same in both; without them 38 of 117 and 11 of 48 | The same on llama.cpp and on a CPU |
+| The same idea in big projects: [NVIDIA Dynamo](https://github.com/ai-dynamo/dynamo/blob/main/docs/fern/pages/kubernetes/fault-tolerance/request-migration.md), [LiteLLM](https://github.com/BerriAI/litellm/pull/41127), [Mesh-LLM](https://github.com/Mesh-LLM/mesh-llm/pull/3395) | Continue a half-finished answer on another worker. An [open pull request for Dynamo](https://github.com/ai-dynamo/dynamo/pull/19831) kills vLLM and SGLang in the middle of an answer and compares every token and score. With the servers' special settings all 178 and all 120 answers were the same in both; without them 38 of 117 and 11 of 48. The tokens alone were the same in 127 of those 165 | The same on llama.cpp and on a CPU |
 | **Engines that keep every bit:** [defer](https://github.com/convo-lang/defer) (Nov 2026) | A small CPU engine in Rust for the same model. Resumes from a log of tokens after a crash | It serves one request at a time |
 | [GeulPU](https://github.com/wwoosshh/GeulPUv2) (Oct 2026), [vLLM](https://docs.vllm.ai/en/latest/features/batch_invariance.html) and SGLang settings, [CoRun](https://arxiv.org/abs/2608.14376), [SamePath](https://arxiv.org/abs/2612.11575), an [open draft](https://github.com/ggml-org/llama.cpp/pull/32081) of a llama.cpp setting | Keep the promise with many requests, on GPUs | See the next row |
 | **Small CPU engines with many requests.** [LLM-INFERENCE-ENGINE](https://github.com/siddhaantxsingh/LLM-INFERENCE-ENGINE) (Rust, Oct 2026) | Runs the chat version of our model. Shares blocks, pushes requests out, adds every sum in one fixed order, and says the scores depend neither on the other requests nor on the number of threads. Its tests want the same tokens as one at a time, on a small model of its own | **Very little of milestone 3.** All four together have most of it. We found no test of a whole real model that compares every score bit for bit with any number of threads, and no fast path that must fail beside it |
@@ -72,12 +72,15 @@ them, only the summary.
 **Does the stop rule below apply?** The rule says: "If one covers our part, use it and move on to the next."
 
 - Milestone 1: no. We found no tool that does all five situations.
-- Milestones 2 and 3: by its words, mostly yes. The four small engines above have most of it.
+- Milestone 2: yes, except for checking the layer values. Several small engines answer one question at a time with a real model.
+- Milestone 3: no single engine has all of it, but the four small ones above have most of it together.
 - Milestone 4: no. We found no small CPU engine that serves many requests and also finishes a killed answer.
 
 So **the owner decides before any engine code is written**. There are three ways. (a) Make an exception and build the engine
 anyway, because the reason for it is to learn, as the next lines say. That is what Claude proposes. (b) Skip to the rescue and
-build it on one of those engines; the Rust one has the MIT licence. (c) Stop after milestone 1, which stands on its own.
+build it on one of those engines. The Rust one and invariant have the MIT licence, distributed-llm-inference has Apache-2.0, and
+we found none for the Go one. In the Rust one a random number depends on the ones before it, so a rescue above temperature 0
+needs a change there. (c) Stop after milestone 1, which stands on its own.
 
 So be clear about why we would build this: it is the project where **you learn how a model server works inside**. As
 something new for others it is the weakest of the three. What we have not found in one place is a single command that puts a
