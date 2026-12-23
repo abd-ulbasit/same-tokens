@@ -1,0 +1,25 @@
+Server build: 13647 (00756dea4) with AppleClang 21.0.0.21000101 for Darwin arm64
+Command: llama-server -m q8_0.gguf --port {port}
+Processor: Apple M1 Pro
+Largest step: 512 tokens (server's log)
+
+3 questions, 4 tokens each              changed       changed at    requests per step    pushed out
+alone, again                            0 of 3        -             -                    0
+together, run 1                         REFUSED
+    the server took tokens from its cache: turn the prompt cache off
+together, run 2                         REFUSED
+    12 tokens written in 12 calls with a largest step of 512: the requests were not served together
+too little memory                       REFUSED
+    nobody was pushed out: lower -low-memory
+finished by a new request, cut 1        REFUSED
+    the run stopped early: time limit of 10m0s for one answer
+finished by a new request, cut 2        REFUSED
+    the server counted 14 read and 6 written, we sent 13 and got 6: if more, somebody else used it; if fewer, it did not work on or count all of ours
+killed, cut 1                           REFUSED
+    question 1: the server was never killed, Kill did not run: see its log
+killed, cut 2                           REFUSED
+    question 2: 3 tokens arrived in 3 events that do not count 1, 2, 3: replace this question
+
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.
