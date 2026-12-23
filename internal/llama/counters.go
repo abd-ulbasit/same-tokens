@@ -81,14 +81,13 @@ func parseCounters(start, text string) (record.Counters, error) {
 	return counters, nil
 }
 
-// A float such as 12.0 is whole. One with an exponent is refused even when it
-// is whole, because it may have been rounded on the way: 1.23457e+06.
-var digits = regexp.MustCompile(`^([0-9]+)(\.0*)?$`)
+// b13647 prints whole numbers in full. Anything else is refused, also a whole
+// number with an exponent, which may have been rounded: 1.23457e+06.
+var digits = regexp.MustCompile(`^[0-9]+$`)
 
 func wholeNumber(value string) (int64, error) {
-	found := digits.FindStringSubmatch(value)
-	if found == nil {
+	if !digits.MatchString(value) {
 		return 0, fmt.Errorf("%s is not a whole number of 0 or more, written in full", short([]byte(value)))
 	}
-	return strconv.ParseInt(found[1], 10, 64)
+	return strconv.ParseInt(value, 10, 64)
 }

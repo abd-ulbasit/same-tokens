@@ -1,0 +1,154 @@
+An early Go engine, 2026-12-23, M1 Pro (8 cores, 16 GB), Go 1.26.2, CPU. Throwaway code for the design of milestone 2, not
+the engine. SmolLM2-135M in 32-bit, compared with reference/tokens.json. Other programs were running most of the time, so
+every speed has its load beside it. "load" is the average over the last minute.
+
+
+1. TOKENS
+
+16 questions, 64 tokens each, one thread:
+  same 1024/1024   reading 17.4 tokens/s   after the first token 19.6 tokens/s   load 14 before, 69 after
+  same 1024/1024   reading 27.7 tokens/s   after the first token 20.5 tokens/s   load not written down (second agent)
+With reading counted, 1024 tokens / (354 tokens read + 1008 written after the first), the average over the 16 is
+  14.3 tokens/s in the first run and 16.5 in the second. Worked out from the lines above, not timed as such.
+
+The PRD's rule looks at the slowest answer, which is question 16: 80 tokens to read, 64 to write.
+  worked out from the best speeds in part 2 (27.2 reading, 27.9 after the first token): about 12 tokens/s
+  timed alone, three times, very busy machine:   2.9 (load 94)   3.1 (load 91)   4.1 (load 95)
+There is no timing of it on a quiet machine yet.
+
+
+2. SPEED OF THE WHOLE ENGINE
+
+3 questions, 64 tokens each. Processor 60 to 68% idle just before each run. The load was still falling from earlier work.
+  threads  shared out       load    reading   after the first token
+  1        -                82.04   27.2      27.9 tokens/s
+  4        free pieces      78.61   84.9      56.0
+  4        one piece each   77.52   82.6      49.8
+  1        -                66.59   23.8      27.8
+  4        free pieces      63.78   44.9      54.4
+3 questions, 32 tokens each, very busy machine:
+  1        -                100.74  26.2      20.5
+  4        one piece each   101.73  18.9      11.7
+  1        -                101.27  25.6      19.3
+  4        one piece each    99.81  16.5      12.2
+  1        -                118.90  16.8      15.7
+  4        free pieces      119.14  15.4      12.7
+  4        one piece each   116.20  17.9      15.4
+  1        -                117.55  16.2      14.4
+  4        free pieces      125.34  17.7      12.3
+A run of all 16 questions with 4 threads was stopped after two minutes at load 97, before it printed anything.
+
+
+3. SPEED OF THE MAIN SUM ALONE, one thread, 49,152 rows of 576 numbers (load 64 falling to 49)
+
+  one total                       1.11 billion multiply-adds a second
+  4 totals                        2.92
+  8 totals                        4.02   (134.5 million per token, so at most about 30 tokens a second)
+  8 totals, array and inner loop  0.64
+  16 totals                       4.45
+
+Two rows for one pass over the weights, and vector instructions (load 150 to 155):
+  Go, 8 totals, called twice                       4.0
+  Go, 8 totals, two rows in one pass               4.5    0 of 49,152 results with other bits
+  C with vector instructions, 1 row in one pass   10.4    0 results differ from the 8 totals written out one by one
+  C with vector instructions, 2 rows              16.8    0
+  C with vector instructions, 4 rows              21.6    0
+  C with vector instructions, 8 rows              23.4    0
+The C lines are the best of 12, the Go lines the best of 40. No joined multiply-add in either.
+
+
+4. DOES THE COMPILER JOIN MULTIPLY AND ADD?
+
+go build -gcflags=-S, counting instructions that start with FMADD, FMSUB, FNMADD, FNMSUB (arm64) or VFMADD, VFMSUB,
+VFNMADD, VFNMSUB (amd64, GOAMD64=v3) in the engine's own package:
+  float32( ) removed from                         arm64       amd64 v3
+  nowhere                                         none        none
+  Dot, first line                                 1 FMADDS    none
+  Dot, all eight lines                            8 FMADDS    none
+  Rotate, float32(b*sin) in a*cos - b*sin         1 FMSUBS    none
+  Rotate, float32(a*sin) in b*cos + a*sin         1 FMADDS    1 VFMADD231SS
+  adding up the values, float32(share*value)      1 FMADDS    none
+The Go compiler has no joined subtraction for amd64. "go tool objdump" on the amd64 program with the Rotate mistake
+found 0: it does not know these instructions and prints them as others.
+Does it matter? a*b + c against float32(a*b) + c on arm64: other result in 916 of 999 tries.
+
+
+5. GO'S MATH FUNCTIONS, this Mac against amd64 under emulation (qemu, not a real chip)
+
+                                                          arm64              amd64
+  Exp, 2,220,820 inputs, fingerprint of 64-bit results    b84fa6b47d         5bdb125ef9         differ
+  Exp, the same rounded to 32 bits                        5ca94d6c37         5ca94d6c37         same
+  Cos of the angles of 8,192 positions, 64-bit            4e4f73f489         8bb0b61e69         differ
+  Cos and Sin of those angles, rounded to 32 bits         195bdda6ab5d709a   195bdda6ab5d709a   same
+  (the last line with the frequency rounded to 32 bits first, as in the design; the line above without)
+  Tiny model, 144 fingerprints together                   4fcda13e9fe4       4fcda13e9fe4       same
+Exp is written in assembly for arm64 and amd64. On amd64 it has a second path for chips with joined multiply-add.
+Cos, Sin and Pow are plain Go, which the compiler may join on arm64.
+
+
+6. HOW FAR FROM THE LIBRARY? (PyTorch 2.16.0, Transformers 5.27.1)
+
+Largest difference of any layer value, divided by the largest number of its row. "order" is the same engine with one total
+instead of eight: another honest way to add. Mistakes: 0.000001 instead of 0.00001 in the named normalize.
+
+Tiny model, 6 questions, at the end of the question and of the answer:
+                             weights as first made   embedding and both output tables times 0.2 (chosen)
+  no mistake                 2.1e-6                  1.2e-6
+  order                      2.3e-6                  1.8e-6
+  first normalize            8.6e-4                  2.0 (two answers change)
+  second normalize           3.9e-5                  9.1e-4
+  second, last layer only    7.4e-6                  1.8e-4
+  last normalize only        2.1e-6 (not seen)       3.7e-5
+  shares under 0.00001 left out   8.4e-6             5.4e-6
+Wrong rotation, wrong scale, wrong key, weights read transposed (chosen weights): 1.9 or more.
+The library against itself, with another way to do attention (first weights): 6.6e-7.
+
+Chosen weights again, with queries, keys (both before turning), the second and the last normalize compared too:
+                             worst    in               queries  keys     normalize 2  normalize 3
+  no mistake                 1.2e-6   think, layer 1   7.9e-7   7.3e-7   6.6e-7       7.4e-7
+  order                      1.8e-6   think, layer 1   7.7e-7   8.7e-7   1.1e-6       9.9e-7
+  second normalize           9.1e-4   think, layer 1   3.7e-4   4.6e-4   3.6e-4       5.7e-4
+  last normalize only        3.7e-5   scores           7.9e-7   7.3e-7   6.6e-7       3.7e-5
+  every position one too high  1.1e-6 (not seen)
+"think" is what the second half of a layer adds, "normalize 2" and "3" are the second one of a layer and the last one.
+
+Question 16 of the real model, every 9th number (every 99th score), divided by the largest of the whole row:
+                             end of the question     end of the answer
+  no mistake                 3.5e-6                  2.5e-6
+  order                      3.9e-6                  2.4e-6
+  first normalize            4.9e-4                  8.4e-4
+  second normalize           4.3e-4                  6.5e-4
+(The same four lines came out with queries, keys, normalize 2 and normalize 3 compared too: none of them was the worst.)
+With all numbers instead of every 9th, each divided by the largest of the row:
+  no mistake                 4.9e-6                  5.8e-6
+  order                      6.5e-6                  7.3e-6
+  first normalize            6.4e-4                  2.3e-3
+  second normalize           1.1e-3                  1.6e-3
+  shares under 0.00001 left out   3.7e-4             8.9e-4
+  second normalize, last layer only, and last normalize only: same as no mistake (not seen)
+  position one too high after the question: not seen     3.8
+The library against itself, with another way to do attention, question 16: 4.7e-6.
+
+Tokens: with 0.000001 in both normalizes, 640 of 640 tokens on ten real questions were still right.
+
+
+7. MANY REQUESTS IN ONE STEP (tiny model, chosen weights)
+
+2 to 6 requests at random positions, 1 to 8 threads, requests thrown away and rebuilt in other pieces. Every fingerprint is
+compared with the same request alone, one token at a time.
+  positions per block   rows    different   largest step   thrown away   seed
+  1                     6358    0           37             174           1798032697793335000
+  3                     7637    0           36             248           1798032698787470000
+  16                    7660    0           40             246           1798032699744124000
+Planted mistakes, seed 7, 16 positions per block:
+  8 totals joined in another order for two or more rows     3114 of 3117 rows differ
+  each sum split between the threads                        2987 of 3117
+  a rebuild forgets position 0, blocks filled with NaN      2087 of 3374, all 2087 not a number
+  a rebuild forgets position 0, blocks not cleared          1104 of 3374: in the others the old numbers were still right
+A second agent ran the same idea with its own test: 16,085 rows, 1 to 4 threads, 359 thrown away, 0 different.
+
+Two mistakes that this test missed, found by the reviewer (seed 7, tiny model):
+                                                     every row asks for scores   half of the rows, at random
+  scores handed out in the order asked, not by row   0 of 3117 differ            1193 of 1532
+  fingerprint of the first half of the scores only   0 of 3117                   0 of 1532
+So the test must ask at random, and the fingerprint needs a test of its own.

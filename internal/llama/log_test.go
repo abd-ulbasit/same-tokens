@@ -33,14 +33,16 @@ func TestReadLogReadsTheSavedLogs(t *testing.T) {
 	}
 }
 
-// The Mac build does not print this line. Its format is from the source:
-// https://github.com/ggml-org/llama.cpp/blob/b13647/ggml/src/ggml-backend-reg.cpp
-const backend = "0.00.000.001 I load_backend: loaded CPU backend from /opt/x y/libggml-cpu-haswell.so\n"
+// The Mac build does not print this line. It is from the log of the b13647
+// build for Linux on arm64.
+const backend = "0.00.019.400 I load_backend: loaded CPU backend from /opt/llama-b13647/libggml-cpu-armv8.2_2.so\n"
 
 func TestReadLogBackend(t *testing.T) {
-	for _, line := range []string{backend, `load_backend: loaded CPU backend from C:\x\libggml-cpu-haswell.so` + "\r\n"} {
+	// The second is the same file as Windows would write it, made up.
+	windows := `load_backend: loaded CPU backend from C:\x y\libggml-cpu-armv8.2_2.so` + "\r\n"
+	for _, line := range []string{backend, windows} {
 		got, err := ReadLog(strings.NewReader(line))
-		if err != nil || got != (record.Server{Backend: "libggml-cpu-haswell.so"}) {
+		if err != nil || got != (record.Server{Backend: "libggml-cpu-armv8.2_2.so"}) {
 			t.Errorf("got %+v, %v", got, err)
 		}
 	}
@@ -66,7 +68,7 @@ func TestReadLogRefuses(t *testing.T) {
 		{"llama_kv_cache: size = 9 MiB ( 8/1 seqs), K\nllama_kv_cache: size = 9 MiB ( 8/8 seqs), K\n", "streams is there twice"},
 		{"build 1 (a)\nbuild 2 (b)\n", "build is there twice"},
 		{"system_info: a\nsystem_info: b\n", "system_info is there twice"},
-		{backend + strings.Replace(backend, "haswell", "zen4", 1), "CPU backend is there twice"},
+		{backend + strings.Replace(backend, "armv8.2_2", "armv8.0_1", 1), "CPU backend is there twice"},
 		{"llama_context: n_ubatch = many\n", `n_ubatch is "many"`},
 		{"llama_context: n_ubatch = 0\n", "want 1 or more"},
 		{"llama_context: kv_unified = 1\n", "want true or false"},

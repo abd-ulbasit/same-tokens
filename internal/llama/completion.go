@@ -55,8 +55,10 @@ func (c Client) ask(ctx context.Context, send []int, length int) (Event, error) 
 // error means anything else: no request, a line that the API does not promise,
 // or an end without a final event. The events given to each before an error
 // did arrive. The way a stream ends is no evidence of what happened to the
-// server: a killed one can look like a normal end. nil does not say that every
-// token arrived either; see Event.Count.
+// server: a killed one can look like a normal end. With real kills at the final
+// event the error was nil once in three times, so nil does not show that the
+// server lived. nil does not say that every token arrived either; see
+// Event.Count.
 func (c Client) Stream(ctx context.Context, send []int, length int, each func(Event)) error {
 	response, err := c.complete(ctx, send, length, true)
 	if err == nil {

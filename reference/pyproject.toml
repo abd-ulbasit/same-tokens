@@ -8,6 +8,8 @@ dependencies = ["torch==2.16.0", "transformers==5.27.1"]
 # The tools "make check" uses. Installed without the two libraries above.
 [dependency-groups]
 check = ["ruff==0.17.8", "shellcheck-py==0.12.0.1"]
+# Only for scripts/get-llama.sh: llama.cpp's converter imports it.
+convert = ["sentencepiece==0.2.3"]
 
 [tool.uv]
 package = false

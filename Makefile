@@ -14,11 +14,11 @@ help: ## list the targets
 
 check: check-go check-shell check-python check-text check-tokens ## all the cheap checks (no model, no cluster)
 
-check-go: ## format, vet, race and coverage of the Go code, and that these checks can fail
+check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
-	scripts/check-go-test.sh
 
-mutants: ## change the judging code one place at a time; a test must fail each time
+mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time
+	scripts/check-go-test.sh
 	scripts/mutants.sh
 
 check-shell: ## shellcheck every shell script
@@ -31,13 +31,13 @@ check-python: ## format and lint the Python file
 check-text: ## no em dash, home path, email address or token in text files
 	scripts/check-text.sh
 
-check-tokens: ## reference/tokens.json is well formed
+check-tokens: ## reference/tokens.json and questions/48.json are well formed
 	$(TOOL) python reference/reference.py form
 
 specs: ## check the model in specs/ (needs Java and Node)
 	specs/check.sh
 
-reference: ## answer the 16 questions again and compare with reference/tokens.json
+reference: ## check questions/48.json with the tokenizer, answer 16 questions again, compare with reference/tokens.json
 	$(UV) python reference/reference.py compare
 
 reference-write: ## on purpose only: replace reference/tokens.json

@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // format is the number both kinds of file carry. It goes up when the meaning of
@@ -14,9 +16,9 @@ import (
 const format = 1
 
 // Write writes r. It refuses, and writes nothing, when the file would hold
-// something Read refuses or something that must not become public.
+// something that must not become public or would not read back as it was.
 func Write(w io.Writer, r Record) error {
-	if err := write(w, r, r.Format); err != nil {
+	if err := write(w, r, r.Head); err != nil {
 		return fmt.Errorf("writing the results file: %w", err)
 	}
 	return nil
@@ -24,22 +26,16 @@ func Write(w io.Writer, r Record) error {
 
 // WriteSpeed is Write for the file of the speed comparison.
 func WriteSpeed(w io.Writer, s Speed) error {
-	if err := write(w, s, s.Format); err != nil {
+	if err := write(w, s, s.Head); err != nil {
 		return fmt.Errorf("writing the speed file: %w", err)
 	}
 	return nil
 }
 
-// Read reads a results file. It accepts exactly what Write writes, so an empty
-// list comes back as nil.
+// Read reads a results file. It accepts exactly what Write writes.
 func Read(rd io.Reader) (Record, error) {
 	var r Record
-	data, err := parse(rd, &r, false)
-	if err == nil {
-		r.nilWhenEmpty()
-		err = same(data, r, r.Format)
-	}
-	if err != nil {
+	if err := read(rd, &r, &r.Head); err != nil {
 		return Record{}, fmt.Errorf("reading the results file: %w", err)
 	}
 	return r, nil
@@ -48,19 +44,14 @@ func Read(rd io.Reader) (Record, error) {
 // ReadSpeed is Read for the file of the speed comparison.
 func ReadSpeed(rd io.Reader) (Speed, error) {
 	var s Speed
-	data, err := parse(rd, &s, true)
-	if err == nil {
-		s.nilWhenEmpty()
-		err = same(data, s, s.Format)
-	}
-	if err != nil {
+	if err := read(rd, &s, &s.Head); err != nil {
 		return Speed{}, fmt.Errorf("reading the speed file: %w", err)
 	}
 	return s, nil
 }
 
-func write(w io.Writer, file any, version int) error {
-	text, err := encode(file, version)
+func write(w io.Writer, file any, head Head) error {
+	text, err := encode(file, head)
 	if err != nil {
 		return err
 	}
@@ -68,132 +59,86 @@ func write(w io.Writer, file any, version int) error {
 	return err
 }
 
+// A new line starts before each of these keys, and before each object in a list,
+// which is told by its first key. A text cannot match: its quotes are escaped.
+var (
+	ownLine   = []string{"System", "Command", "Files", "QuestionsSHA256", "Servers", "Cuts", "Runs", "Kills", "Rounds", "Answers", "Rest"}
+	listFirst = []string{"Name", "Start", "Situation", "Question", "Limit"}
+
+	negative = regexp.MustCompile(`"(\w+)":-`) // a number on its own, not in a list
+)
+
 // encode gives the one text a file has.
-func encode(file any, version int) ([]byte, error) {
-	if version != format {
-		return nil, fmt.Errorf("Format is %d, want %d", version, format)
+func encode(file any, head Head) ([]byte, error) {
+	if head.Format != format {
+		return nil, fmt.Errorf("Format is %d, want %d", head.Format, format)
 	}
-	var compact bytes.Buffer
-	encoder := json.NewEncoder(&compact)
+	for _, f := range head.Files {
+		if strings.ContainsAny(f.Name, `/\`) || f.Name == "." || f.Name == ".." {
+			return nil, fmt.Errorf("a file's Name holds a folder: %q", Clean(f.Name))
+		}
+	}
+	// JSON would replace such bytes without a word. Printing keeps them, in
+	// every field there is.
+	if !utf8.ValidString(fmt.Sprint(file)) {
+		return nil, errors.New("a text holds bytes that are not UTF-8")
+	}
+	var out bytes.Buffer
+	encoder := json.NewEncoder(&out)
 	encoder.SetEscapeHTML(false) // log lines stay readable
 	if err := encoder.Encode(file); err != nil {
 		return nil, err
 	}
-	text, err := layout(bytes.TrimSuffix(compact.Bytes(), []byte("\n")))
-	if err != nil {
-		return nil, err
+	text := out.String()
+	for _, key := range ownLine {
+		text = strings.ReplaceAll(text, `"`+key+`":`, "\n"+`"`+key+`":`)
 	}
-	return text, check(text)
+	for _, key := range listFirst {
+		for _, before := range []string{"[", ","} {
+			text = strings.ReplaceAll(text, before+`{"`+key+`":`, before+"\n"+`{"`+key+`":`)
+		}
+	}
+	return []byte(text), publishable(text)
 }
 
-// parse fills file from all of rd. It is lenient on purpose: same is what refuses.
-func parse(rd io.Reader, file any, speed bool) ([]byte, error) {
+// publishable is the last guard before a text becomes a public file.
+func publishable(text string) error {
+	for i, line := range strings.Split(text, "\n") {
+		if homePath.MatchString(line) {
+			// The line is not repeated: errors end up in public logs.
+			return fmt.Errorf("line %d holds a home path", i+1)
+		}
+		for _, found := range negative.FindAllStringSubmatch(line, -1) {
+			if found[1] != "Signal" { // how a process ended, not a count
+				return fmt.Errorf("line %d: %s is negative", i+1, found[1])
+			}
+		}
+	}
+	return nil
+}
+
+// read is strict by writing again. encoding/json silently accepts keys in another
+// case, the same key twice, and unknown and missing keys. Each of those, written
+// again, gives other bytes than were read.
+func read(rd io.Reader, file any, head *Head) error {
 	data, err := io.ReadAll(rd)
 	if err != nil {
-		return nil, err
-	}
-	// Said first, or the answer would be a puzzling difference in some line.
-	var kind struct{ Runs, Rounds json.RawMessage }
-	err = json.Unmarshal(data, &kind)
-	switch {
-	case err != nil:
-	case speed && kind.Runs != nil:
-		return nil, errors.New("found Runs: this is not a speed file")
-	case !speed && kind.Rounds != nil:
-		return nil, errors.New("found Rounds: this is a speed file")
-	default:
-		err = json.Unmarshal(data, file)
-	}
-	return data, atLine(data, err)
-}
-
-// atLine adds the line to an error of encoding/json that knows its place.
-func atLine(data []byte, err error) error {
-	var syntax *json.SyntaxError
-	var wrongType *json.UnmarshalTypeError
-	var offset int64
-	switch {
-	case errors.As(err, &syntax):
-		offset = syntax.Offset
-	case errors.As(err, &wrongType):
-		offset = wrongType.Offset
-	default:
 		return err
 	}
-	return fmt.Errorf("line %d: %w", 1+bytes.Count(data[:offset], []byte("\n")), err)
-}
-
-// same is what makes reading strict. encoding/json silently accepts keys in
-// another case, the same key twice, unknown and missing keys, and null. Each of
-// those, written again, gives other bytes than were read. So does a file that was
-// only laid out another way: these files are written by the tool, not by hand.
-func same(data []byte, file any, version int) error {
-	want, err := encode(file, version)
+	if err := json.Unmarshal(data, file); err != nil {
+		return err
+	}
+	want, err := encode(file, *head)
 	if err != nil || bytes.Equal(data, want) {
 		return err
 	}
-	found, wanted := strings.SplitAfter(string(data), "\n"), strings.SplitAfter(string(want), "\n")
+	// The empty line stands for the end, so that the shorter text has one too.
+	found := append(strings.SplitAfter(string(data), "\n"), "")
+	wanted := append(strings.SplitAfter(string(want), "\n"), "")
 	i := 0
-	for i < len(found) && i < len(wanted) && found[i] == wanted[i] {
+	for i < min(len(found), len(wanted))-1 && found[i] == wanted[i] {
 		i++
 	}
-	at := 0
-	for i < len(found) && i < len(wanted) && at < len(found[i]) && at < len(wanted[i]) && found[i][at] == wanted[i][at] {
-		at++
-	}
-	return fmt.Errorf("line %d, byte %d: found %s where this file would have %s",
-		i+1, at+1, excerpt(found, i, at), excerpt(wanted, i, at))
-}
-
-// excerpt quotes the part of a line around a place. An answer's line is long.
-func excerpt(lines []string, i, at int) string {
-	if i >= len(lines) || lines[i] == "" {
-		return "nothing"
-	}
-	line := homePath.ReplaceAllString(strings.TrimSuffix(lines[i], "\n"), "(a home path)")
-	from := max(0, min(at-40, len(line)))
-	return fmt.Sprintf("%q", line[from:min(len(line), from+80)])
-}
-
-// nilWhenEmpty undoes what decoding [] does, so that a value read back equals
-// the one written, which was built with nil lists.
-func (h *Head) nilWhenEmpty() {
-	h.Command, h.Files, h.Servers = orNil(h.Command), orNil(h.Files), orNil(h.Servers)
-}
-
-func (r *Record) nilWhenEmpty() {
-	r.Head.nilWhenEmpty()
-	r.Cuts, r.Runs, r.Kills = orNil(r.Cuts), orNil(r.Runs), orNil(r.Kills)
-	for i := range r.Runs {
-		r.Runs[i].nilWhenEmpty()
-	}
-	for i := range r.Kills {
-		k := &r.Kills[i]
-		k.Received, k.Counts = orNil(k.Received), orNil(k.Counts)
-		k.Rest.nilWhenEmpty()
-	}
-}
-
-func (s *Speed) nilWhenEmpty() {
-	s.Head.nilWhenEmpty()
-	s.Rounds = orNil(s.Rounds)
-	for i := range s.Rounds {
-		s.Rounds[i].Run.nilWhenEmpty()
-	}
-}
-
-func (r *Run) nilWhenEmpty() {
-	r.Answers = orNil(r.Answers)
-	for i := range r.Answers {
-		r.Answers[i].nilWhenEmpty()
-	}
-}
-
-func (a *Answer) nilWhenEmpty() { a.Sent, a.Tokens = orNil(a.Sent), orNil(a.Tokens) }
-
-func orNil[T any](list []T) []T {
-	if len(list) == 0 {
-		return nil
-	}
-	return list
+	return fmt.Errorf("line %d: found %q where this file would have %q",
+		i+1, Clean(found[i]), Clean(wanted[i]))
 }

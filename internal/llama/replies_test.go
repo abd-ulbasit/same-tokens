@@ -67,7 +67,7 @@ func TestAskReadsTheSavedAnswer(t *testing.T) {
 
 // Too short or too long is for judge to say, so both come back as they are.
 func TestAskReturnsWhatCame(t *testing.T) {
-	for _, tokens := range [][]int{{}, {7}, {7, 8, 9}} {
+	for _, tokens := range [][]int{{}, {0}, {7, 0, 9}} {
 		text, _ := jsonEvent(tokens, len(tokens), 4, true)
 		got, cached, err := serve(t, reply(text)).Ask(context.Background(), question, 2)
 		if err != nil || cached != 4 || !slices.Equal(got, tokens) {
@@ -136,7 +136,7 @@ func TestCountersReadsTheSavedMetrics(t *testing.T) {
 func TestCountersPutsEachInItsPlace(t *testing.T) {
 	got, err := parseCounters("s", "llamacpp:n_decode_total 1\nllamacpp:prompt_tokens_total 2\n"+
 		"llamacpp:prompt_tokens_cached_total 3\nllamacpp:tokens_predicted_total 1234567890\n"+
-		"llamacpp:kv_preemptions_total 5.0\nllamacpp:kv_preempted_tokens_total 6\nllamacpp:spec_decode_num_drafts_total 7\n")
+		"llamacpp:kv_preemptions_total 5\nllamacpp:kv_preempted_tokens_total 6\nllamacpp:spec_decode_num_drafts_total 7\n")
 	want := record.Counters{Start: "s", Calls: 1, Read: 2, Cached: 3, Written: 1234567890, Pushed: 5, Lost: 6, Drafts: 7}
 	if err != nil || got != want {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)

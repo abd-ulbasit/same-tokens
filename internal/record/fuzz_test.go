@@ -13,15 +13,15 @@ func seeds(f *testing.F, full, empty []byte) {
 	f.Add(full)
 	f.Add(empty)
 	for _, c := range [][2]string{
-		{"\n}\n", "\n}\n "},            // space after the end
-		{`"Format": 1`, `"format": 1`}, // key in another case
-		{`"Format": 1`, `"Format": 1, "Format": 1`},
-		{`[]`, `null`},
+		{"}\n", "}\n "},              // space after the end
+		{`"Format":1`, `"format":1`}, // key in another case
+		{`"Format":1`, `"Format":1,"Format":1`},
+		{`null`, `[]`},
 		{`""`, `"\ufffd"`},
 		{`""`, "\"\xff\""},
 		{`""`, `"\u0041"`},
 		{`""`, `"\/"`},
-		{`"Questions": 0`, `"Questions": -0`},
+		{`"Questions":0`, `"Questions":-0`},
 	} {
 		f.Add([]byte(strings.Replace(string(empty), c[0], c[1], 1)))
 	}
