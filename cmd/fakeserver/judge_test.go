@@ -68,7 +68,7 @@ func (h *hand) start() (*server.Process, llama.Client) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	info, err := llama.ReadLog(strings.NewReader(string(text)))
+	info, _, err := llama.ReadLog(strings.NewReader(string(text)))
 	if err != nil {
 		h.t.Fatal(err)
 	}

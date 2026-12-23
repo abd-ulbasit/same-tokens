@@ -14,14 +14,19 @@ func TestReadLogReadsTheSavedLogs(t *testing.T) {
 		step    int
 		shared  bool
 		streams int
+		// The two shorter saved logs were cut before the line "model loaded".
+		complete bool
 	}{
-		"server-ub1.log":   {1, true, 1},
-		"server-ub512.log": {512, true, 1},
-		"server-sep.log":   {1, false, 8}, // without -kvu
+		"server-ub1.log":   {1, true, 1, true},
+		"server-ub512.log": {512, true, 1, false},
+		"server-sep.log":   {1, false, 8, false}, // without -kvu
 	} {
-		got, err := ReadLog(strings.NewReader(saved(t, name)))
+		got, complete, err := ReadLog(strings.NewReader(saved(t, name)))
 		if err != nil || got.LargestStep != want.step || got.SharedMemory != want.shared || got.Streams != want.streams {
 			t.Errorf("%s: %+v, %v; want %+v", name, got, err, want)
+		}
+		if complete != want.complete {
+			t.Errorf("%s: complete is %v", name, complete)
 		}
 		if !strings.HasPrefix(got.Build, "build 13647 (00756dea4) with ") ||
 			!strings.HasPrefix(got.Info, "system_info: n_threads = 2 ") || got.Backend != "" {
@@ -41,9 +46,24 @@ func TestReadLogBackend(t *testing.T) {
 	// The second is the same file as Windows would write it, made up.
 	windows := `load_backend: loaded CPU backend from C:\x y\libggml-cpu-armv8.2_2.so` + "\r\n"
 	for _, line := range []string{backend, windows} {
-		got, err := ReadLog(strings.NewReader(line))
+		got, _, err := ReadLog(strings.NewReader(line))
 		if err != nil || got != (record.Server{Backend: "libggml-cpu-armv8.2_2.so"}) {
 			t.Errorf("got %+v, %v", got, err)
+		}
+	}
+}
+
+func TestReadLogSaysWhetherTheSettingsAreComplete(t *testing.T) {
+	for log, want := range map[string]bool{
+		"0.00.426.338 I srv  server_run_i: model loaded\n":  true,
+		"srv  server_run_i: model loaded\r\n":               true,
+		"srv  server_run_i: model loaded":                   false, // not finished
+		"srv  server_run_i: model loaded twice\n":           false,
+		"I llama_model_loader: - kv 1: x = model loaded\n":  false,
+		"srv  load_model: initializing, the model loaded\n": false,
+	} {
+		if _, complete, err := ReadLog(strings.NewReader(log)); err != nil || complete != want {
+			t.Errorf("%q: complete is %v, %v", log, complete, err)
 		}
 	}
 }
@@ -55,7 +75,7 @@ func TestReadLogDoesNotGuess(t *testing.T) {
 		"I llama_model_loader: - kv  1: general.name str = llama_context: n_ubatch = 7\n",
 		"llama_context: n_ubatch = 5", // half written: there is no end of line
 	} {
-		if got, err := ReadLog(strings.NewReader(log)); err != nil || got != (record.Server{}) {
+		if got, _, err := ReadLog(strings.NewReader(log)); err != nil || got != (record.Server{}) {
 			t.Errorf("%q: got %+v, %v", log, got, err)
 		}
 	}
@@ -73,16 +93,16 @@ func TestReadLogRefuses(t *testing.T) {
 		{"llama_context: n_ubatch = 0\n", "want 1 or more"},
 		{"llama_context: kv_unified = 1\n", "want true or false"},
 	} {
-		got, err := ReadLog(strings.NewReader(c.log))
+		got, _, err := ReadLog(strings.NewReader(c.log))
 		if err == nil || got != (record.Server{}) || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%q: got %+v and %v, want %q", c.log, got, err, c.want)
 		}
 	}
 	// The same value twice says the same thing.
-	if got, err := ReadLog(strings.NewReader(backend + backend)); err != nil || got.Backend == "" {
+	if got, _, err := ReadLog(strings.NewReader(backend + backend)); err != nil || got.Backend == "" {
 		t.Errorf("the same line twice: %+v, %v", got, err)
 	}
-	if _, err := ReadLog(iotest.ErrReader(io.ErrClosedPipe)); err == nil {
+	if _, _, err := ReadLog(iotest.ErrReader(io.ErrClosedPipe)); err == nil {
 		t.Error("a failing reader gave no error")
 	}
 }

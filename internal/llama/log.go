@@ -17,6 +17,8 @@ import (
 // only quotes a setting, say in the model's metadata, from counting.
 const before = `^(?:[0-9][0-9.]* [A-Z] )?(?:[a-z]+ +)?(?:\w+: )*`
 
+const loaded = "model loaded"
+
 // settings are the lines of the log that are read. Each group is the value.
 var settings = []struct {
 	name    string
@@ -27,6 +29,8 @@ var settings = []struct {
 	{"CPU backend", regexp.MustCompile(before + `loaded CPU backend from (.*)`)},
 	{"n_ubatch", regexp.MustCompile(before + `n_ubatch += (.*)`)},
 	{"kv_unified", regexp.MustCompile(before + `kv_unified += (.*)`)},
+	// Not a setting: llama.cpp writes it after all of them, see ReadLog.
+	{loaded, regexp.MustCompile(before + `(model loaded)$`)},
 	// "8/1 seqs": 8 requests share 1 stream. Without -kvu it is "8/8 seqs".
 	{"streams", regexp.MustCompile(before + `size = .* \d+/(\d+) seqs\)`)},
 }
@@ -34,20 +38,25 @@ var settings = []struct {
 // ReadLog fills what the log knows: Build, Info, Backend, LargestStep,
 // SharedMemory and Streams. A setting that is not in the log stays empty, 0 or
 // false, and judge refuses then. It is never guessed from the command line.
-func ReadLog(log io.Reader) (record.Server, error) {
+//
+// complete says that the line "model loaded" is there. llama.cpp answers that it
+// is ready before its log holds the settings, which a thread of its own writes,
+// in order. So without that line, what is missing may only be late.
+func ReadLog(log io.Reader) (server record.Server, complete bool, err error) {
 	found := map[string]string{}
 	lines := bufio.NewReader(log)
 	for {
 		line, err := lines.ReadString('\n')
 		if errors.Is(err, io.EOF) {
 			// A last line without its end may be half written, "5" for "512".
-			return serverOf(found)
+			server, err = serverOf(found)
+			return server, err == nil && found[loaded] != "", err
 		}
 		if err != nil {
-			return record.Server{}, fmt.Errorf("reading the server's log: %w", err)
+			return record.Server{}, false, fmt.Errorf("reading the server's log: %w", err)
 		}
 		if err := note(found, strings.TrimRight(line, " \r\n")); err != nil {
-			return record.Server{}, fmt.Errorf("reading the server's log: %w", err)
+			return record.Server{}, false, fmt.Errorf("reading the server's log: %w", err)
 		}
 	}
 }

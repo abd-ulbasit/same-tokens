@@ -82,7 +82,7 @@ func TestTheToolCanRead(t *testing.T) {
 				t.Errorf("%s: %v", lie, err)
 			}
 		}
-		if _, err := llama.ReadLog(strings.NewReader(f.log.String())); err != nil {
+		if _, _, err := llama.ReadLog(strings.NewReader(f.log.String())); err != nil {
 			t.Errorf("%s: reading the log: %v", lie, err)
 		}
 	}
