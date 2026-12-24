@@ -1,0 +1,6 @@
+# A slow answer decides on a busy machine and not on a quiet one.
+file: internal/verdict/speed.go
+old: run.Load < busyLoad
+new: run.Load >= busyLoad
+run: go test ./internal/verdict -run '^TestSpeed$'
+says: --- FAIL: TestSpeed

@@ -1,0 +1,6 @@
+# A try that was cut short is judged: 4 or 5 runs are not whole threes.
+file: internal/verdict/speed.go
+old: || len(runs)%runsPerTry != 0 {
+new: || len(runs) < runsPerTry {
+run: go test ./internal/verdict -run '^TestSpeedRefusesTheWholeFolder$'
+says: --- FAIL: TestSpeedRefusesTheWholeFolder
