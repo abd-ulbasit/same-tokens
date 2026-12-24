@@ -209,7 +209,7 @@ count from 0, questions from 1.
 | `reference/tiny/values.json` | `reference.py`, J2 | 6 questions, each at the end of the question and at the last position read. Every number. 228 lines | 203 KB (probe) |
 | `plants/NAME.txt` | every task | one planted mistake, see J3 | |
 | `.cache/engine/*.json` | `make engine` | what the engine is asked, and two runs. Not committed | |
-| `results/engine/speed-001.json` ... | `make engine-speed` | one run each, three per try, all committed | |
+| `docs/evidence/engine-speed/speed-001.json` ... | `make engine-speed` | one run each, three per try, all committed | |
 
 `values.json` looks like this. The keys of a line are those of `report.Values`. `largest` belongs to the whole row, also where only every 9th number is
 kept. A number has 9 digits, which is enough to give back the same float32.
@@ -307,7 +307,7 @@ everything merged in earlier waves and the types above, nothing else.
 | 6 | **J9** Verdict on speed | `internal/verdict/speed.go`, `cmd/verdict` | Every limit, just inside and just outside: 10 and load 4, two runs, a slow run in an earlier try. Mutants |
 | 6 | **8** Command | `cmd/engine` | The tiny questions through the program; wrong `-sizes` |
 | 7 | **J10** The real check | `Makefile` (`engine`, `engine-speed`), `scripts/engine.sh`, `.github/workflows/engine.yml` | Each fails: no model file, one token changed in a run, the engine run twice in the same way |
-| 8 | **9** Real runs | `results/engine/`, `docs/evidence/` | `make engine` here and on a runner. `make engine-speed` here. **"Too slow": stop and tell the owner** |
+| 8 | **9** Real runs | `docs/evidence/engine-speed/`, `docs/evidence/` | `make engine` here and on a runner. `make engine-speed` here. **"Too slow": stop and tell the owner** |
 | 9 | **10** README and fresh clone | `README.md`, `docs/milestones/2.md` | An agent that knows only the README repeats "Done when" |
 
 Notes for single tasks:
@@ -325,5 +325,5 @@ Notes for single tasks:
 
 - **J7.** Tiny model. 2 to 6 requests of 5 to 44 random tokens. Each step takes 0 to 8 tokens of each, requests in random order, with 1 to 8 threads. Each row asks for scores with a chance of one half. One time in eight a request gives its blocks back and starts again. Blocks of 1, 3 and 16. Every fingerprint must equal that of the same request alone, token by token. It prints its seed and takes one. It fails if nothing was thrown away, no step had two requests, or no step mixed rows that ask with rows that do not. It imports `answer`, which imports `engine`: that only works from the outside package `engine_test`.
 - **J8.** The pull request's own run on `ubuntu-latest` is the first real Intel or AMD chip. If the fingerprint differs there: stop and look for the cause, as for the library. Whether to keep one per type of processor is a decision for afterwards, and it goes into the PRD. The test never accepts two.
-- **J10.** `make engine` finds the model that `make reference` put into `.cache/hf`, writes the ask file, runs the engine whole on 1 thread and in pieces of 7 on 4 threads, and calls `verdict runs`. `make engine-speed` makes three runs, one after the other, adds them to `results/engine/`, and calls `verdict speed`. It never deletes or overwrites a run.
+- **J10.** `make engine` finds the model that `make reference` put into `.cache/hf`, writes the ask file, runs the engine whole on 1 thread and in pieces of 7 on 4 threads, and calls `verdict runs`. `make engine-speed` makes three runs, one after the other, adds them to `docs/evidence/engine-speed/`, and calls `verdict speed`. It never deletes or overwrites a run. The runs are not under `results/` because `make gate` of milestone 1 lets nothing but its three folders in there.
 - **9.** Reports the speed of every answer and what else was running. Also the average, the speed after the first token and the speed with 4 threads. Those decide nothing.

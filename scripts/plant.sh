@@ -7,13 +7,17 @@
 # caught, and the tests would look stronger than they are.
 # Usage: plant.sh [NAME], all plants without it. It ends with 0 when each was caught,
 # with 1 when one was not, and with 2 when it could not run.
+# What it cannot see: a test that fails now and then can pass for a catch.
 #
 # A plant is these lines, each once:
 #   file: path of the file to change, from the top of the repository
 #   old: text that is in that file exactly once
 #   new: the text that takes its place
 #   run: a bash command, run at the top of the copy, that must fail
-#   says: text that its output must then hold, such as "--- FAIL: TestName"
+#   says: text that its output must then hold, and must not hold without the change,
+#     such as "--- FAIL: TestName". That one is searched for with " (" behind it, so
+#     that a longer name does not count. Each go test gets 60 seconds; other commands
+#     have no limit.
 # In place of old: and new: there can be "whole: PATH", a file of the repository that
 # replaces the whole file. Call it plants/NAME.whole, so Go does not build it.
 #
@@ -60,20 +64,20 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 # What git tracks and new files that are not ignored, as they are on disk now.
-git ls-files -z --cached --others --exclude-standard -- . ':(exclude).cache' |
+git ls-files -z --cached --others --exclude-standard |
   while IFS= read -r -d '' f; do
     [ ! -e "$f" ] || printf '%s\0' "$f"
   done | tar --null -T - -cf "$own/source.tar" || die "copying the source"
 
-mkdir "$own/tmp"
 # -count=1: a test may start a command. When only that command changes, the go command
-# would show the "ok" it kept.
-export GOCACHE="$own/cache" TMPDIR="$own/tmp" GOFLAGS="${GOFLAGS:-} -count=1"
+# would show the "ok" it kept. -timeout: a change can make a test run for ever.
+export GOCACHE="$own/cache" TMPDIR="$own/tmp" GOFLAGS="${GOFLAGS:-} -count=1 -timeout=60s"
 unset GOTMPDIR
 
-# A new copy each time, so no change and no file left by a command reaches the next one.
+# A new copy and temporary folder each time, so no change and no file left by a command
+# reaches the next one.
 fresh_copy() {
-  { rm -rf "$own/src" && mkdir "$own/src" && tar -xf "$own/source.tar" -C "$own/src"; } ||
+  { rm -rf "$own/src" "$own/tmp" && mkdir "$own/src" "$own/tmp" && tar -xf "$own/source.tar" -C "$own/src"; } ||
     die "making a copy of the source in $own/src"
 }
 
@@ -129,10 +133,16 @@ parse() {
 
 # inside PATH: a file of the copy. Anything else could change the real source.
 inside() {
+  local part=$1
   case "/$1/" in
     //* | */../*) why="'$1' is not a path inside the repository" && return 1 ;;
   esac
-  [ -f "$own/src/$1" ] && [ ! -L "$own/src/$1" ] || { why="$1 is not a file of the source" && return 1; }
+  # A link, at the end or on the way, can lead out of the copy.
+  while [ "$part" != . ]; do
+    [ ! -L "$own/src/$part" ] || { why="'$1' goes through a link" && return 1; }
+    part=$(dirname "$part")
+  done
+  [ -f "$own/src/$1" ] || { why="$1 is not a file of the source" && return 1; }
 }
 
 # change: makes the one change of the plant in the copy.
@@ -147,6 +157,9 @@ change() {
   # The x keeps the newlines at the end, which $( ) would drop.
   content=$(cat "$own/src/$file" && printf x) || die "reading $file"
   content=${content%x}
+  # $( ) also drops zero bytes, and then more than the one place would change.
+  [ "${#content}" -eq "$(wc -c <"$own/src/$file")" ] ||
+    { why="$file holds a zero byte: a change would not keep it" && return 1; }
   first=${content%%"$old"*} # what is before the first place
   last=${content%"$old"*}   # what is before the last one
   [ "$first" != "$content" ] || { why="the old text is not in $file" && return 1; }
@@ -173,18 +186,24 @@ passes_unchanged() {
 
 # caught PLANT: 0 when the command fails as the plant says it must. Else it sets why.
 caught() {
+  local text
   parse "$1" || return 1
+  # "--- FAIL: TestOver" must not be found in "--- FAIL: TestOverEdge (0.00s)".
+  text=$says
+  [[ $says != '--- FAIL: '* || ${says#--- FAIL: } == *' '* ]] || text="$says ("
   passes_unchanged || { why="the command fails already without the change: $run" && return 1; }
+  ! grep -qF -e "$text" "$own/out" || { why="the output without the change already says: $says" && return 1; }
   fresh_copy
   : >"$own/out"
   change || return 1
   # A change that does not compile would fail the command without any test seeing it.
   if [[ $file == *.go ]]; then
-    try "go vet ./$(dirname "$file")" ||
+    # Every package: the change can break one that uses the changed one.
+    try "go vet ./..." ||
       { why="go vet fails: the change does not compile, or vet objects to it" && return 1; }
   fi
   ! try "$run" || { why="the command passes with the change: the mistake was not caught" && return 1; }
-  grep -qF -e "$says" "$own/out" || { why="the command fails, but its output does not say: $says" && return 1; }
+  grep -qF -e "$text" "$own/out" || { why="the command fails, but its output does not say: $says" && return 1; }
 }
 
 failed=0

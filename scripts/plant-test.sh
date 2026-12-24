@@ -10,7 +10,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 repo=$tmp/repo failed=0 status=0
-mkdir -p "$repo/scripts" "$repo/a" "$repo/cmd/tool" "$repo/.cache" "$tmp/own"
+mkdir -p "$repo/scripts" "$repo/a" "$repo/b" "$repo/c" "$repo/cmd/tool" "$repo/.cache" "$tmp/own" "$tmp/outside"
 cp "$here/plant.sh" "$repo/scripts/"
 export TMPDIR=$tmp/own SEEN=$tmp/seen # plant.sh must leave the first empty; run commands write to the second
 
@@ -18,11 +18,22 @@ printf 'module sample\n\ngo 1.26\n' >"$repo/go.mod"
 printf 'package a\n\nfunc Over(n int) bool {\n\treturn n >= 5\n}\n\nfunc Sum(n int) int {\n\tn += 2\n\tn += 3\n\treturn n\n}\n\nfunc Unused() int { return 7 }\n' >"$repo/a/a.go"
 printf 'package a\n\nimport (\n\t"os/exec"\n\t"testing"\n)\n\nfunc TestOver(t *testing.T) {\n\tif !Over(5) || Over(4) {\n\t\tt.Fatal("wrong")\n\t}\n}\n\nfunc TestSum(t *testing.T) {\n\tif Sum(0) != 5 {\n\t\tt.Fatal("wrong")\n\t}\n}\n\nfunc TestTool(t *testing.T) {\n\tif err := exec.Command("go", "run", "../cmd/tool").Run(); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n' >"$repo/a/a_test.go"
 printf 'package main\n\nfunc main() {}\n' >"$repo/cmd/tool/main.go"
+# TestSumEdge: a name that starts like another. Package b uses a; package c looks at its time limit.
+printf 'package a\n\nimport "testing"\n\nfunc TestSumEdge(t *testing.T) {\n\tif Sum(1) != 6 {\n\t\tt.Fatal("wrong")\n\t}\n}\n' >"$repo/a/edge_test.go"
+printf 'package b\n\nimport "sample/a"\n\nfunc Under(n int) bool { return !a.Over(n) }\n' >"$repo/b/b.go"
+printf 'package b\n\nimport "testing"\n\nfunc TestUnder(t *testing.T) {\n\tif !Under(1) {\n\t\tt.Fatal("wrong")\n\t}\n}\n' >"$repo/b/b_test.go"
+printf 'package c\n\nconst N = 1\n' >"$repo/c/c.go"
+printf 'package c\n\nimport (\n\t"flag"\n\t"testing"\n)\n\nfunc TestLimit(t *testing.T) {\n\tif limit := flag.Lookup("test.timeout").Value.String(); limit != "1m0s" {\n\t\tt.Fatal("no limit of a minute: " + limit)\n\t}\n\tif N != 1 {\n\t\tt.Fatal("changed")\n\t}\n}\n' >"$repo/c/c_test.go"
 echo right >"$repo/word.txt"
-echo ignored >"$repo/.gitignore"
-touch "$repo/ignored" "$repo/.cache/big" "$repo/gone" "$repo/tracked"
+printf 'right\0\n' >"$repo/zero.bin"
+echo right >"$tmp/outside/far.txt"
+ln -s "$tmp/outside/far.txt" "$repo/link.txt"
+ln -s "$tmp/outside" "$repo/linked"
+printf '.cache/\nignored\n' >"$repo/.gitignore"
+touch "$repo/ignored" "$repo/.cache/big" && ln -s "$tmp/outside" "$repo/.cache/link"
+touch "$repo/gone" "$repo/tracked"
 git -C "$repo" init -q
-git -C "$repo" add go.mod a cmd word.txt .gitignore gone tracked
+git -C "$repo" add go.mod a b c cmd word.txt zero.bin link.txt linked .gitignore gone tracked
 rm "$repo/gone" # tracked, and removed by hand: it cannot be copied
 touch "$repo/new-file"
 
@@ -88,6 +99,22 @@ case_of other-words "the command fails, but its output does not say: --- FAIL: T
 case_of red-before "the command fails already without the change: echo broken; false" "$f" "$o" "$n" 'run: echo broken; false' 'says: broken'
 case_of red-before-again "the command fails already without the change: echo broken; false" "$f" "$o" "$n" 'run: echo broken; false' 'says: broken'
 
+# Each of these once passed for caught.
+other="the command fails, but its output does not say:"
+case_of longer-name "$other --- FAIL: TestSum" "$f" $'old: n += 3' 'new: n = 5' "$r" 'says: --- FAIL: TestSum'
+case_of other-package "$vet" "$f" 'old: Over(n int)' 'new: Over(n int8)' 'run: go test ./b' 'says: FAIL'
+v='run: go test -v ./a'
+already="the output without the change already says:"
+case_of said-before "$already TestOver" "$f" "$o" "$n" "$v" 'says: TestOver'
+case_of said-only-after caught "$f" "$o" "$n" "$v" "$s"
+case_of said-before-too "$already === RUN" "$f" "$o" "$n" "$v" 'says: === RUN'
+case_of zero-byte "zero.bin holds a zero byte: a change would not keep it" 'file: zero.bin' 'old: right' 'new: wrong' 'run: true' "$s"
+case_of temporary "$passes" 'file: word.txt' 'old: right' 'new: wrong' 'run: mkdir "$TMPDIR/once" || { echo left behind; false; }' 'says: left behind'
+case_of link "'link.txt' goes through a link" 'file: link.txt' 'old: right' 'new: wrong' 'run: true' "$s"
+case_of linked-folder "'linked/far.txt' goes through a link" 'file: linked/far.txt' 'old: right' 'new: wrong' 'run: true' "$s"
+case_of time-limit caught 'file: c/c.go' 'old: N = 1' 'new: N = 2' 'run: go test ./c' 'says: --- FAIL: TestLimit'
+case_of no-pattern "$other [1.5]" 'file: word.txt' 'old: right' 'new: wrong' 'run: grep -q right word.txt || { echo got 1; false; }' 'says: [1.5]'
+
 case_of unknown "line 6: unknown line: sais: x" "$f" "$o" "$n" "$r" "$s" 'sais: x'
 case_of doubled "line 6: 'run:' is there twice" "$f" "$o" "$n" "$r" "$s" "$r"
 case_of no-file "no line 'file:'" "$o" "$n" "$r" "$s"
@@ -125,6 +152,7 @@ is "a command is tried without a change once" test "$(grep -c . "$SEEN")" = 4
 is "all build into one cache of their own" test "$(sort -u "$SEEN" | grep -c "^$tmp/own/plant\..*/cache\$")" = 1
 is "which is removed at the end, with everything else" empty "$tmp/own"
 is "the source is as it was" diff -r "$repo" "$tmp/before"
+is "and so is what its links lead to" test "$(cat "$tmp/outside/far.txt")" = right
 
 run not-go # a plant without Go: a second cache would cost this test half a minute
 is "a name runs that plant alone, and ends with 0" test "$status $(cat "$tmp/out")" = "0 ok      plant not-go: caught"
