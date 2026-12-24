@@ -385,7 +385,7 @@ reason to replace one. How many answers change is never a reason.
 
 1. Write new openings in a fixed order and commit the list before trying any of them.
 2. Ask all 48 questions and every new opening, each with its three endings, in both formats and in the larger model. Keep the
-   output for all of them and name the processors.
+   output for all of them and name the processors. Include every processor on which a token was lost.
 3. Take the questions to replace in rising order. Each gets the next unused opening that lost nothing anywhere.
 4. Make every table again, on every machine. The tables are compared, so they need the same questions.
 
