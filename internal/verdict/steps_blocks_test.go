@@ -21,9 +21,9 @@ func TestStepsCountsBlocks(t *testing.T) {
 		says    []string
 	}{
 		// Step 1 and 2: question 1's [1 2] and two row blocks; 2 shares it.
-		{"shared, just enough", two(), 3, 2, nil},
-		{"shared, one too few", two(), 2, 0, []string{"step 1: questions [1 2] read at least 3 blocks", "the 2 there are"}},
-		{"shared, not crowded", two(), 4, 0, nil},
+		{"shared, just enough", alike(), 3, 2, nil},
+		{"shared, one too few", alike(), 2, 0, []string{"step 1: questions [1 2] read at least 3 blocks", "the 2 there are"}},
+		{"shared, not crowded", alike(), 4, 0, nil},
 		{"never shared, enough", never(), 4, 0, nil},
 		{"never shared, one too few", never(), 3, 0, []string{"step 2: questions [1 2] read at least 4"}},
 	}

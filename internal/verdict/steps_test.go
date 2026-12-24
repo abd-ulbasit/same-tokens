@@ -47,9 +47,9 @@ func (h *handLog) count() {
 
 func step(parts ...[3]int) [][3]int { return parts }
 
-// two is a true log with blocks of 2 positions: two questions that begin alike.
+// alike is a true log with blocks of 2 positions: two questions that begin alike.
 // The second waits in step 0 for the block the first is filling, then shares it.
-func two() handLog {
+func alike() handLog {
 	return byHand(2, 2, 4, [][]int{{1, 2, 3}, {1, 2, 4}}, [][]int{{7, 8}, {9, 6}},
 		step([3]int{1, 0, 2}),
 		step([3]int{1, 2, 1}, [3]int{2, 2, 1}),
@@ -76,7 +76,7 @@ func refuses(t *testing.T, name string, h handLog, says ...string) Seen {
 }
 
 func TestStepsOfATrueLog(t *testing.T) {
-	seen := refuses(t, "two", two())
+	seen := refuses(t, "alike", alike())
 	want := Seen{Steps: 3, Rows: 6, PerStep: 5.0 / 3, Shared: 1}
 	if seen != want {
 		t.Errorf("seen %+v, want %+v", seen, want)
@@ -99,7 +99,7 @@ func changes(t *testing.T, base func() handLog, cases []change) {
 }
 
 func TestStepsOfWhatWasAsked(t *testing.T) {
-	changes(t, two, []change{
+	changes(t, alike, []change{
 		{"no positions", func(h *handLog) { h.asked.Positions = 0 }, []string{"0 positions per block"}},
 		{"no questions", func(h *handLog) { h.asked.Questions = nil }, []string{"0 questions with 2 positions per block: want at least 1"}},
 		{"a length too few", func(h *handLog) { h.asked.Lengths = []int{2} }, []string{"1 lengths"}},
@@ -119,7 +119,7 @@ func TestStepsAtTheSmallestSizes(t *testing.T) {
 }
 
 func TestStepsOfAStep(t *testing.T) {
-	changes(t, two, []change{
+	changes(t, alike, []change{
 		{"question 0", func(h *handLog) { h.run.Steps[1][1][0] = 0 }, []string{"step 1: question 0, want 1 to 2"}},
 		{"question 3", func(h *handLog) { h.run.Steps[1][1][0] = 3 }, []string{"step 1: question 3"}},
 		{"twice", func(h *handLog) { h.run.Steps[1][1][0] = 1 }, []string{"step 1: question 1 is there twice"}},
@@ -137,10 +137,10 @@ func TestStepsOfAStep(t *testing.T) {
 	})
 }
 
-// late is two() after an empty step at the start, while nobody had arrived: the
+// late is alike() after an empty step at the start, while nobody had arrived: the
 // first question arrives at step 1, the second at step 2.
 func late() handLog {
-	h := two()
+	h := alike()
 	h.asked.Arrives = []int{1, 2}
 	h.run.Steps = append([][][3]int{nil}, h.run.Steps...)
 	h.count()
