@@ -4,8 +4,8 @@ Ask a language model the same question twice with randomness turned off. On a sh
 answer? This project asks when a model server's answer changes although the question did not, and builds a small engine
 made so that it does not. The plan is in [docs/PRD.md](docs/PRD.md).
 
-**Status: milestone 2 of 5.** The [tool](#what-the-tool-found) that measures a server works. The [engine](#the-engine) answers one
-question at a time. It does not combine requests yet, and nobody can ask it over a network yet.
+**Status: milestone 3 of 5.** The [tool](#what-the-tool-found) that measures a server works. The [engine](#the-engine) answers
+several questions at once. Nobody can ask it over a network yet, and a killed answer is not carried on yet.
 
 ## What the tool found
 
@@ -46,32 +46,81 @@ and answers with it: token numbers in, token numbers out. It takes this file, kn
   the same too, layer by layer.
 - **The same bits, asked in two ways.** Every token comes with a short fingerprint of the 49,152 scores it was chosen from. With a
   question read up to 16 tokens at a time on one thread, or up to 7 on four threads, all 1,024 fingerprints are the same.
-  A question is read in blocks of 16 tokens, so no step holds more of one. `-piece` is the most rows one step may have, 0
-  for no limit of its own, and `largest_step` in a run file is the most rows that one step had.
 - **Fast enough to go on with.** On one thread the slowest of the 16 answers came at 12.31 to 16.41 tokens a second in
-  [six runs](docs/evidence/milestone-2-speed.txt), on an M1 Pro that was not idle. Our limit was 10.
+  [six runs](docs/evidence/milestone-2-speed.txt) of the milestone 2 engine, on an M1 Pro that was not idle. Our limit was 10.
 
-The first two also hold on
+The first two also held for that engine on
 [a GitHub machine](https://github.com/abd-ulbasit/same-tokens/actions/runs/51614133279/job/159533473334) with an Intel processor.
-What is not shown yet: that the real model gives the same bits on both, or that a request keeps its bits next to other requests. A
-tiny made-up model passes both in the tests. [How it is built](docs/milestones/2.md), and how
-[this could pass while being wrong](docs/milestones/2.md#how-this-could-pass-while-being-wrong).
+
+### Several at once
+
+Requests stand in one line, in order of arrival. One step, one calculation through the model, can hold rows of several of
+them. A row is one token going through the model. The model's memory of the tokens it has read comes in blocks of 16 positions.
+Requests with exactly the same beginning share its blocks, once a block is full. When no block is free, the last request
+that is running is pushed out. It keeps the tokens of its answer, and its memory is calculated again later
+([the design](docs/milestones/3.md)).
+
+`make together` asks 32 questions of 64 tokens each, in four runs. They are the 16 above, and the same 16 behind a common
+beginning of 48 tokens.
+
+1. Each question alone, one row a step.
+2. Each alone again, up to 7 rows a step, on another number of threads. It must give what run 1 gave.
+3. Together: up to 8 at once, 32 blocks, up to 32 rows a step.
+4. As run 3, on a fast path that is **wrong on purpose**. It takes four rows through one loop and adds in another order,
+   which our first rule forbids. It is there to show that the check can fail.
+
+A judge holds runs 3 and 4 against run 1, token by token and fingerprint by fingerprint. It prints `ok` when nothing differs
+and `differ` when something does. **For run 4, `differ` is what we want:** the fast path was caught, and the command has
+not failed. It counts a run only if the log of steps shows requests together, blocks shared and a request pushed out.
+The last lines say how it ended:
+
+- Passed: `together: passed: the safe path changes no bit, and the fast path is caught`.
+- Failed, the script ends with 1: `together: the safe path did not pass`, or a line that starts with
+  `together: the fast path was not caught`.
+- No verdict, the script ends with 2: the judge refused (`refused, comparing ...`, then `could not be judged`), or something
+  could not run, and a line that starts with `together:` says what.
+
+**What was found** (to predict it first, fill in [the notebook](docs/NOTEBOOK.md) before you read on or open the
+[files](docs/evidence/together/)): RESULT_TOGETHER
+
+### What is not shown yet
+
+That two types of processor give the same bits: `make together` compares only runs of one machine. That `sametokens`
+catches the fast path: it needs a server to talk to, so here the engine's own judge does it. Anything about temperature
+above 0 or thousands of positions. More ways to pass while being wrong are listed for
+[one question at a time](docs/milestones/2.md#how-this-could-pass-while-being-wrong) and
+[many at once](docs/milestones/3.md#how-this-could-pass-while-being-wrong).
+
+### Run it
 
 You need an Apple silicon Mac or x86-64 Linux, with `make`, `git`, [Go](https://go.dev/dl/) 1.26 and
-[uv](https://docs.astral.sh/uv/). On Linux also a C compiler, for Go's race detector. Run these from this folder, in this order:
+[uv](https://docs.astral.sh/uv/). On Linux also a C compiler, for Go's race detector. `make specs` needs Java 21 and Node 20,
+or newer: see [specs/README.md](specs/README.md). `make engine` and `make together` need 4 processors. Run these from this
+folder, in this order:
 
 ```bash
 make check         # lint and tests, also with a tiny model that is in this repository: 26 minutes on a busy M1 Pro
+make specs         # check the model of the memory blocks, and that its committed map is current
 make reference     # downloads the model and the library: 2 GB. Answers the 16 questions with the library: 5 minutes
 make engine        # our engine answers them in two ways, and a judge compares: about two minutes
+make together      # many at once, four runs: TIME_TOGETHER
 make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. Run nothing else meanwhile
 ```
 
-A command that finds something wrong ends with an error of `make`. Without one it passed.
+A command that finds something wrong ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
+`export PATH=/opt/homebrew/opt/openjdk/bin:$PATH` before `make specs`, which also downloads its checker into `~/.quint`.
 
-`make engine` needs 4 processors. `ok      verdict runs` means that all 1,024 tokens are those of the library and all 1,024
-fingerprints are the same both ways. What went in and what came out is then in `.cache/engine/`: `ask.json` holds the questions,
+`ok      verdict runs` means that all 1,024 tokens are those of the library and all 1,024 fingerprints are
+the same both ways. What went in and what came out is then in `.cache/engine/`: `ask.json` holds the questions,
 `whole.json` and `pieces.json` the two runs. The engine takes token numbers only, and only in exactly this form.
+
+A second line, `verdict processors`, compares the first run with [fingerprints kept](reference/fingerprints.json) from the
+milestone 2 engine on an M1 Pro. On an Apple silicon Mac a difference fails. On other machines `differ` is only printed: we
+promise the same bits for one type of processor.
+
+The program is `.cache/engine/bin/engine`. `-piece N` allows at most N rows in one step (0, the default: no limit).
+`-together N -blocks B`, both or neither, answers up to N questions at once in B shared blocks. `-break-rule-1` takes the
+fast path that is wrong on purpose.
 
 `make engine-speed` empties that folder first. It adds its runs to the ones in
 [docs/evidence/engine-speed/](docs/evidence/engine-speed/), never replaces one, and judges the newest three:
@@ -123,8 +172,7 @@ The questions are token numbers of SmolLM2. For another model, give a file in th
 
 ## See it catch a lie
 
-This needs Go and nothing else, and takes about two minutes. The fake server gives one wrong token when several requests
-are served together:
+This needs Go only and takes about two minutes. The fake server gives one wrong token when it serves several requests together:
 
 ```bash
 mkdir -p .cache/bin .cache/fake
@@ -142,9 +190,7 @@ that server takes the requests one by one. `.cache/bin/fakeserver -list` names a
 ```bash
 make help              # list the targets
 make mutants           # change the judging code one place at a time; a test must fail each time
-make reference         # check questions/48.json, answer 16 questions again, compare tokens and layer values
 make reference-write   # on purpose only: replace reference/tokens.json, values.json, sampled.json and tiny/ (not the weights)
-make specs             # check the two models in specs/
 ```
 
 To write only the two files of the tiny model in `reference/tiny/`, run `uv run --project reference --locked python
@@ -152,10 +198,6 @@ reference/reference.py write tiny`; `write values` writes only `reference/values
 
 `make reference` uses one pinned version of the model, in 32-bit, temperature 0, one question at a time. A match means: the same
 tokens for these questions, for this model, on this type of processor.
-
-`make specs` needs Java 21 and Node 20, or newer. See [specs/README.md](specs/README.md). On a Mac with Homebrew
-Java, first run `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH`. The first run also downloads the model checker
-into `~/.quint`, checked by sha256.
 
 ## Earlier work
 
