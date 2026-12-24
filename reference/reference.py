@@ -5,13 +5,15 @@ in questions/48.json. If this script or those files were wrong, a wrong engine c
 could be asked something else than we say.
 
     reference.py compare        check 48.json with the tokenizer, answer again, compare with the committed files
-    reference.py write          answer again and replace tokens.json and the two files in reference/tiny/
+    reference.py write          answer again and replace tokens.json, values.json and the two in reference/tiny/
+    reference.py write values   replace only values.json
     reference.py write tiny     replace only the two files in reference/tiny/
     reference.py questions      write questions/48.json with the tokenizer (needs no weights)
     reference.py form           only check that the committed files are well formed (needs no library)
     reference.py tiny [FOLDER]  make the weights of the tiny model, once (see tiny.py)
 
-What this shares with the tiny model is in layers.py.
+reference/values.json holds the layer values of question 16: what the library had inside it, not only what it
+answered. What this shares with the tiny model is in layers.py.
 """
 
 import hashlib
@@ -25,13 +27,22 @@ from layers import (
     THREADS,
     answer,
     answer_problems,
+    answer_with_values,
     check_form,
     compare_tokens,
+    expected_lines,
     made_on,
+    pin_problems,
+    read_values,
     render,
+    render_values,
     replace_file,
+    report_values,
+    row_widths,
     sha256,
     smallest_gap,
+    value_lines,
+    values_problems,
 )
 
 TOKENS = ROOT / "reference" / "tokens.json"
@@ -49,6 +60,16 @@ SHA256 = "80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1"  # o
 FILES = ["*.json", "merges.txt", "model.safetensors"]
 VOCABULARY = 49152  # "vocab_size" in the model's config.json
 STEPS = 64
+
+# The layer values: one question at the end of its own tokens and at the last position read (the last answer
+# token is never read), every 9th number of each part and every 99th score.
+VALUES = ROOT / "reference" / "values.json"
+# sha256 of the whole file, as ASKED_SHA256. "write" prints it.
+VALUES_SHA256 = "098a58a03284fd5c26df296012f523ebb8f8da6b12a7c68b300f3bcd6ce3628e"
+WATCHED, POSITIONS, EVERY, EVERY_SCORE = 16, (79, 142), 9, 99
+TOLERANCE = 0.00002
+LAYERS = 30  # "num_hidden_layers" in config.json, and the sizes below
+WIDTHS = row_widths(width=576, queries=9, keys=3, head_width=64, vocabulary=VOCABULARY)
 
 # Different lengths, from a few tokens to a paragraph.
 QUESTIONS = [
@@ -124,6 +145,7 @@ def download(weights=True):
 
 
 def produce():
+    """Answers again. Returns what tokens.json and values.json should hold."""
     folder = download()
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -133,12 +155,37 @@ def produce():
     model = AutoModelForCausalLM.from_pretrained(folder, dtype=torch.float32).eval()
     questions = []
     with torch.inference_mode():
-        for text in QUESTIONS:
+        for number, text in enumerate(QUESTIONS, 1):
             prompt = tokenizer(text)["input_ids"]
-            tokens, gaps = answer(model, prompt, STEPS)
+            if number == WATCHED:
+                tokens, gaps, taken = answer_with_values(model, prompt, STEPS)
+                values = value_lines(number, taken, EVERY, EVERY_SCORE)
+            else:
+                tokens, gaps = answer(model, prompt, STEPS)
             questions.append({"question": text, "prompt": prompt, "answer": tokens, "gaps": gaps})
     head = {"model": MODEL, "commit": COMMIT, "sha256": SHA256, "numbers": "float32", "made_on": made_on()}
-    return {**head, "smallest_gap": smallest_gap(questions), "questions": questions}
+    answers = {**head, "smallest_gap": smallest_gap(questions), "questions": questions}
+    return answers, {"sha256": SHA256, "tolerance": TOLERANCE, "values": values}
+
+
+def layer_problems(text):
+    """What is wrong with the text of values.json; empty when nothing is."""
+    places = [(WATCHED, position) for position in POSITIONS]
+    expected = expected_lines(WIDTHS, LAYERS, places, EVERY, EVERY_SCORE)
+    pinned = pin_problems(text, VALUES_SHA256, "VALUES_SHA256")
+    return pinned + values_problems(text, SHA256, TOLERANCE, expected)
+
+
+def write(which):
+    """which: [] for everything, ["values"] or ["tiny"] for one part."""
+    if which != ["tiny"]:
+        tokens, values = produce()
+        if not which:
+            replace_file(TOKENS, render(tokens))
+        replace_file(VALUES, render_values(values))
+        print(f'now set in reference/reference.py: VALUES_SHA256 = "{sha256(VALUES)}"')
+    if which != ["values"]:
+        tiny.write()
 
 
 def tokenize_asked():
@@ -195,31 +242,31 @@ def main(mode, rest):
         tiny.make(*map(Path, rest))
         return
     if mode == "write":
-        if not rest:
-            replace_file(TOKENS, render(produce()))
-        tiny.write()
+        write(rest)
         return
     check_form(TOKENS, problems)
     check_form(ASKED, asked_problems)
+    check_form(VALUES, layer_problems)
     tiny.form()
     if mode == "form":
-        print("ok      reference/tokens.json and questions/48.json are well formed")
+        print("ok      reference/tokens.json, reference/values.json and questions/48.json are well formed")
         return
     tiny.compare()  # first: it needs no download
     if tokenize_asked() != ASKED.read_text():
         sys.exit("DIFFERENT. questions/48.json is not what the pinned tokenizer gives")
     print(f"same    all {len(ASKED_TEXTS)} questions in questions/48.json have the tokenizer's numbers")
-    old, new = json.loads(TOKENS.read_text()), produce()
+    old, (new, now) = json.loads(TOKENS.read_text()), produce()
     difference = compare_tokens(old, new)
     if difference:
         sys.exit(f"DIFFERENT. {difference}\ncommitted on {old['made_on']}, now on {new['made_on']}")
     print(f"same    all {len(QUESTIONS)} x {STEPS} answer tokens match ({new['made_on']})")
     print(f"        smallest gap now: {new['smallest_gap']}")
+    report_values("real model", read_values(VALUES.read_text()), now)
 
 
 if __name__ == "__main__":
     words = sys.argv[1:]
-    known = (["compare"], ["write"], ["write", "tiny"], ["questions"], ["form"], ["tiny"])
+    known = (["compare"], ["write"], ["write", "tiny"], ["write", "values"], ["questions"], ["form"], ["tiny"])
     if words not in known and (words[:1] != ["tiny"] or len(words) != 2):
-        sys.exit("usage: reference.py compare|write [tiny]|questions|form|tiny [FOLDER]")
+        sys.exit("usage: reference.py compare|write [tiny|values]|questions|form|tiny [FOLDER]")
     main(words[0], words[1:])
