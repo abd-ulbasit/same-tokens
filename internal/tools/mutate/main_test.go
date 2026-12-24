@@ -104,6 +104,7 @@ func TestAFailureThatIsNotATestsIsNotCaught(t *testing.T) {
 		"a build that does not name the changed file": "./over_test.go:3:1: syntax error\nFAIL\tsample [build failed]",
 		// Without a line and a column it is not the compiler that speaks.
 		"a changed file that cannot be read": "open /tmp/$folder/over.go: no such file\nFAIL\tsample [build failed]",
+		"a compiler that crashed":            "panic: internal error\nFAIL\tsample [build failed]",
 	} {
 		t.Run(name, func(t *testing.T) {
 			sample(t, over, weakTest, "")
@@ -166,17 +167,21 @@ func TestAnEndlessLoopNeedsAReason(t *testing.T) {
 }
 
 func TestAChangeThatDoesNotCompileIsNamed(t *testing.T) {
-	sample(t, "package sample\n\nfunc join(a, b string) string {\n\treturn a + b\n}\n",
-		"package sample\n\nimport \"testing\"\n\nfunc TestJoin(t *testing.T) { join(\"a\", \"b\") }\n", "")
-	var out strings.Builder
-	err := check(".", &out)
-	for _, want := range []string{"1 did not compile", "did not compile:\nover.go join: + becomes - in: return a + b"} {
-		if !strings.Contains(out.String(), want) {
-			t.Errorf("want %q in:\n%s", want, out.String())
+	// Behind column 255 the compiler names only the line.
+	for _, value := range []string{"a", "/*" + strings.Repeat("-", 300) + "*/ a"} {
+		line := "return " + value + " + b"
+		sample(t, "package sample\n\nfunc join(a, b string) string {\n\t"+line+"\n}\n",
+			"package sample\n\nimport \"testing\"\n\nfunc TestJoin(t *testing.T) { join(\"a\", \"b\") }\n", "")
+		var out strings.Builder
+		err := check(".", &out)
+		for _, want := range []string{"1 did not compile", "did not compile:\nover.go join: + becomes - in: " + line} {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("want %q in:\n%s", want, out.String())
+			}
 		}
-	}
-	if err == nil || !strings.Contains(err.Error(), "no changed version compiled") {
-		t.Errorf("a run in which nothing compiled must fail, got %v", err)
+		if err == nil || !strings.Contains(err.Error(), "no changed version compiled") {
+			t.Errorf("a run in which nothing compiled must fail, got %v", err)
+		}
 	}
 }
 

@@ -28,8 +28,12 @@ const (
 var timeLimit = "60s"
 
 // What go test prints when a test is what failed. Anything else, such as a full
-// disk, says nothing about the change.
-var testFailed = regexp.MustCompile(`(?m)^(\s*--- FAIL: |panic: |fatal error: (stack overflow|all goroutines))`)
+// disk, says nothing about the change. A compiler that crashes prints "panic: " too,
+// but the line with the time comes only after the tests were built and ran.
+var (
+	testsRan   = regexp.MustCompile(`(?m)^FAIL\t\S+\t[0-9.]+s$`)
+	testFailed = regexp.MustCompile(`(?m)^(\s*--- FAIL: |panic: |fatal error: (stack overflow|all goroutines))`)
+)
 
 func testArgs(dir string, more ...string) []string {
 	args := append([]string{"test", "-vet=off", "-count=1", "-timeout=" + timeLimit}, more...)
@@ -80,27 +84,28 @@ func try(dir string, m mutation) (verdict, error) {
 	// One build and one run for each change, up to the first test that fails: that
 	// one has caught it.
 	output, ok, err := goCommand(testArgs(dir, "-overlay="+overlay, "-failfast")...)
+	ran := testsRan.MatchString(output)
 	switch {
 	case err != nil:
 		return noVerdict, err
-	case ok:
+	case ok: // of a package that passes, go test shows nothing its tests print
 		return survived, nil
-	case strings.Contains(output, "panic: test timed out after"):
+	case ran && strings.Contains(output, "panic: test timed out after"):
 		return timedOut, nil
-	case testFailed.MatchString(output):
+	case ran && testFailed.MatchString(output):
 		return caught, nil
-	case compilerPointsAt(changed).MatchString(output):
+	case !ran && compilerPointsAt(changed).MatchString(output):
 		return notCompiled, nil
 	}
 	return noVerdict, fmt.Errorf("the tests did not pass, but no test failed or panicked, and the compiler does not point at the change, under %q:\n%s", m.key, output)
 }
 
-// compilerPointsAt finds a line and a column in the changed copy. Its folder's name
-// is unlike any other, so only the compiler can mean it. A file that cannot be read
-// is named without them, and says nothing about the change.
+// compilerPointsAt finds a line of the changed copy. Its folder's name is unlike any
+// other, so only the compiler can mean it. A file that cannot be read is named
+// without a line, and says nothing about the change.
 func compilerPointsAt(changed string) *regexp.Regexp {
 	name := filepath.Join(filepath.Base(filepath.Dir(changed)), filepath.Base(changed))
-	return regexp.MustCompile(regexp.QuoteMeta(name) + `:\d+:\d+: `)
+	return regexp.MustCompile(regexp.QuoteMeta(name) + `:\d+(:\d+)?: `)
 }
 
 // goCommand runs the go command. An error means that it could not be run at all.
