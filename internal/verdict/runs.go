@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 )
@@ -86,8 +87,14 @@ func twoWays(first, second report.Run) error {
 	if first.Threads == second.Threads {
 		problems = append(problems, fmt.Errorf("both runs had %d threads at most, they must differ", first.Threads))
 	}
+	if slices.EqualFunc(first.Answers, second.Answers, sameTimes) {
+		problems = append(problems, errors.New("every answer took the same time to the last bit in both runs: one run, copied"))
+	}
 	return errors.Join(problems...)
 }
+
+// Two real runs never take the same time to the last bit, for every answer.
+func sameTimes(a, b report.Answer) bool { return a.First == b.First && a.Last == b.Last }
 
 // sameValues wants the same bits from both runs: near enough to the reference is
 // not enough for one engine against itself. Lines that are not the reference's

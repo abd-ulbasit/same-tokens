@@ -64,7 +64,7 @@ func example(t testing.TB) Reference {
 func honest(want Reference, threads, step int) report.Run {
 	run := report.Run{SHA256: want.SHA256, Threads: threads, LargestStep: step}
 	for _, q := range want.Questions {
-		a := report.Answer{Tokens: slices.Clone(q.Answer), First: 0.5, Last: 2}
+		a := report.Answer{Tokens: slices.Clone(q.Answer), First: 0.5, Last: 2 + float64(threads)/16}
 		for i := range q.Answer {
 			a.Fingerprints = append(a.Fingerprints, fmt.Sprintf("%016x", i))
 		}

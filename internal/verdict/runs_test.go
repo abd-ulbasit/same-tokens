@@ -92,6 +92,30 @@ func TestRunsAcceptsTheEdges(t *testing.T) {
 	}
 }
 
+// One run copied, with only the two counts renamed, is not two runs.
+func TestRunsRefusesACopiedRun(t *testing.T) {
+	want := example(t)
+	first, copied := honest(want, 1, 7), honest(want, 4, 3)
+	for i := range copied.Answers {
+		copied.Answers[i].First, copied.Answers[i].Last = first.Answers[i].First, first.Answers[i].Last
+	}
+	says(t, "copied", Runs(want, first, copied), "every answer took the same time to the last bit in both runs")
+	// One time that differs, first or last, of any answer, is a run of its own.
+	for _, spoil := range []func(a *report.Answer){
+		func(a *report.Answer) { a.First = 0.25 },
+		func(a *report.Answer) { a.Last = 3 },
+	} {
+		other := honest(want, 4, 3)
+		for i := range other.Answers {
+			other.Answers[i].First, other.Answers[i].Last = first.Answers[i].First, first.Answers[i].Last
+		}
+		spoil(&other.Answers[1])
+		if err := Runs(want, first, other); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
 func TestRunsRefusesTheTwo(t *testing.T) {
 	want := example(t)
 	says(t, "the same step", Runs(want, honest(want, 1, 7), honest(want, 4, 7)), "both runs had a largest step of 7, they must differ")
