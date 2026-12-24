@@ -181,8 +181,8 @@ for i, r in the line, from the oldest, while i < Together and left > 0:
 `16` is `Pool.Positions`. A known token is one of the question or of the answer so far. `Add` refuses a request with
 `ceil((question + length - 1) / 16) > Blocks()`, one with no tokens or no length, and one that is longer than the model has positions. It also refuses an ID that is in the line already, a token the model does not know (below 0, or
 `Vocabulary()` or more: the error names the token, its place in the question and that number), and `Settings` with which nothing
-could run: `Together` or `Threads` below 1, `Rows` below 0. Any of these would fail a step, or never get one, and the others in the
-line would be lost with it.
+could run: `Together` or `Threads` below 1, `Rows` below 0. With two requests of one ID nobody could tell their tokens apart. Any
+of the others would fail a step, or never get one, and the good requests in the line would be lost with it.
 
 **A request can run and hold nothing:** its first block is being filled by another, so it waits. If it is pushed out then, `Stop` must not
 be called, because `Stop` refuses a holder without blocks.
