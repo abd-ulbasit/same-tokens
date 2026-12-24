@@ -79,7 +79,19 @@ func step(t *testing.T, m *Model, rows []Row, threads int) [][]float32 {
 // TestLayerValues compares every part of the last position of every question
 // with what the library computed, in the order the engine makes them, so that
 // the first one that is off names the layer and the part.
-func TestLayerValues(t *testing.T) {
+func TestLayerValues(t *testing.T) { layerValues(t, tinyModel(t)) }
+
+// The fast path gives right sums in another order, so the library's values pass
+// there too. That is why a fault of this kind goes unnoticed without
+// fingerprints.
+func TestBreakRule1LayerValues(t *testing.T) {
+	m := tinyModel(t)
+	m.BreakRule1 = true
+	layerValues(t, m)
+}
+
+func layerValues(t *testing.T, m *Model) {
+	t.Helper()
 	var want struct {
 		Tolerance float64         `json:"tolerance"`
 		Values    []report.Values `json:"values"`
@@ -88,7 +100,6 @@ func TestLayerValues(t *testing.T) {
 	if want.Tolerance != 0.000005 {
 		t.Fatalf("tolerance %g, the PRD says 0.000005", want.Tolerance)
 	}
-	m := tinyModel(t)
 	for q, tokens := range tinyQuestions(t) {
 		position := len(tokens) - 1
 		var lines []report.Values

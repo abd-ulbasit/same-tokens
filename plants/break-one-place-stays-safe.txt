@@ -1,0 +1,7 @@
+# One multiplication of a step does not follow BreakRule1. The fingerprints still
+# change, from the other places.
+file: internal/engine/step.go
+old: m.multiply(l.out, w.summed, w.added, threads)
+new: sums.Multiply(l.out, w.summed, w.added, threads)
+run: go test ./internal/engine -run '^TestBreakRule1ReachesEveryMultiplication$'
+says: --- FAIL: TestBreakRule1ReachesEveryMultiplication

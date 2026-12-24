@@ -22,6 +22,15 @@ import (
 // Model is a loaded model. It is used by one goroutine at a time; Step starts its
 // own.
 type Model struct {
+	// BreakRule1 makes the engine break its own rule on purpose. Rule 1 of
+	// docs/PRD.md says that each sum is added in one order, whatever tokens are
+	// calculated together. With this set, every multiplication goes through
+	// sums.MultiplyFast, where the order depends on the rows that stand beside
+	// a row. So the bits of one request may depend on who else is in the step.
+	// It is here so that the checks have something that they must catch. It is
+	// false unless somebody sets it, and is not to be changed while a step runs.
+	BreakRule1 bool
+
 	sizes    Sizes
 	tokens   []float32 // one stored row per token, also what the scores are made with
 	last     []float32 // weights of the last normalize

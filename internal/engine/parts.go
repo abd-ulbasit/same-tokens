@@ -2,6 +2,16 @@ package engine
 
 import "github.com/abd-ulbasit/same-tokens/internal/sums"
 
+// multiply is the one place that picks the way of a multiplication. Every one in
+// a step comes through here, so BreakRule1 cannot reach some and not others.
+func (m *Model) multiply(weights []float32, in, out [][]float32, threads int) {
+	if m.BreakRule1 {
+		sums.MultiplyFast(weights, in, out, threads)
+		return
+	}
+	sums.Multiply(weights, in, out, threads)
+}
+
 // turn rotates each head of a row of queries or keys by the angles of one
 // position, so that the model knows the order of the words.
 func (m *Model) turn(heads []float32, position int) {
