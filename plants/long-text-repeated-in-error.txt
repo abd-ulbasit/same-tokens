@@ -1,0 +1,5 @@
+file: internal/weights/parts.go
+old: if n == 40 {
+new: if n < 0 {
+run: go test ./internal/weights -run '^TestErrorsAreShort$'
+says: --- FAIL: TestErrorsAreShort

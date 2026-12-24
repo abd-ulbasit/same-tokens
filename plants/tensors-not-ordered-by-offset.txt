@@ -1,0 +1,5 @@
+file: internal/weights/header.go
+old: return cmp.Compare(entries[a].begin, entries[b].begin)
+new: return cmp.Compare(entries[a].begin, entries[a].begin)
+run: go test ./internal/weights -run '^TestKnownNumbers$'
+says: --- FAIL: TestKnownNumbers

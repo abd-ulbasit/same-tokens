@@ -21,11 +21,17 @@ type entry struct {
 // readHeader reads and checks the header of a file that has size bytes of numbers.
 //
 // It reads token by token, not into a struct: a struct keeps the last of two
-// equal names and also takes "DTYPE" for "dtype".
+// equal names and also takes "DTYPE" for "dtype". internal/record and
+// internal/report instead write what they read again and compare the bytes,
+// which cannot work here: another program wrote this header, in its own layout.
 func readHeader(header []byte, size int) (map[string]entry, error) {
 	// The decoder would replace bad bytes in a name without saying so.
 	if !utf8.Valid(header) {
 		return nil, errors.New("it is not valid UTF-8")
+	}
+	// The format says so, and the decoder would pass over spaces before it.
+	if len(header) > 0 && header[0] != '{' {
+		return nil, fmt.Errorf("it begins with %q, want {", header[0])
 	}
 	d := json.NewDecoder(bytes.NewReader(header))
 	d.UseNumber()
@@ -36,7 +42,7 @@ func readHeader(header []byte, size int) (map[string]entry, error) {
 		}
 		e, err := tensor(d, size)
 		if err != nil {
-			return fmt.Errorf("tensor %q: %w", name, err)
+			return fmt.Errorf("tensor %q: %w", short(name), err)
 		}
 		entries[name] = e
 		return nil
@@ -60,10 +66,10 @@ func allUsedOnce(entries map[string]entry, size int) error {
 	for _, name := range names {
 		e := entries[name]
 		if e.begin < next {
-			return fmt.Errorf("tensor %q: begins at byte %d, expected %d: overlap with the tensor before", name, e.begin, next)
+			return fmt.Errorf("tensor %q: begins at byte %d, expected %d: overlap with the tensor before", short(name), e.begin, next)
 		}
 		if e.begin > next {
-			return fmt.Errorf("tensor %q: begins at byte %d, expected %d: a hole before it", name, e.begin, next)
+			return fmt.Errorf("tensor %q: begins at byte %d, expected %d: a hole before it", short(name), e.begin, next)
 		}
 		next = e.end
 	}
