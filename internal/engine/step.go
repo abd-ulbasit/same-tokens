@@ -25,7 +25,15 @@ func (m *Model) Step(rows []Row, threads int) (scores [][]float32, err error) {
 	for n := range m.layers {
 		m.runLayer(rows, n, w, threads)
 	}
-	return m.score(rows, w, threads)
+	if scores, err = m.score(rows, w, threads); err != nil {
+		return nil, err
+	}
+	// Counted here, behind the work: what was not finished is not counted.
+	if len(rows) > 0 {
+		m.Steps++
+		m.Rows += len(rows)
+	}
+	return scores, nil
 }
 
 // embed starts every row as the numbers stored for its token.

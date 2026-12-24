@@ -1,0 +1,10 @@
+# A call is counted when it arrives, also when it is then refused or panics.
+file: internal/engine/step.go
+old:
+|	if err := m.check(rows, threads); err != nil {
+new:
+|	m.Steps++
+|	m.Rows += len(rows)
+|	if err := m.check(rows, threads); err != nil {
+run: go test ./internal/engine -run '^TestStepCountsOnlyWhatItCalculated$'
+says: --- FAIL: TestStepCountsOnlyWhatItCalculated

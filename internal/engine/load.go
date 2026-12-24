@@ -25,11 +25,19 @@ type Model struct {
 	// BreakRule1 makes the engine break its own rule on purpose. Rule 1 of
 	// docs/PRD.md says that each sum is added in one order, whatever tokens are
 	// calculated together. With this set, every multiplication goes through
-	// sums.MultiplyFast, where the order depends on the rows that stand beside
-	// a row. So the bits of one request may depend on who else is in the step.
-	// It is here so that the checks have something that they must catch. It is
-	// false unless somebody sets it, and is not to be changed while a step runs.
+	// sums.MultiplyFast, where that order depends on how many rows are in the
+	// step and on a row's place, not on which rows they are. (For the scores it
+	// is the rows that ask for them.) So the bits of one request may depend on
+	// who else is in the step. It is here so that the checks have something that
+	// they must catch. It is false unless somebody sets it, and is not to be
+	// changed while a step runs.
 	BreakRule1 bool
+	// Steps and Rows are what Step has calculated since Load: the calls, and the
+	// rows in them. A call of no rows, one that is refused and one that panics
+	// are not counted. The engine counts itself because the judge holds these
+	// against the log of steps: an engine that calculates each request in a call
+	// of its own would otherwise look like one that works on several at once.
+	Steps, Rows int
 
 	sizes    Sizes
 	tokens   []float32 // one stored row per token, also what the scores are made with
