@@ -1,0 +1,6 @@
+# The test gives every round all the blocks it could need, so that nothing happens.
+file: internal/schedule/random_test.go
+old: r.blocks = largest + rng.IntN((all-largest)/(1+rng.IntN(4))+1)
+new: r.blocks = all + 0*largest
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: there was no push-out in an answer

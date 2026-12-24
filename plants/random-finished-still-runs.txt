@@ -1,0 +1,9 @@
+# A finished request is still counted as one that runs.
+file: internal/schedule/step.go
+old:
+|		l.running--
+|
+new:
+|
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: requests run, of

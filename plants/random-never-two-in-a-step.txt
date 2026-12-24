@@ -1,0 +1,6 @@
+# The line runs one request at a time, so the counts of TestCountsAreTrue show nothing.
+file: internal/schedule/plan.go
+old: i < l.settings.Together && 
+new: i < 1 && 
+run: go test ./internal/schedule -run '^TestCountsAreTrue$' -args -schedule-seed=1
+says: no step with two requests

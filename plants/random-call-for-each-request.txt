@@ -1,0 +1,19 @@
+# The rows of each request go to engine.Step in a call of their own: the same answers, but nobody was together.
+file: internal/schedule/step.go
+old:
+|	scores, err := l.model.Step(p.rows, l.settings.Threads)
+|	if err != nil {
+|		return nil, nil, fmt.Errorf("a step of %d requests: %w", len(p.parts), err)
+|	}
+new:
+|	var scores [][]float32
+|	for from, i := 0, 0; i < len(p.parts); i++ {
+|		to := from + p.parts[i].Rows
+|		got, err := l.model.Step(p.rows[from:to], l.settings.Threads)
+|		if err != nil {
+|			return nil, nil, err
+|		}
+|		scores, from = append(scores, got...), to
+|	}
+run: go test ./internal/schedule -run '^TestCountsAreTrue$' -args -schedule-seed=1
+says: the engine counted

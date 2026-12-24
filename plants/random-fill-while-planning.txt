@@ -1,0 +1,10 @@
+# Fill before Step: a block is called full as soon as its rows are given out. step still fills it, and the pool refuses that.
+file: internal/schedule/plan.go
+old: p.add(r, n)
+new:
+|p.add(r, n)
+|		if (r.next+n)%size == 0 {
+|			l.pool.Fill(&r.held)
+|		}
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: panic: memory: Fill when nothing is being filled

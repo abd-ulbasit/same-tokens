@@ -9,7 +9,8 @@ import (
 var seed = flag.Uint64("schedule-seed", 0, "the seed of TestSomeRandomLines, 0 for a new one")
 
 // A few random lines, all there from the start. The thorough random test, with
-// arrivals and the log's rules, is TestRandomLine.
+// arrivals and the log's rules, is TestRandomLine; this one also has steps with
+// no limit of rows.
 func TestSomeRandomLines(t *testing.T) {
 	s := *seed
 	if s == 0 {

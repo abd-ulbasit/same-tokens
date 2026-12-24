@@ -1,0 +1,9 @@
+# No token says that the answer has its length.
+file: internal/schedule/step.go
+old:
+|		t.Last = true
+|
+new:
+|
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: has Last false

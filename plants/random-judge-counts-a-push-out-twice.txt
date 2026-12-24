@@ -1,0 +1,6 @@
+# The judge counts more push-outs than there were.
+file: internal/verdict/steps_walk.go
+old: w.seen.Pushed++
+new: w.seen.Pushed += 2
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: the judge works out

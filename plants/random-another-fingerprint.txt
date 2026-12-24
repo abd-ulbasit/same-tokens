@@ -1,0 +1,6 @@
+# The fingerprint a line reports is not that of the scores: nothing but alone shows it.
+file: internal/schedule/step.go
+old: answer.Fingerprint(scores)
+new: answer.Fingerprint(scores[1:])
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: ; alone [
