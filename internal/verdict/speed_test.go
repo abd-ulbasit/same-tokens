@@ -48,6 +48,18 @@ func threeRuns(load float64) []report.Run {
 	return []report.Run{speedRunAt(load), speedRunAt(load), speedRunAt(load)}
 }
 
+// apart gives every run times of its own, as real runs have. The first token's
+// time is no part of a speed.
+func apart(runs []report.Run) []report.Run {
+	for i := range runs {
+		runs[i].Answers = append([]report.Answer(nil), runs[i].Answers...)
+		if len(runs[i].Answers) > 0 && runs[i].Answers[0].First == 1 {
+			runs[i].Answers[0].First = 1 + float64(i)/100
+		}
+	}
+	return runs
+}
+
 // The words are what a person reads and what the design fixes.
 func TestSpeedWords(t *testing.T) {
 	got := fmt.Sprintf("%s|%s|%s", FastEnough, TooSlow, TooBusy)
@@ -89,7 +101,7 @@ func TestSpeed(t *testing.T) {
 		{"the longest time", with(0, slowAt(1, math.MaxFloat64), threeRuns(1)), TooSlow},
 		{"the highest load", threeRuns(math.MaxFloat64), FastEnough},
 	} {
-		got, err := Speed(speedReference16(), c.runs)
+		got, err := Speed(speedReference16(), apart(c.runs))
 		if err != nil || got != c.want {
 			t.Errorf("%s: %q, %v; want %q", c.name, got, err, c.want)
 		}
@@ -129,7 +141,7 @@ func TestSpeedRefuses(t *testing.T) {
 		for i, file := range []string{"speed-001.json: ", "speed-005.json: "} {
 			runs := append(threeRuns(1), threeRuns(1)...)
 			c.spoil(&runs[i*4])
-			got, err := Speed(speedReference16(), runs)
+			got, err := Speed(speedReference16(), apart(runs))
 			says(t, c.name, err, file, c.want)
 			if got != "" {
 				t.Errorf("%s: judged %q although refused", c.name, got)
@@ -156,7 +168,7 @@ func TestSpeedRefusesTheWholeFolder(t *testing.T) {
 		for range n {
 			runs = append(runs, speedRunAt(1))
 		}
-		got, err := Speed(speedReference16(), runs)
+		got, err := Speed(speedReference16(), apart(runs))
 		says(t, "count", err, "runs, they come in threes")
 		if got != "" {
 			t.Errorf("%d runs: judged %q", n, got)
@@ -165,11 +177,11 @@ func TestSpeedRefusesTheWholeFolder(t *testing.T) {
 	// The tiny model has its own reference, and its runs would match it.
 	fewer := speedReference16()
 	fewer.Questions = fewer.Questions[:6]
-	_, err := Speed(fewer, threeRuns(1))
+	_, err := Speed(fewer, apart(threeRuns(1)))
 	says(t, "6 questions", err, "16 questions of 64 tokens, the reference has 6")
 	short := speedReference16()
 	short.Questions[9].Answer = short.Questions[9].Answer[:24]
-	_, err = Speed(short, threeRuns(1))
+	_, err = Speed(short, apart(threeRuns(1)))
 	says(t, "24 tokens", err, "answers of 64 tokens, question 10 of the reference has 24")
 }
 
@@ -181,5 +193,82 @@ func TestSlowest(t *testing.T) {
 	}
 	if name := SpeedFile(0) + " " + SpeedFile(11); name != "speed-001.json speed-012.json" {
 		t.Error(name)
+	}
+}
+
+// One slow answer on a quiet machine decides, whole threes or not: a try that
+// was cut short must not hide it.
+func TestSpeedSlowDecidesWhateverTheCount(t *testing.T) {
+	for _, n := range []int{1, 2, 4, 5} {
+		var runs []report.Run
+		for range n - 1 {
+			runs = append(runs, speedRunAt(1))
+		}
+		got, err := Speed(speedReference16(), apart(append(runs, slowAt(1, 9))))
+		if err != nil || got != TooSlow {
+			t.Errorf("%d runs: %q, %v", n, got, err)
+		}
+		// A busy machine's slow run decides nothing: the count is refused.
+		got, err = Speed(speedReference16(), apart(append(runs, slowAt(4, 9))))
+		says(t, "busy", err, "runs, they come in threes")
+		if got != "" {
+			t.Errorf("%d runs, busy: judged %q", n, got)
+		}
+	}
+}
+
+// Every pair is looked at, not only neighbours.
+func TestSpeedRefusesCopies(t *testing.T) {
+	for _, pair := range [][2]int{{0, 1}, {0, 2}, {1, 2}, {0, 5}, {4, 5}} {
+		runs := apart(append(threeRuns(1), threeRuns(1)...))
+		runs[pair[1]] = runs[pair[0]]
+		got, err := Speed(speedReference16(), runs)
+		says(t, "a copy", err, SpeedFile(pair[0])+" and "+SpeedFile(pair[1])+": every answer took the same time")
+		if got != "" {
+			t.Errorf("%v: judged %q", pair, got)
+		}
+	}
+	// One time of one answer that differs, first or last, makes a run of its own.
+	for _, spoil := range []func(a *report.Answer){
+		func(a *report.Answer) { a.First = 0.5 },
+		func(a *report.Answer) { a.Last = 4 },
+	} {
+		runs := []report.Run{speedRunAt(1), speedRunAt(1), speedRunAt(1)}
+		runs = apart(runs)
+		runs[1] = speedRunAt(1)
+		runs[1].Answers[0] = runs[0].Answers[0]
+		spoil(&runs[1].Answers[9])
+		if got, err := Speed(speedReference16(), runs); err != nil || got != FastEnough {
+			t.Errorf("%q, %v", got, err)
+		}
+	}
+	// A slow quiet run decides even when it was copied.
+	slow := slowAt(1, 9)
+	if got, err := Speed(speedReference16(), []report.Run{slow, slow, slow}); err != nil || got != TooSlow {
+		t.Errorf("a copied slow run: %q, %v", got, err)
+	}
+}
+
+func TestDecided(t *testing.T) {
+	fast := speedRunAt(1) // slowest answer after 5 seconds
+	for _, c := range []struct {
+		name     string
+		decision Decision
+		runs     []report.Run
+		want     int
+	}{
+		// Too slow rests on the slowest quiet run, however old, not on a busy one.
+		{"old quiet", TooSlow, []report.Run{slowAt(1, 9), slowAt(9, 20), fast, fast}, 0},
+		{"the slowest quiet one", TooSlow, []report.Run{slowAt(1, 7), slowAt(9, 20), slowAt(3, 9)}, 2},
+		{"busy one first", TooSlow, []report.Run{slowAt(4, 20), slowAt(1, 7)}, 1},
+		// The others rest on the slowest of the last three.
+		{"busy", TooBusy, []report.Run{slowAt(9, 30), fast, fast, fast, slowAt(9, 7), slowAt(9, 8)}, 5},
+		{"fast", FastEnough, []report.Run{slowAt(9, 30), fast, fast, slowAt(1, 6), fast, fast}, 3},
+		{"the last one", FastEnough, []report.Run{fast, fast, slowAt(1, 6)}, 2},
+		{"a tie, the oldest", FastEnough, []report.Run{fast, slowAt(1, 6), slowAt(1, 6)}, 1},
+	} {
+		if got := Decided(c.decision, c.runs); got != c.want {
+			t.Errorf("%s: run %d, want %d", c.name, got, c.want)
+		}
 	}
 }

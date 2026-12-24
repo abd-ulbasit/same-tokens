@@ -12,6 +12,7 @@ package verdict
 import (
 	"fmt"
 	"math"
+	"slices"
 
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 )
@@ -26,14 +27,18 @@ const (
 	TooBusy    Decision = "too busy to say: take all three again"
 )
 
-// The numbers of the rule. None of them may be changed without the PRD.
+// The two limits of the rule, which the command also prints.
+const (
+	SpeedFloor = 10 // tokens a second; exactly this reaches it
+	BusyLoad   = 4  // a slow answer decides only with a load under this
+)
+
+// The other numbers of the rule. None may be changed without the PRD.
 const (
 	speedQuestions = 16
 	speedTokens    = 64
 	speedThreads   = 1
 	runsPerTry     = 3
-	speedFloor     = 10 // tokens a second; exactly this reaches it
-	busyLoad       = 4  // a slow answer decides only with a load under this
 )
 
 // SpeedFile names the file of runs[i] in the folder of speed runs. Numbers with
@@ -42,15 +47,13 @@ func SpeedFile(i int) string { return fmt.Sprintf("speed-%03d.json", i+1) }
 
 // Speed judges every run there is, the oldest first, so runs[i] is SpeedFile(i).
 // A slow answer on a quiet machine decides for good, however old: a busy machine
-// can only make an answer slower. A pass needs the last three alone. The
-// reference is here so that a fast engine with wrong answers, or a run of
+// can only make an answer slower, and it does not wait for the runs to be whole
+// threes: a try that was cut short must not hide it. A pass needs whole threes
+// and looks at the last three alone. The reference is here so that a fast engine with wrong answers, or a run of
 // another model, is not "fast enough".
 func Speed(want Reference, runs []report.Run) (Decision, error) {
 	if err := speedReference(want); err != nil {
 		return "", err
-	}
-	if len(runs) == 0 || len(runs)%runsPerTry != 0 {
-		return "", fmt.Errorf("%d runs, they come in threes", len(runs))
 	}
 	// All are looked at before any is judged: no verdict from a folder with a bad run.
 	for i, run := range runs {
@@ -59,16 +62,56 @@ func Speed(want Reference, runs []report.Run) (Decision, error) {
 		}
 	}
 	for _, run := range runs {
-		if _, speed := Slowest(run); speed < speedFloor && run.Load < busyLoad {
+		if _, speed := Slowest(run); speed < SpeedFloor && run.Load < BusyLoad {
 			return TooSlow, nil
 		}
 	}
+	if err := copies(runs); err != nil {
+		return "", err
+	}
+	if len(runs) == 0 || len(runs)%runsPerTry != 0 {
+		return "", fmt.Errorf("%d runs, they come in threes", len(runs))
+	}
 	for _, run := range runs[len(runs)-runsPerTry:] {
-		if _, speed := Slowest(run); speed < speedFloor {
+		if _, speed := Slowest(run); speed < SpeedFloor {
 			return TooBusy, nil
 		}
 	}
 	return FastEnough, nil
+}
+
+// copies refuses one run that is there twice: a fast run copied would fill a
+// try, or take the place of a run that was not fast.
+func copies(runs []report.Run) error {
+	for j := range runs {
+		for i := range j {
+			if slices.EqualFunc(runs[i].Answers, runs[j].Answers, sameTimes) {
+				return fmt.Errorf("%s and %s: every answer took the same time to the last bit: one run, copied",
+					SpeedFile(i), SpeedFile(j))
+			}
+		}
+	}
+	return nil
+}
+
+// Decided gives the run that the decision d of Speed rests on: the one with the
+// slowest answer, among the quiet runs for "too slow" and among the last three
+// otherwise. Of two that are as slow, the older.
+func Decided(d Decision, runs []report.Run) int {
+	from := len(runs) - runsPerTry
+	if d == TooSlow {
+		from = 0
+	}
+	decided, slowest := from, math.MaxFloat64
+	for i := from; i < len(runs); i++ {
+		if d == TooSlow && runs[i].Load >= BusyLoad {
+			continue
+		}
+		if _, speed := Slowest(runs[i]); speed < slowest {
+			decided, slowest = i, speed
+		}
+	}
+	return decided
 }
 
 // Slowest gives the question, from 1, whose answer was the slowest of the run,

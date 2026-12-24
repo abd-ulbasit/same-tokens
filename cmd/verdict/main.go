@@ -104,8 +104,16 @@ func runs(want verdict.Reference, firstPath, secondPath string, out io.Writer) (
 	if err := verdict.Runs(want, first, second); err != nil {
 		return notPassed, err
 	}
-	fmt.Fprintf(out, "ok      verdict runs %s %s\n", firstPath, secondPath)
-	return passed, nil
+	return say(out, passed, fmt.Sprintf("ok      verdict runs %s %s", firstPath, secondPath))
+}
+
+// say writes the answer. One that cannot be written was not given: whoever reads
+// the exit code must not take it for passed, nor for judged.
+func say(out io.Writer, code int, line string) (int, error) {
+	if _, err := fmt.Fprintln(out, line); err != nil {
+		return couldNotRun, fmt.Errorf("writing the answer: %w", err)
+	}
+	return code, nil
 }
 
 // speed prints the decision and what it rests on in one line. A run it cannot
@@ -119,19 +127,30 @@ func speed(want verdict.Reference, folder string, out io.Writer) (int, error) {
 	if err != nil {
 		return couldNotRun, fmt.Errorf("judging the speed runs in %s: %w", folder, err)
 	}
+	code := notPassed
+	if decision == verdict.FastEnough {
+		code = passed
+	}
+	return say(out, code, speedLine(decision, all))
+}
+
+func speedLine(decision verdict.Decision, all []report.Run) string {
 	seen := make([]string, len(all))
 	for i, run := range all {
 		question, speed := verdict.Slowest(run)
-		// Cut, not rounded: 9.999 must not be shown as 10.00.
-		seen[i] = fmt.Sprintf("%s load %g, slowest question %d at %.2f tokens a second",
-			verdict.SpeedFile(i), run.Load, question, math.Floor(speed*100)/100)
+		seen[i] = fmt.Sprintf("%s load %g, slowest question %d at %s tokens a second",
+			verdict.SpeedFile(i), run.Load, question, shown(speed))
 	}
-	fmt.Fprintf(out, "%s: %s\n", decision, strings.Join(seen, "; "))
-	if decision != verdict.FastEnough {
-		return notPassed, nil
-	}
-	return passed, nil
+	i := verdict.Decided(decision, all)
+	question, speed := verdict.Slowest(all[i])
+	return fmt.Sprintf("%s: decided by %s, question %d at %s tokens a second under load %g "+
+		"(limits: %d tokens a second, load %d); all runs: %s",
+		decision, verdict.SpeedFile(i), question, shown(speed), all[i].Load,
+		verdict.SpeedFloor, verdict.BusyLoad, strings.Join(seen, "; "))
 }
+
+// shown cuts a speed, not rounds it: 9.999 must not be shown as 10.00.
+func shown(speed float64) string { return fmt.Sprintf("%.2f", math.Floor(speed*100)/100) }
 
 // speedRuns reads every file of the folder, in the order of their names. All of
 // them must be runs, numbered from 001 with no gap: a run that is passed over,

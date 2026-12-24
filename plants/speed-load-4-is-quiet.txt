@@ -1,6 +1,6 @@
 # The PRD says under 4: a load of exactly 4 is not.
 file: internal/verdict/speed.go
-old: run.Load < busyLoad
-new: run.Load <= busyLoad
+old: run.Load < BusyLoad
+new: run.Load <= BusyLoad
 run: go test ./internal/verdict -run '^TestSpeed$'
 says: --- FAIL: TestSpeed
