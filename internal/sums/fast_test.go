@@ -75,10 +75,10 @@ func TestMultiplyFastNear(t *testing.T) {
 }
 
 // This is what rule 1 forbids, and what MultiplyFast is for: the bits of one row's
-// result depend on who is beside it. The same row, with the same weights, gives
-// other bits when three more rows make a group of four with it than when it is
-// left over. A group is four rows in the order of in: 0 to 3, 4 to 7, and so on.
-func TestMultiplyFastBitsOfARowDependOnWhoIsBesideIt(t *testing.T) {
+// result depend on how many rows are served with it. The same row, with the same
+// weights, gives other bits when three more rows make a group of four with it than
+// when it is left over. Which rows they are does not matter. A group is four rows in the order of in: 0 to 3, 4 to 7, and so on.
+func TestMultiplyFastBitsOfARowDependOnHowManyRowsThereAre(t *testing.T) {
 	r := random(t)
 	const width, outputs = 64, 200
 	weights := numbers(r, outputs*width)
