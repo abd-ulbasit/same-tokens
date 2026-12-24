@@ -1,0 +1,22 @@
+# Old numbers in a block made a wrong engine right by luck.
+file: internal/memory/memory.go
+old:
+|		b.numbers, p.free = p.free[last], p.free[:last]
+|	} else {
+|		b.numbers = make([]float32, p.Layers*p.Positions*2*p.Width)
+|	}
+|	nan := float32(math.NaN())
+|	for i := range b.numbers {
+|		b.numbers[i] = nan
+|	}
+new:
+|		b.numbers, p.free = p.free[last], p.free[:last]
+|	} else {
+|		b.numbers = make([]float32, p.Layers*p.Positions*2*p.Width)
+|		nan := float32(math.NaN())
+|		for i := range b.numbers {
+|			b.numbers[i] = nan
+|		}
+|	}
+run: go test ./internal/memory -run '^TestTakeGivesOnlyNaNOnReuse$'
+says: --- FAIL: TestTakeGivesOnlyNaNOnReuse

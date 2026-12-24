@@ -1,0 +1,12 @@
+# Looking back adds the values from the last position to the first.
+file: internal/engine/parts.go
+old:
+|		for at, share := range shares {
+|
+new:
+|		for i := range shares {
+|			at := len(shares) - 1 - i
+|			share := shares[at]
+|
+run: go test ./internal/engine -run '^TestLookBackAddsInOrderOfPosition$'
+says: --- FAIL: TestLookBackAddsInOrderOfPosition

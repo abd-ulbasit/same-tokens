@@ -1,0 +1,10 @@
+# The turn goes the other way.
+file: internal/sums/parts.go
+old:
+|		row[i] = float32(a*cos[i]) - float32(b*sin[i])
+|		row[i+half] = float32(b*cos[i]) + float32(a*sin[i])
+new:
+|		row[i] = float32(a*cos[i]) + float32(b*sin[i])
+|		row[i+half] = float32(b*cos[i]) - float32(a*sin[i])
+run: go test ./internal/sums -run '^TestRotate$'
+says: --- FAIL: TestRotate

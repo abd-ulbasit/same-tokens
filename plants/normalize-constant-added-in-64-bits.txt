@@ -1,0 +1,6 @@
+# The constant is added to the mean in 64 bits, which skips one rounding.
+file: internal/sums/parts.go
+old: float64(mean + small)
+new: float64(mean) + float64(small)
+run: go test ./internal/sums -run '^TestNormalizeOrder$'
+says: --- FAIL: TestNormalizeOrder
