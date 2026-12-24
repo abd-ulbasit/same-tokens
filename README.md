@@ -51,9 +51,10 @@ make gate      # are the results complete, and the ones milestone 1 asks for?
 Your numbers replace those in `results/mac` or `results/runner`. `git diff 'results/*.txt'` shows what changed, and
 `git checkout results` brings ours back. `make tables` takes the speed out of a table until `make speed` has run.
 
-Expect small differences. Who is calculated together with whom depends on timing, so the rows "together" and "too little
-memory" move a little from run to run, and so does the speed. When we [measured a second time](docs/evidence/milestone-1-fresh-clone.txt)
-on the same Mac, 21 and 20 became 20 and 21, and every answer of the other rows was the same. A row that says `REFUSED` has its reason below it, and the command ends with an error. Leave the
+Who is calculated together with whom depends on timing. So expect the counts of "together" and "too little memory" to move a
+little, and the speed too. Which answers change moves more: when we
+[measured a second time](docs/evidence/milestone-1-fresh-clone.txt) on the same Mac, 10 and 15 of the 48 answers asked
+together, and 22 of those with too little memory, had other tokens than before. Every answer of the other rows was the same. A row that says `REFUSED` has its reason below it, and the command ends with an error. Leave the
 lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all
 on GitHub's machine.
 
@@ -83,8 +84,9 @@ go build -o .cache/bin/ ./cmd/sametokens ./cmd/fakeserver
   .cache/bin/fakeserver -lie wrong-middle -state .cache/fake -np 8 --port '{port}' -c '{memory}' -ub '{limit}'
 ```
 
-The table must show 1 changed answer, at position 64, in both rows "together". With `-lie never-combines` and another name
-after `-o`, those rows must be `REFUSED`: that server takes the requests one by one. `.cache/bin/fakeserver -list` names all lies.
+The table must show 1 changed answer, at position 64, in both rows "together" and in "too little memory". With
+`-lie never-combines` and another name after `-o`, those three rows must be `REFUSED`, and the command ends with an error:
+that server takes the requests one by one. `.cache/bin/fakeserver -list` names all lies.
 
 ## Everything else
 
