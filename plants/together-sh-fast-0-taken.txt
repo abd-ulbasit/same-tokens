@@ -1,0 +1,6 @@
+# The fast run must differ.
+file: scripts/together.sh
+old: elif ((status != 1)); then
+new: elif ((status > 1)); then
+run: scripts/together-test.sh fast
+says: FAIL    the judge's 0 for the fast run is not passed

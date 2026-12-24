@@ -1,0 +1,6 @@
+# Settings from outside do not reach the build or the engine.
+file: scripts/together.sh
+old: unset GOMAXPROCS GOGC GOMEMLIMIT GODEBUG GOFLAGS GOOS GOARCH GOAMD64 GOARM64 GOEXPERIMENT
+new: :
+run: scripts/together-test.sh start
+says: FAIL    settings from outside reach neither the build nor the engine

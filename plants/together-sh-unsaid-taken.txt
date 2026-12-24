@@ -1,0 +1,6 @@
+# The fast run's file must say that it broke rule 1.
+file: scripts/together.sh
+old: elif ! grep -qxF 'path: the one that breaks rule 1 on purpose' "$work/fast.txt"; then
+new: elif false; then
+run: scripts/together-test.sh fast
+says: FAIL    a fast run that does not say it broke rule 1 is not passed

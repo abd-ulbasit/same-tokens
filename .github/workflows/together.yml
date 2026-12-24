@@ -1,0 +1,77 @@
+# make together: does many requests at once leave every bit as it is, and is the fast path that breaks rule 1
+# caught, on another processor too? All four runs are made on this one machine.
+name: together
+
+on:
+  workflow_dispatch:
+  # Only what the four runs or their judge are made of, as in engine.yml. Tests change neither.
+  pull_request:
+    paths:
+      - cmd/engine/**
+      - cmd/verdict/**
+      - internal/answer/**
+      - internal/engine/**
+      - internal/memory/**
+      - internal/report/**
+      - internal/schedule/**
+      - internal/sums/**
+      - internal/verdict/**
+      - internal/weights/**
+      - "!**/*_test.go"
+      - reference/tokens.json
+      - reference/values.json
+      - go.mod
+      - Makefile
+      - scripts/together.sh
+      - .github/workflows/together.yml
+
+permissions:
+  contents: read
+
+# A new push to a pull request ends the run of the push before it.
+concurrency:
+  group: together-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  together:
+    runs-on: ubuntu-latest
+    # A guess: nobody has timed a runner. After three runs the limit is set to three times what they took.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # There is no go.sum: the module has no dependencies.
+          cache-dependency-path: go.mod
+      # The same path and key as in engine.yml, so that the two share the model.
+      - id: model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hf
+          # reference.py names the model commit.
+          key: model-${{ hashFiles('reference/reference.py') }}
+          restore-keys: model-
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.model.outputs.cache-hit != 'true'
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      - if: steps.model.outputs.cache-hit != 'true'
+        run: make reference
+      # Not in .cache/together, which make together empties.
+      - run: mkdir -p .cache && lscpu | tee .cache/lscpu.txt
+      - run: make together
+      # Also after a run that did not pass: the files say where it parted.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: together-runs
+          path: |
+            .cache/lscpu.txt
+            .cache/together/*.json
+          # .cache is a hidden folder.
+          include-hidden-files: true

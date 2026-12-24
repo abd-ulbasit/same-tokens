@@ -1,0 +1,6 @@
+# The fourth run is on the fast path.
+file: scripts/together.sh
+old: answer fast "${together[@]}" -break-rule-1
+new: answer fast "${together[@]}"
+run: scripts/together-test.sh passes
+says: FAIL    an honest engine passes

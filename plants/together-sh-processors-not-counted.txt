@@ -1,0 +1,6 @@
+# Fewer than 4 processors are told at the start.
+file: scripts/together.sh
+old: ((processors >= 4))
+new: ((processors >= 1))
+run: scripts/together-test.sh start
+says: FAIL    a machine with too few processors is told at the start

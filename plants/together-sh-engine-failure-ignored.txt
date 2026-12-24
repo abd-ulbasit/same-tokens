@@ -1,0 +1,6 @@
+# A run that fails stops it.
+file: scripts/together.sh
+old: answer again -piece 7 -threads 2 || stop
+new: answer again -piece 7 -threads 2 || true
+run: scripts/together-test.sh broken
+says: FAIL    an engine that fails in run 2 ends with 2

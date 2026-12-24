@@ -1,0 +1,6 @@
+# Any other exit code of the judge is 2.
+file: scripts/together.sh
+old: ((status <= 2)) || status=2
+new: :
+run: scripts/together-test.sh safe
+says: FAIL    a judge that ends with another code gives 2

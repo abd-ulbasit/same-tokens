@@ -1,4 +1,4 @@
-# A speed run is on 1 thread and reads the question whole.
+# A speed run is on 1 thread and takes as many rows a step as fit.
 file: scripts/engine-speed.sh
 old: speed-$number.json" 1 0
 new: speed-$number.json" 4 7

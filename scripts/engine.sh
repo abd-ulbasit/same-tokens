@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The checks of our engine with the real model, which decide whether milestone 2 is done.
-# Usage: engine.sh check   two runs, whole on 1 thread and in pieces of 7 on 4 threads, then the judge, then
-#                          the first run against the fingerprints kept in reference/fingerprints.json
+# Usage: engine.sh check   two runs, as many rows as fit into a step on 1 thread and in pieces of 7
+#                          on 4 threads, then the judge, then the first run against the fingerprints
+#                          kept in reference/fingerprints.json
 #        engine.sh speed   speed runs on 1 thread in docs/evidence/engine-speed, then the PRD's rule
 #                          (engine-speed.sh)
 #
@@ -44,7 +45,7 @@ fi
 lock=.cache/engine.lock
 mkdir -p .cache || stop "making .cache failed"
 mkdir "$lock" 2>/dev/null ||
-  stop "$lock is there: another 'make engine' or 'make engine-speed' is running. If none is, remove that folder."
+  stop "$lock is there: a 'make engine', 'make engine-speed' or 'make together' is running. If none is, remove that folder."
 trap 'rmdir "$lock"' EXIT
 # The trap waits for the program in front to end, so the lock is not given up while an engine still runs.
 trap 'exit 2' INT TERM HUP
@@ -87,8 +88,8 @@ judged() {
 }
 
 if [[ $what == check ]]; then
-  echo "== whole questions on 1 thread"
-  answer "$work/whole.json" 1 0 || stop "the engine failed in the first run, whole on 1 thread"
+  echo "== as many rows as fit into a step, on 1 thread"
+  answer "$work/whole.json" 1 0 || stop "the engine failed in the first run, on 1 thread"
   echo "== pieces of 7 on 4 threads"
   answer "$work/pieces.json" 4 7 || stop "the engine failed in the second run, in pieces of 7 on 4 threads"
   status=0
