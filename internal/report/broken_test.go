@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 	"testing/iotest"
@@ -67,6 +68,29 @@ func TestReadAskRefuses(t *testing.T) {
 		{"two values", "]}\n", "]}\n[]", "line 8: invalid character"},
 		{"text for a number", `[19556]`, `["19556"]`, "line 3: json"},
 	})
+}
+
+// Nothing of a file that is refused may be used.
+func TestNothingIsReturnedWithAnError(t *testing.T) {
+	run, ask := string(writtenRun(t, fullRun())), string(writtenAsk(t, fullAsk()))
+	for _, text := range []string{
+		strings.Replace(run, print1, "x", 1),       // a bad text
+		strings.Replace(run, `[9,0]`, `[9, 0]`, 1), // another layout
+		strings.Replace(run, `"load":1.25`, `"load":"x"`, 1),
+	} {
+		if r, err := ReadRun(strings.NewReader(text)); err == nil || !reflect.DeepEqual(r, Run{}) {
+			t.Errorf("got %+v, %v", r, err)
+		}
+	}
+	for _, text := range []string{
+		strings.Replace(ask, `[19556]`, `[19556 ]`, 1),
+		strings.Replace(ask, `"watch":[`, `"watch":1,[`, 1),
+		strings.Replace(ask, `[1,2]`, `[1,"2"]`, 1),
+	} {
+		if a, err := ReadAsk(strings.NewReader(text)); err == nil || !reflect.DeepEqual(a, Ask{}) {
+			t.Errorf("got %+v, %v", a, err)
+		}
+	}
 }
 
 // A long line is not repeated whole in the error.

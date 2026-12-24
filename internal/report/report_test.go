@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"math"
+	"math/rand/v2"
 	"reflect"
 	"slices"
 	"strings"
@@ -18,7 +19,8 @@ const (
 // hard are the numbers most likely to come back changed.
 var hard = []float32{
 	0, float32(math.Copysign(0, -1)), math.SmallestNonzeroFloat32, -math.SmallestNonzeroFloat32,
-	math.MaxFloat32, -math.MaxFloat32, 0x1p-126, 1.0 / 3, 0x1.fffffep-1, 16777217, 1e21, 1e-7,
+	math.MaxFloat32, -math.MaxFloat32, 0x1p-126, -1.32153555e-05, // needs 9 digits
+	1.0 / 3, 0x1.fffffep-1, 16777217, 1e21, 1e-7,
 }
 
 func fullRun() Run {
@@ -121,6 +123,41 @@ func TestNumbersComeBackBitForBit(t *testing.T) {
 	}
 	if got.Load != r.Load || got.Answers[0].First != r.Answers[0].First {
 		t.Errorf("seconds: %v %v", got.Load, got.Answers[0].First)
+	}
+}
+
+// Few float32 need all nine digits, so chosen numbers are not enough.
+func TestRandomNumbersComeBackBitForBit(t *testing.T) {
+	seed := rand.Uint64()
+	t.Logf("seed %d", seed)
+	random := rand.New(rand.NewPCG(seed, 0))
+	var want []uint32
+	var numbers []float32
+	for len(want) < 20000 {
+		bits := random.Uint32()
+		if x := math.Float32frombits(bits); finite(float64(x)) {
+			want, numbers = append(want, bits), append(numbers, x)
+		}
+	}
+	r := fullRun()
+	r.Values[0].Numbers = numbers
+	got, err := ReadRun(bytes.NewReader(writtenRun(t, r)))
+	if err != nil || len(got.Values[0].Numbers) != len(want) {
+		t.Fatalf("seed %d: %v", seed, err)
+	}
+	for i, x := range got.Values[0].Numbers {
+		if math.Float32bits(x) != want[i] {
+			t.Fatalf("seed %d: number %d: wrote bits %08x, read %08x", seed, i, want[i], math.Float32bits(x))
+		}
+	}
+}
+
+// Other packages go by these names and this order.
+func TestParts(t *testing.T) {
+	want := []string{"embed", "normalize 1", "query", "key", "value", "attention",
+		"normalize 2", "think", "layer", "normalize 3", "scores"}
+	if !slices.Equal(Parts, want) {
+		t.Errorf("Parts is %q", Parts)
 	}
 }
 

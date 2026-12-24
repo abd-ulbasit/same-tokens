@@ -9,10 +9,12 @@
 // Reading accepts exactly what writing writes, so an unknown, missing, doubled
 // or differently spelled key, null and any other layout are errors. Beyond that
 // form it checks each text by itself: a sha256 is 64 lower-case hex digits, a
-// fingerprint 16, and a part is one of Parts. It does not hold one value against
-// another, or against what was asked: how many answers, tokens, fingerprints or
-// numbers there are, and whether a number is in range, is for whoever uses the
-// file. For a run that is package verdict, which judges.
+// fingerprint 16, and a part is one of Parts.
+//
+// Ranges and counts are NOT checked here: a last of 0 or below, a first after
+// last, a negative load, a question 0, a negative position or token, token and
+// fingerprint lists of different length, a wrong number of answers. For a run,
+// package verdict, which judges, must check them. For an ask, cmd/engine must.
 package report
 
 // Parts are the compared parts, in the order they are made. "embed", "normalize 3" and "scores" stand outside the layers.
