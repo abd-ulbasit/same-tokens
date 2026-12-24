@@ -1,0 +1,11 @@
+# The squares of the normalize are added one after another, not as Dot adds.
+file: internal/sums/parts.go
+old: mean := float32(Dot(row, row) / float32(len(row)))
+new:
+|var squares float32
+|	for _, v := range row {
+|		squares += float32(v * v)
+|	}
+|	mean := float32(squares / float32(len(row)))
+run: go test ./internal/sums -run '^TestNormalizeOrder$'
+says: --- FAIL: TestNormalizeOrder

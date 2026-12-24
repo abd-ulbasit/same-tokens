@@ -1,0 +1,8 @@
+# With more than one thread each sum is made in two parts, added at the end.
+file: internal/sums/multiply.go
+old: out[r][i] = Dot(row, in[r])
+new:
+|m := min(threads-1, 1) * 8 * (width / 16)
+|					out[r][i] = Dot(row[:m], in[r][:m]) + Dot(row[m:], in[r][m:])
+run: go test ./internal/sums -run '^TestMultiplySameBits$'
+says: --- FAIL: TestMultiplySameBits

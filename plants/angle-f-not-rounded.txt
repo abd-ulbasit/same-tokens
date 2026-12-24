@@ -1,0 +1,6 @@
+# f keeps 64 bits, and those differ between processors.
+file: internal/sums/parts.go
+old: f := float32(math.Pow(base, -float64(i)/float64(half)))
+new: f := math.Pow(base, -float64(i)/float64(half))
+run: go test ./internal/sums -run '^TestAnglesRoundsF$'
+says: --- FAIL: TestAnglesRoundsF

@@ -1,0 +1,12 @@
+# The pairs are numbers next to each other, not i and i+half.
+file: internal/sums/parts.go
+old:
+|		a, b := row[i], row[i+half]
+|		row[i] = float32(a*cos[i]) - float32(b*sin[i])
+|		row[i+half] = float32(b*cos[i]) + float32(a*sin[i])
+new:
+|		a, b := row[2*i], row[2*i+1]
+|		row[2*i] = float32(a*cos[i]) - float32(b*sin[i])
+|		row[2*i+1] = float32(b*cos[i]) + float32(a*sin[i])
+run: go test ./internal/sums -run '^TestRotate$'
+says: --- FAIL: TestRotate

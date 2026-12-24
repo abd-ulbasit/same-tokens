@@ -1,0 +1,6 @@
+# Every position one too high: position 0 would turn.
+file: internal/sums/parts.go
+old: angle := float64(p) * float64(f)
+new: angle := float64(p+1) * float64(f)
+run: go test ./internal/sums -run '^TestAngles$'
+says: --- FAIL: TestAngles
