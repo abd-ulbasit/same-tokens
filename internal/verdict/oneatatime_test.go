@@ -15,12 +15,12 @@ func TestRunsAndSpeedRefuseOtherKindsOfRun(t *testing.T) {
 		spoil      func(*report.Run)
 	}{
 		{"broke rule 1", `it says broken "rule 1"`, func(r *report.Run) { r.Broken = "rule 1" }},
-		{"together", "1 requests together", func(r *report.Run) { r.Together = 1 }},
+		{"together", `it says broken "" and 1 requests together`, func(r *report.Run) { r.Together = 1 }},
 	} {
 		for i, which := range []string{"first run: ", "second run: "} {
 			runs := []report.Run{honest(want, 1, 7), honest(want, 4, 3)}
 			c.spoil(&runs[i])
-			says(t, c.name, Runs(want, runs[0], runs[1]), which, c.says)
+			says(t, c.name, Runs(want, runs[0], runs[1]), which+c.says)
 		}
 		speed := apart(threeRuns(1))
 		c.spoil(&speed[1])
