@@ -33,11 +33,12 @@ func Processors(kept, run report.Run) (Compared, error) {
 	if err := sameShape(kept, run); err != nil {
 		return Compared{}, err
 	}
-	lines, layer, err := firstOtherBits(kept.Values, run.Values)
+	layer, err := firstOtherBits(kept.Values, run.Values)
 	if err != nil {
 		return Compared{}, err
 	}
-	compared := Compared{Lines: lines, Layer: layer}
+	// Without an error both have the same lines, or one has none.
+	compared := Compared{Lines: min(len(kept.Values), len(run.Values)), Layer: layer}
 	for q, a := range kept.Answers {
 		compared.add(q+1, a, run.Answers[q])
 	}
@@ -111,22 +112,23 @@ func full(a report.Answer, length int) error {
 
 // firstOtherBits looks at all lines, also after it has found one, so that
 // whether two runs are refused does not depend on where their bits differ.
-func firstOtherBits(kept, got []report.Values) (lines int, first string, err error) {
+func firstOtherBits(kept, got []report.Values) (string, error) {
 	if len(kept) == 0 || len(got) == 0 {
-		return 0, "", nil
+		return "", nil
 	}
 	if len(got) != len(kept) {
-		return 0, "", fmt.Errorf("%d lines of layer values, the kept run has %d", len(got), len(kept))
+		return "", fmt.Errorf("%d lines of layer values, the kept run has %d", len(got), len(kept))
 	}
+	first := ""
 	for i, k := range kept {
 		g := got[i]
 		if name(g) != name(k) || g.Every != k.Every || len(g.Numbers) != len(k.Numbers) {
-			return 0, "", fmt.Errorf("layer values line %d: %s with %d numbers, every %d; the kept run has %s with %d, every %d",
+			return "", fmt.Errorf("layer values line %d: %s with %d numbers, every %d; the kept run has %s with %d, every %d",
 				i+1, name(g), len(g.Numbers), g.Every, name(k), len(k.Numbers), k.Every)
 		}
 		if err := sameRow(k, g); err != nil && first == "" {
 			first = name(k) + ": " + err.Error()
 		}
 	}
-	return len(kept), first, nil
+	return first, nil
 }
