@@ -1,0 +1,6 @@
+# The command: the name is given by a rename, which replaces a run that is there.
+file: cmd/engine/out.go
+old: os.Link(temp.Name(), path)
+new: os.Rename(temp.Name(), path)
+run: go test ./cmd/engine -run '^TestKeepDoesNotReplace$'
+says: --- FAIL: TestKeepDoesNotReplace

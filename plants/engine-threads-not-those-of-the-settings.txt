@@ -1,0 +1,6 @@
+# The command: Step is given 1 thread and the file says what the flag said.
+file: cmd/engine/run.go
+old: Threads: o.threads,
+new: Threads: 1,
+run: go test ./cmd/engine -run '^TestTinyQuestions$'
+says: --- FAIL: TestTinyQuestions
