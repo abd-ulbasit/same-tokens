@@ -18,8 +18,9 @@ const (
 	sentSHA256      = "443357626598a2e34f993aad379c623a47552d0595f748bdc4b3f6a4ea6e6867"
 
 	// The model files, as scripts/get-llama.sh pins them.
-	q8SHA256  = "d10e0fc0c7a6a36f6014b27b31a254d84ca2bfc5ce47d1714f55c939c6ef1809"
-	f16SHA256 = "cc9da17fe7f77d4a5dcab73ac30e07cf2ee5cfa26da83fac1edcd2db4470e2bd"
+	q8SHA256    = "d10e0fc0c7a6a36f6014b27b31a254d84ca2bfc5ce47d1714f55c939c6ef1809"
+	f16SHA256   = "cc9da17fe7f77d4a5dcab73ac30e07cf2ee5cfa26da83fac1edcd2db4470e2bd"
+	largeSHA256 = "b19cac80a78022eb7a563c4b2a1ad4ada57f7f49fae94109b8759d649e63e742"
 
 	questions = 48
 	length    = 128
@@ -45,14 +46,6 @@ func command(model string) []string {
 		"-np", "8", "-kvu", "-ub", "{limit}", "--metrics", "--port", "{port}", "-c", "{memory}"}
 }
 
-// modelName is what follows -m, or "" when nothing does.
-func modelName(c []string) string {
-	if i := slices.Index(c, "-m"); i >= 0 && i+1 < len(c) {
-		return c[i+1]
-	}
-	return ""
-}
-
 // madeAsDesigned holds one file of a folder to all that is fixed in advance.
 func madeAsDesigned(r result, folder string, cuts []int, p *problems) {
 	madeWith(r, folder, p)
@@ -68,12 +61,11 @@ func madeAsDesigned(r result, folder string, cuts []int, p *problems) {
 	recordSettings(r, p)
 }
 
-// madeWith is the command and the files. Only the larger model may have a name
-// of its own, and it must be neither of the small ones.
+// madeWith is the command and the files.
 func madeWith(r result, folder string, p *problems) {
 	model, sum := r.format+".gguf", modelSums[r.format]
 	if folder == "larger" {
-		model, sum = modelName(r.head.Command), ""
+		model, sum = "large.gguf", largeSHA256
 	}
 	if want := command(model); !slices.Equal(r.head.Command, want) {
 		p.add("%s: the command is\n    %s\n  and must be\n    %s", r.path,
@@ -92,10 +84,8 @@ func madeWith(r result, folder string, p *problems) {
 	switch {
 	case len(sums) != 1:
 		p.add("%s: the list of files holds the model %q %d times, want once", r.path, model, len(sums))
-	case sum != "" && sums[0] != sum:
+	case sums[0] != sum:
 		p.add("%s: the model has sha256 %q, scripts/get-llama.sh makes %s", r.path, sums[0], sum)
-	case sum == "" && (sums[0] == "" || sums[0] == q8SHA256 || sums[0] == f16SHA256):
-		p.add("%s: the larger model has sha256 %q, which is empty or that of a small model", r.path, sums[0])
 	}
 	if programs == 0 {
 		p.add("%s: the list of files does not hold %s", r.path, program)

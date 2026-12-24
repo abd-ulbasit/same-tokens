@@ -27,6 +27,7 @@ const (
 	designSum = "3b6b835e88d97eaaaed643534f3b2eb4666ecd68f4782d9acc28e9b978b6d79d"
 	q8Sum     = "d10e0fc0c7a6a36f6014b27b31a254d84ca2bfc5ce47d1714f55c939c6ef1809"
 	f16Sum    = "cc9da17fe7f77d4a5dcab73ac30e07cf2ee5cfa26da83fac1edcd2db4470e2bd"
+	largeSum  = "b19cac80a78022eb7a563c4b2a1ad4ada57f7f49fae94109b8759d649e63e742"
 )
 
 func designCommand(model string) []string {
@@ -60,7 +61,7 @@ func tokens(q int) []int {
 // honestHead: the runner is linux, and its two formats ran on two processors.
 func honestHead(folder, format string) record.Head {
 	model := format + ".gguf"
-	sum := map[string]string{"q8_0": q8Sum, "f16": f16Sum, "large": "ffff"}
+	sum := map[string]string{"q8_0": q8Sum, "f16": f16Sum, "large": largeSum}
 	if folder == "larger" {
 		model = "large.gguf"
 	}

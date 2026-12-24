@@ -59,6 +59,14 @@ func said(h record.Head, value func(record.Server) string) []string {
 	return slices.Compact(all)
 }
 
+// modelName is what follows -m, or "" when nothing does.
+func modelName(c []string) string {
+	if i := slices.Index(c, "-m"); i >= 0 && i+1 < len(c) {
+		return c[i+1]
+	}
+	return ""
+}
+
 // serverFiles are the program and its libraries: all files but the model.
 func serverFiles(h record.Head) []record.File {
 	model := modelName(h.Command)
