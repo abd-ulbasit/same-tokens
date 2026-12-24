@@ -1,0 +1,22 @@
+Server build: 13647 (00756dea4) with GNU 11.4.0 for Linux x86_64
+Command: llama-server -lv 4 -m q8_0.gguf --device none -ngl 0 -t 4 -np 8 -kvu -ub {limit} --metrics --port {port} -c {memory}
+Processor: Intel(R) Xeon(R) 6973P-C
+Largest step: 512 tokens (server's log)
+
+48 questions, 128 tokens each           changed       changed at    requests per step    pushed out
+alone, again                            0 of 48       -             -                    0
+together, run 1                         27 of 48      1 to 70       7.8                  0
+together, run 2                         27 of 48      1 to 70       7.8                  0
+too little memory                       22 of 48      3 to 121      -                    39
+finished by a new request, cut 32       9 of 48       33 to 59      -                    0
+finished by a new request, cut 64       6 of 48       65 to 83      -                    0
+finished by a new request, cut 96       3 of 48       105 to 120    -                    0
+killed, cut 32                          9 of 48       33 to 59      -                    0
+killed, cut 64                          6 of 48       65 to 83      -                    0
+killed, cut 96                          3 of 48       105 to 120    -                    0
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.

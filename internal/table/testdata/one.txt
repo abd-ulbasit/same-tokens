@@ -14,6 +14,7 @@ finished by a new request, cut 2        0 of 3        -             -           
 killed, cut 1                           0 of 3        -             -                    0
 killed, cut 2                           0 of 3        -             -                    0
 speed with 1 token per step: normal is 3.10 times as fast (2.80 to 3.30)
+    The range is rounded outwards. Other work changes a speed: the load before each round is in the speed file.
 
 Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
 have the count inside each event, and that does not show other traffic.

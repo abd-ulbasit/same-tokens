@@ -12,7 +12,7 @@ TOOL := $(UV) --only-group check
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-go check-shell check-affected check-tables check-python check-text check-tokens ## all the cheap checks (no model, no cluster)
+check: check-go check-shell check-affected check-tables check-python check-text check-tokens gate ## all the cheap checks (no model, no cluster)
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -71,6 +71,6 @@ tables: ## make the four tables with llama.cpp, in results/mac or results/runner
 speed: ## measure the price of one token per step; run nothing else (needs make models)
 	scripts/llama-tables.sh speed
 
-larger: ## fetch SmolLM2-1.7B (3.4 GB) and make its table in results/larger, about 80 minutes on the runner
+larger: ## fetch SmolLM2-1.7B (3.4 GB) and make its table in results/larger, about 30 minutes on the runner
 	scripts/get-llama.sh larger
 	scripts/llama-tables.sh larger

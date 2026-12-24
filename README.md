@@ -4,28 +4,82 @@ Ask a language model the same question twice with randomness turned off. On a sh
 answer? This project asks when a model server's answer changes although the question did not, and aims to build a
 small engine whose answer never does. The plan is in [docs/PRD.md](docs/PRD.md).
 
-**Status: being built, nothing to use yet.** There is no tool and no engine.
+**Status: the tool works, the engine does not exist yet.** That is milestone 1 of 5.
 
-## What works today
+## What we found
 
-A test bed, run from this folder. It needs `make`, `git`, [Go](https://go.dev/dl/) 1.26 and [uv](https://docs.astral.sh/uv/).
-`make check` and `make reference` run on an Apple silicon Mac or x86-64 Linux only. The lock file makes uv refuse
-other platforms.
+`sametokens` starts a model server, asks it 48 questions in five situations, and counts the answers that change, token by
+token. This is [llama.cpp](https://github.com/ggml-org/llama.cpp) b13647 at temperature 0 with an 8-bit file of a small
+model, on an Apple M1 Pro. The numbers come from [these](results/mac/q8_0-normal.txt) [two](results/mac/q8_0-one.txt) tables:
+
+| Situation | Changed answers, up to 512 tokens calculated at once | One token at a time |
+|---|---|---|
+| Asked again, nobody else asking | 0 of 48 | 0 of 48 |
+| Asked together with seven others, twice | **21 and 20 of 48** | 0 and 0 of 48 |
+| Together, with too little memory for all | **20 of 48** | 0 of 48 |
+| Cut off after 32, 64 or 96 tokens, the rest asked as a new request | **8, 8 and 3 of 48** | 0, 0 and 0 of 48 |
+| The server killed after 32, 64 or 96 tokens, the rest asked of a new server | **8, 8 and 3 of 48** | 0, 0 and 0 of 48 |
+
+- **The kill is not to blame.** The same answers change when nothing is killed. Read one token at a time, the same new
+  requests changed nothing. So what matters here is reading the first part again in one go.
+- **Safety has a price.** One token at a time changed nothing, but with eight people asking the normal setting was 3.79 times
+  as fast (3.61 to 4.28, on a Mac that was [not idle](results/README.md)).
+- With a 16-bit file nothing changed in these tables. In [early runs](docs/evidence/README.md) with other questions, 1 of 48
+  sometimes did. "0 of 48" does not mean "never".
+
+Another processor and a larger model have tables of their own in [results/](results/README.md). All of this is about these
+situations, these models and these types of processor.
+
+The tool refuses a row when the server's own counters do not show that the situation really happened: a server that
+says it works on eight requests but takes them one by one gets no result for "together". It is tested against a
+[fake server that lies](docs/milestones/1.md#how-we-know-the-tool-is-right). What it cannot see is
+[written down](docs/milestones/1.md#how-this-could-pass-while-being-wrong) too.
+
+## Measure it yourself
+
+You need an Apple silicon Mac or x86-64 Linux, with `make`, `git`, `curl`, [Go](https://go.dev/dl/) 1.26 and
+[uv](https://docs.astral.sh/uv/). On Linux also a C compiler, for Go's race detector. Run these from this folder, in this order:
+
+```bash
+make check     # lint and tests, no model
+make models    # llama.cpp and the small model in two formats, into .cache/: about 2 GB with Python
+make tables    # the four tables, 28 minutes on the M1 Pro
+make speed     # the price of one token at a time, 6 minutes there: run nothing else meanwhile
+make gate      # are the results complete, and the ones milestone 1 asks for?
+```
+
+Your numbers replace those in `results/mac` or `results/runner`; `git diff --stat` shows the files, `git checkout results`
+brings ours back. A row that says `REFUSED` has its reason below it, and the command ends with an error. Leave the
+lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all
+on GitHub's machine.
+
+For another llama.cpp server, the command itself (`.cache/bin/sametokens`, built by `make tables`) takes the server's
+command after `--`:
+
+```bash
+.cache/bin/sametokens run -o mine.json -limit 512 -memory 4096 -low-memory 768 -- \
+  llama-server -lv 4 -m model.gguf -np 8 -kvu --metrics --port '{port}' -c '{memory}' -ub '{limit}'
+```
+
+It fills in the words in braces. `-limit` is the most tokens calculated at once. `-memory` and `-low-memory` are in tokens;
+the low one must be too small for eight answers. llama.cpp must be from 2026-12-18 or later: older ones lack a counter,
+and rows are refused. This uses the graphics chip if there is one; add `--device none -ngl 0` for the processor alone.
+The questions are token numbers of SmolLM2. For another model, give a file in the form of `questions/48.json` with
+`-questions`.
+
+## Everything else
 
 ```bash
 make help              # list the targets
-make check             # lint, text and file checks; no model download
 make mutants           # change the judging code one place at a time; a test must fail each time
 make reference         # check questions/48.json, answer 16 questions again, compare with reference/tokens.json
 make reference-write   # on purpose only: replace reference/tokens.json
 make specs             # check the model in specs/
 ```
 
-`make reference` uses one pinned version of
+`make reference` is for the engine to come. It uses one pinned version of
 [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M), in 32-bit, temperature 0, one question at a
-time. The first run downloads Python, libraries and the model into `.cache/` (about 2 GB on a Mac). The first
-`make check` downloads Python and two lint tools there.
-A match means: the same tokens for these questions, for this model, on this type of processor.
+time. A match means: the same tokens for these questions, for this model, on this type of processor.
 
 `make specs` needs Java 21 and Node 20, or newer. See [specs/README.md](specs/README.md). On a Mac with Homebrew
 Java, first run `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH`. The first run also downloads the model checker

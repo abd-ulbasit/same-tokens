@@ -32,6 +32,10 @@ const killNote = `Killed rows: the first half of a kill is checked less. A kille
 have the count inside each event, and that does not show other traffic.
 `
 
+// priceNote stands under every price, because a speed is only as good as the quiet it was measured in.
+const priceNote = `    The range is rounded outwards. Other work changes a speed: the load before each round is in the speed file.
+`
+
 const notes = `changed at: the earliest and the latest position at which an answer first differs.
 requests per step: a lower bound.
 This table is about what happened in these situations, for this model, on this type of processor.
@@ -136,5 +140,5 @@ func PriceLines(p judge.Price) string {
 		return out.String()
 	}
 	low, high := math.Floor(p.Low*100)/100, math.Ceil(p.High*100)/100
-	return fmt.Sprintf("%s: normal is %.2f times as fast (%.2f to %.2f)\n", name, p.Ratio, low, high)
+	return fmt.Sprintf("%s: normal is %.2f times as fast (%.2f to %.2f)\n", name, p.Ratio, low, high) + priceNote
 }
