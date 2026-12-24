@@ -1,0 +1,6 @@
+# A map of another model would pass.
+file: internal/memory/stories_map_test.go
+old: lines[0] != want
+new: want == ""
+run: go test ./internal/memory -run '^TestStoriesRefusesABadMap$'
+says: another model: <nil>

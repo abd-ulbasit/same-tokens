@@ -1,0 +1,6 @@
+# Stop frees a block that others still use.
+file: internal/memory/holder.go
+old: case b.users > 0:
+new: case false:
+run: go test ./internal/memory -run '^TestStories$'
+says: is held and on the free list

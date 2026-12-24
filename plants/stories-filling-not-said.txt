@@ -1,0 +1,6 @@
+# The block does not say that it is being filled: the books show it.
+file: internal/memory/holder.go
+old: users: 1, filling: true,
+new: users: 1,
+run: go test ./internal/memory -run '^TestStories$'
+says: the holders say true

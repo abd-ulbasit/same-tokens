@@ -1,0 +1,6 @@
+# keeps_label of the model: a block given up half done keeps its label.
+file: internal/memory/holder.go
+old: last.label, last.filling = nil, false
+new: last.filling = false
+run: go test ./internal/memory -run '^TestStories$'
+says: has a label, nobody fills it and it is not full

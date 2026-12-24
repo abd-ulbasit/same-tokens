@@ -1,0 +1,6 @@
+# A step the test does not know would never be asked.
+file: internal/memory/stories_map_test.go
+old: return s, fmt.Errorf("unknown step %q", one)
+new: continue
+run: go test ./internal/memory -run '^TestStoriesRefusesABadMap$'
+says: an unknown step: 

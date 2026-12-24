@@ -1,0 +1,9 @@
+# too_early of the model: a block is shared while it is being filled.
+file: internal/memory/holder.go
+old:
+|	case b.filling:
+|		panic("memory: Share of a block that is being filled")
+|
+new:
+run: go test ./internal/memory -run '^TestStories$'
+says: the model does not allow share

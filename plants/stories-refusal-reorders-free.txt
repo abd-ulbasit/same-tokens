@@ -1,0 +1,11 @@
+# A refused Take turns the free list around first.
+file: internal/memory/holder.go
+old:
+|	case at < 0:
+|
+new:
+|	case at < 0:
+|		slices.Reverse(p.free)
+|
+run: go test ./internal/memory -run '^TestStories$'
+says: changed something
