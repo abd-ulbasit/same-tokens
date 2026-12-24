@@ -188,9 +188,10 @@ passes_unchanged() {
 caught() {
   local text
   parse "$1" || return 1
-  # "--- FAIL: TestOver" must not be found in "--- FAIL: TestOverEdge (0.00s)".
+  # "--- FAIL: TestOver" must not be found in "--- FAIL: TestOverEdge (0.00s)", nor may
+  # "FAIL: TestOver", nor the indented line of a subtest.
   text=$says
-  [[ $says != '--- FAIL: '* || ${says#--- FAIL: } == *' '* ]] || text="$says ("
+  [[ $says != *'FAIL: '* || ${says##*FAIL: } == *' '* ]] || text="$says ("
   passes_unchanged || { why="the command fails already without the change: $run" && return 1; }
   ! grep -qF -e "$text" "$own/out" || { why="the output without the change already says: $says" && return 1; }
   fresh_copy

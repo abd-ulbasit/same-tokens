@@ -102,6 +102,9 @@ case_of red-before-again "the command fails already without the change: echo bro
 # Each of these once passed for caught.
 other="the command fails, but its output does not say:"
 case_of longer-name "$other --- FAIL: TestSum" "$f" $'old: n += 3' 'new: n = 5' "$r" 'says: --- FAIL: TestSum'
+case_of longer-name-without-dashes "$other FAIL: TestSum" "$f" $'old: n += 3' 'new: n = 5' "$r" 'says: FAIL: TestSum'
+subtest='run: grep -q right word.txt || { echo "    --- FAIL: TestSum/oneEdge (0.00s)"; false; }'
+case_of longer-subtest "$other     --- FAIL: TestSum/one" 'file: word.txt' 'old: right' 'new: wrong' "$subtest" 'says:     --- FAIL: TestSum/one'
 case_of other-package "$vet" "$f" 'old: Over(n int)' 'new: Over(n int8)' 'run: go test ./b' 'says: FAIL'
 v='run: go test -v ./a'
 already="the output without the change already says:"
