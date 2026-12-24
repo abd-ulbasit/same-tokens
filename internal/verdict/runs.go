@@ -3,6 +3,7 @@ package verdict
 import (
 	"errors"
 	"fmt"
+	"math"
 
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 )
@@ -10,7 +11,9 @@ import (
 // Runs judges two runs of the engine that were made in different ways. It names
 // everything that is wrong, each at the first place in its run. A nil error says:
 // in these two runs, for this model, on the processor they ran on, the tokens
-// match, the layer values are near enough and the fingerprints are equal.
+// match, the layer values are near enough to the reference and bit for bit the
+// same in both, and the fingerprints are equal. Where a run holds the scores,
+// its token and fingerprint follow from them.
 func Runs(want Reference, first, second report.Run) error {
 	if len(want.Questions) == 0 {
 		return errors.New("the reference holds no questions")
@@ -20,6 +23,7 @@ func Runs(want Reference, first, second report.Run) error {
 		oneRun(want, "second run", second),
 		twoWays(first, second),
 		sameFingerprints(first.Answers, second.Answers),
+		sameValues(first.Values, second.Values),
 	)
 }
 
@@ -45,6 +49,9 @@ func oneRun(want Reference, which string, run report.Run) error {
 	}
 	if err := Values(want.Values, run.Values, want.Tolerance); err != nil {
 		add("layer values: %w", err)
+	}
+	if err := scoresOfRun(want, run); err != nil {
+		add("%w", err)
 	}
 	return errors.Join(problems...)
 }
@@ -80,6 +87,33 @@ func twoWays(first, second report.Run) error {
 		problems = append(problems, fmt.Errorf("both runs had %d threads at most, they must differ", first.Threads))
 	}
 	return errors.Join(problems...)
+}
+
+// sameValues wants the same bits from both runs: near enough to the reference is
+// not enough for one engine against itself. Lines that are not the reference's
+// lines are for oneRun to name.
+func sameValues(first, second []report.Values) error {
+	for i := range min(len(first), len(second)) {
+		if err := sameRow(first[i], second[i]); err != nil {
+			return fmt.Errorf("the layer values of the two runs differ: %s: %w", name(first[i]), err)
+		}
+	}
+	return nil
+}
+
+func sameRow(a, b report.Values) error {
+	if len(a.Numbers) != len(b.Numbers) {
+		return fmt.Errorf("%d numbers and %d", len(a.Numbers), len(b.Numbers))
+	}
+	for i, x := range a.Numbers {
+		if math.Float32bits(x) != math.Float32bits(b.Numbers[i]) {
+			return fmt.Errorf("number %d is %.9g and %.9g", i, x, b.Numbers[i])
+		}
+	}
+	if math.Float32bits(a.Largest) != math.Float32bits(b.Largest) {
+		return fmt.Errorf("largest is %.9g and %.9g", a.Largest, b.Largest)
+	}
+	return nil
 }
 
 // sameFingerprints looks at what both runs have; what one of them lacks, oneRun says.

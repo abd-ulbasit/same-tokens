@@ -9,9 +9,10 @@
 // reference files are read as strictly as they are written.
 //
 // What it cannot see: the reference keeps only every 9th number of a row (every
-// 99th score) for the real model, and does not say how wide a row is. A number
-// between the kept ones shows only when it changes the row's largest, and a row
-// a few numbers short of its width is not noticed.
+// 99th score) for the real model, and does not say how wide a row is. Against
+// the reference, a number between the kept ones shows only when it changes the
+// row's largest, and a row a few numbers short of its width is not noticed. A
+// fingerprint can be worked out again only where a run holds the scores.
 package verdict
 
 import (
@@ -78,6 +79,7 @@ func readTokens(rd io.Reader) (Reference, error) {
 		return Reference{}, err
 	}
 	want := Reference{SHA256: top.text("sha256")}
+	top.keep("smallest_gap", checkGap(top.values["smallest_gap"]))
 	if numbers := top.text("numbers"); numbers != "float32" {
 		top.keep("numbers", fmt.Errorf("%q, want float32", numbers))
 	}
@@ -97,13 +99,31 @@ func readTokens(rd io.Reader) (Reference, error) {
 	return want, top.err
 }
 
+// checkGap reads smallest_gap, which no verdict uses, so that a doubled or
+// unknown key in it does not pass unseen.
+func checkGap(raw json.RawMessage) error {
+	gap, err := object(raw, []string{"gap", "question", "step"})
+	if err != nil {
+		return err
+	}
+	for _, key := range []string{"gap", "question", "step"} {
+		gap.float(key, 64)
+	}
+	return gap.err
+}
+
 func readQuestion(raw json.RawMessage) (prompt, answer []int, err error) {
-	// The text and the gaps between the two best scores are for people.
+	// The text is for people. So are the gaps between the two best scores: they
+	// are no part of a verdict, but they must be numbers.
 	q, err := object(raw, []string{"prompt", "answer", "gaps"}, "question")
 	if err != nil {
 		return nil, nil, err
 	}
 	prompt, answer = readTokenList(q, "prompt"), readTokenList(q, "answer")
+	for _, gap := range q.list("gaps") {
+		_, err := toFloat(gap, 64)
+		q.keep("gaps", err)
+	}
 	// The last position the model reads of a one-token answer is the end of the
 	// question, and the two places of layer values would be one.
 	if q.err == nil && len(answer) < 2 {

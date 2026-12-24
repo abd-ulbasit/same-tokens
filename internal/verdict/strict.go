@@ -23,11 +23,12 @@ func whole(rd io.Reader) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The offset counts the byte that was wrong, which may be an end of line.
 	var all json.RawMessage
 	err = json.Unmarshal(data, &all)
 	var syntax *json.SyntaxError
 	if errors.As(err, &syntax) {
-		return nil, fmt.Errorf("line %d: %w", bytes.Count(data[:syntax.Offset], []byte("\n"))+1, err)
+		return nil, fmt.Errorf("line %d: %w", bytes.Count(data[:max(syntax.Offset-1, 0)], []byte("\n"))+1, err)
 	}
 	return all, nil
 }

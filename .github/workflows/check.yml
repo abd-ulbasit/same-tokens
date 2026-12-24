@@ -57,6 +57,8 @@ jobs:
     # One job for each package that decides a verdict; scripts/mutants.sh has the list.
     strategy:
       fail-fast: false
+      # No more than four jobs of this repository may run at once.
+      max-parallel: 2
       matrix:
         package: [internal/judge, internal/gate, internal/verdict]
     runs-on: ubuntu-latest

@@ -15,6 +15,23 @@ func TestRunsPasses(t *testing.T) {
 	}
 }
 
+// The limit Runs uses is the reference's 0.000005, of the row's largest, 0.5.
+func TestRunsUsesTheReferencesTolerance(t *testing.T) {
+	want := example(t)
+	spoil := func(r *report.Run, off float32) { r.Values[0].Numbers[1] += off * 0.5 }
+	both := []report.Run{honest(want, 1, 7), honest(want, 4, 3)}
+	spoil(&both[0], 0.0000049)
+	spoil(&both[1], 0.0000049)
+	if err := Runs(want, both[0], both[1]); err != nil {
+		t.Errorf("just inside: %v", err)
+	}
+	for i, which := range []string{"first run: ", "second run: "} {
+		runs := []report.Run{honest(want, 1, 7), honest(want, 4, 3)}
+		spoil(&runs[i], 0.0000051)
+		says(t, "just outside", Runs(want, runs[0], runs[1]), which+"layer values: question 1, position 0, layer -1, embed: number 1", "limit 5e-06")
+	}
+}
+
 // Each spoils one run; the verdict must name that run, whichever it is.
 func TestRunsRefusesOneRun(t *testing.T) {
 	want := example(t)
@@ -69,9 +86,9 @@ func TestRunsRefusesTheTwo(t *testing.T) {
 	says(t, "the same threads", Runs(want, honest(want, 4, 7), honest(want, 4, 3)), "both runs had 4 threads at most, they must differ")
 	says(t, "one run twice", Runs(want, honest(want, 1, 7), honest(want, 1, 7)), "largest step", "threads")
 	other := honest(want, 4, 3)
-	other.Answers[1].Fingerprints[2] = "ffffffffffffffff"
+	other.Answers[1].Fingerprints[1] = "ffffffffffffffff"
 	says(t, "fingerprints", Runs(want, honest(want, 1, 7), other),
-		"question 2, token 3: the fingerprints of the two runs differ, 0000000000000002 and ffffffffffffffff")
+		"question 2, token 2: the fingerprints of the two runs differ, 0000000000000001 and ffffffffffffffff")
 	short := honest(want, 4, 3)
 	short.Answers, short.Answers[0].Fingerprints = short.Answers[:1], short.Answers[0].Fingerprints[:1]
 	says(t, "a shorter second run", Runs(want, honest(want, 1, 7), short), "second run: 1 answers")

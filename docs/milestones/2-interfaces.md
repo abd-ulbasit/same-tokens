@@ -257,7 +257,7 @@ The real header must pass: 272 tensors in 30,528 bytes of header.
 |---|---|
 | tokens | every one equal: 16 questions, 64 each. Tiny model: 6 questions, 24 each |
 | layer values | for each number kept: difference / `largest` at most the tolerance in the reference file. The tolerance is 0.000005 or 0.00002; the PRD fixes both, and a test reads both committed files and compares. A missing or an extra line is an error |
-| two runs | `largest_step` and `threads` both differ. All 1,024 fingerprints are there and equal. Both name the sha256 in the reference |
+| two runs | `largest_step` and `threads` both differ. All 1,024 fingerprints are there and equal. Both name the sha256 in the reference. Their layer values are equal bit for bit. At each `scores` row, the fingerprint worked out again from the row, and the token with the highest score (lowest number on a tie), are those of the answer |
 | speed | runs come in threes, 1 thread, 16 answers of 64 tokens. Speed of an answer = 64 / `last`. Any run in the folder with an answer under 10 and a load under 4: "too slow: stop". Else, if every answer in the last three reaches 10: "fast enough". Else: "too busy to say" |
 
 **The library may differ on an Intel runner.** `make reference` compares tokens exactly and layer values within the same limits.

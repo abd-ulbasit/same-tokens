@@ -27,12 +27,24 @@ const tokensFile = `{
 }
 `
 
+// scoresOf is a row of 10 scores that chooses token.
+func scoresOf(token int) string {
+	scores := slices.Repeat([]string{"-0.25"}, 10)
+	scores[token] = "0.5"
+	return strings.Join(scores, ", ")
+}
+
 func valuesFile() string {
 	var lines []string
-	for _, place := range [][2]int{{1, 0}, {1, 2}, {2, 2}, {2, 4}} {
+	// question, position, and the answer token that the scores there choose
+	for _, place := range [][3]int{{1, 0, 7}, {1, 2, 9}, {2, 2, 4}, {2, 4, 6}} {
 		for _, row := range rowsOfPlace(2) {
-			lines = append(lines, fmt.Sprintf(`    {"question": %d, "position": %d, "part": %q, "layer": %d, "every": 1, "largest": 0.5, "numbers": [0.5, -0.25]}`,
-				place[0], place[1], row.Part, row.Layer))
+			numbers := "0.5, -0.25"
+			if row.Part == "scores" {
+				numbers = scoresOf(place[2])
+			}
+			lines = append(lines, fmt.Sprintf(`    {"question": %d, "position": %d, "part": %q, "layer": %d, "every": 1, "largest": 0.5, "numbers": [%s]}`,
+				place[0], place[1], row.Part, row.Layer, numbers))
 		}
 	}
 	return "{\n  \"sha256\": \"" + sha + "\",\n  \"tolerance\": 5e-06,\n  \"values\": [\n" + strings.Join(lines, ",\n") + "\n  ]\n}\n"
@@ -61,6 +73,11 @@ func honest(want Reference, threads, step int) report.Run {
 	for _, v := range want.Values {
 		v.Numbers = slices.Clone(v.Numbers)
 		run.Values = append(run.Values, v)
+		if v.Part == "scores" {
+			// A row chooses the token after its position.
+			k := v.Position - (len(want.Questions[v.Question-1].Prompt) - 1)
+			run.Answers[v.Question-1].Fingerprints[k] = fingerprint(v.Numbers)
+		}
 	}
 	return run
 }
