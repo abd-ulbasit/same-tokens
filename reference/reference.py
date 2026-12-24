@@ -25,7 +25,7 @@ ASKED = ROOT / "questions" / "48.json"
 # fields we know is not enough: Go's encoding/json ignores the case of a key, so an added "Tokens" would
 # be what Go reads. "questions" prints the sum to paste here. An edit of the file and this line together
 # passes "form": "compare" then catches other token numbers, but not reworded texts.
-ASKED_SHA256 = "90a1473880e8244310b4f7798eaea0d298b786625a621e6344581637272e600a"
+ASKED_SHA256 = "3b6b835e88d97eaaaed643534f3b2eb4666ecd68f4782d9acc28e9b978b6d79d"
 
 MODEL = "HuggingFaceTB/SmolLM2-135M"
 COMMIT = "93efa2f097d58c2a74874c7e644dbc9b0cee75a2"
@@ -63,14 +63,19 @@ QUESTIONS = [
     "The third item was lunch. The action for next week is to",
 ]
 
-# The questions of milestone 1, from docs/milestones/1-interfaces.md: the first nine above and seven more,
+# The questions of milestone 1, from docs/milestones/1-interfaces.md: eight of the first nine above and eight more,
 # each with three endings. All openings with the first ending come first.
-OPENINGS = QUESTIONS[:9] + [
+# Numbers 4 and 14 replaced others, whose answers split a character over two tokens on some processors. llama.cpp
+# leaves such a token out of a stream, so what had arrived before a kill could not be counted.
+OPENINGS = [
+    *QUESTIONS[:3],
+    "The train to the coast leaves at",
+    *QUESTIONS[4:9],
     "To keep tomatoes alive in a dry summer,",
     "The bus was late again because",
     "A bicycle stays upright when",
     "He unpacked the old radio and found",
-    "for i in range(10):",
+    "To sharpen a kitchen knife, hold it",
     "The library closes at nine, and late books",
     "On a clear night in winter, the stars",
 ]

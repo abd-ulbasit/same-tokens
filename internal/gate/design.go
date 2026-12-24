@@ -14,8 +14,8 @@ import (
 const (
 	// Both are worked out from questions/48.json by a test: the sum of the
 	// file, and that of the questions as they are sent, in their order.
-	questionsSHA256 = "90a1473880e8244310b4f7798eaea0d298b786625a621e6344581637272e600a"
-	sentSHA256      = "d2b433ec11bf8b57d3b19a407c8446ff043a0eea3436adcd48c3b3147e4eefa9"
+	questionsSHA256 = "3b6b835e88d97eaaaed643534f3b2eb4666ecd68f4782d9acc28e9b978b6d79d"
+	sentSHA256      = "443357626598a2e34f993aad379c623a47552d0595f748bdc4b3f6a4ea6e6867"
 
 	// The model files, as scripts/get-llama.sh pins them.
 	q8SHA256  = "d10e0fc0c7a6a36f6014b27b31a254d84ca2bfc5ce47d1714f55c939c6ef1809"

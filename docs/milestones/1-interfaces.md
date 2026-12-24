@@ -348,14 +348,15 @@ Notes for single tasks:
 
 ## The questions
 
-Written for this repository; the first nine openings already stand in `reference/reference.py`. Every opening is used with every
+Written for this repository; eight of the first nine openings are also questions of the reference. Until 2026-12-24 number 4 was
+`SELECT name FROM users WHERE` and number 14 `for i in range(10):`, see below. Every opening is used with every
 ending, all openings with the first ending first. An ending starts with one space.
 
 ```
  1  Hello
  2  def fibonacci(n):
  3  The capital of France is
- 4  SELECT name FROM users WHERE
+ 4  The train to the coast leaves at
  5  Water boils at a temperature of
  6  The difference between TCP and UDP is
  7  Once upon a time there was a small village where
@@ -365,7 +366,7 @@ ending, all openings with the first ending first. An ending starts with one spac
 11  The bus was late again because
 12  A bicycle stays upright when
 13  He unpacked the old radio and found
-14  for i in range(10):
+14  To sharpen a kitchen knife, hold it
 15  The library closes at nine, and late books
 16  On a clear night in winter, the stars
 ```
@@ -374,5 +375,10 @@ ending, all openings with the first ending first. An ending starts with one spac
 2. `There is a short answer and a long answer. The short one fits on a postcard, and it goes like this:`
 3. `Before we get to that, a few words about the weather. It rained on Monday, and by Wednesday the whole street smelled of wet leaves. Nobody minded much, since the bakery stayed open. With that settled, let us go back to the start and say that`
 
-1,664 tokens, the shortest question 1, the longest 74, counted by the server. Keep the longest well under the tokens lost per push
-(92 and 97 in the [probes](../evidence/milestone-1-probes.txt)), or the low-memory row will be refused.
+1,670 tokens, the shortest question 1, the longest 74, counted by `reference/reference.py questions`. Keep the longest well
+under the tokens lost per push (92 and 97 in the [probes](../evidence/milestone-1-probes.txt)), or the low-memory row will be refused.
+
+**Replacing a question.** A question whose answer loses a token in a stream cannot be killed and counted. Before looking at any
+result, write down a few new openings in a fixed order. Take the first one that loses nothing with any of its three endings, in
+both formats and in the larger model, on every processor at hand. Never choose by how many answers change. Then make every table
+again, on every machine: they are compared, so they need the same questions.

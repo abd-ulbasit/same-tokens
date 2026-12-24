@@ -24,7 +24,7 @@ import (
 // The tests write the design's numbers and command out again, and do not take
 // them from the gate: a wrong one there must fail here.
 const (
-	designSum = "90a1473880e8244310b4f7798eaea0d298b786625a621e6344581637272e600a"
+	designSum = "3b6b835e88d97eaaaed643534f3b2eb4666ecd68f4782d9acc28e9b978b6d79d"
 	q8Sum     = "d10e0fc0c7a6a36f6014b27b31a254d84ca2bfc5ce47d1714f55c939c6ef1809"
 	f16Sum    = "cc9da17fe7f77d4a5dcab73ac30e07cf2ee5cfa26da83fac1edcd2db4470e2bd"
 )
