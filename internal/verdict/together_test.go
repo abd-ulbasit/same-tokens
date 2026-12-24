@@ -1,29 +1,41 @@
 package verdict
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 )
 
 // The questions come from the reference of the real model: their lengths decide
-// what can be shared.
-func realReference(t *testing.T) Reference {
-	t.Helper()
+// what can be shared. The mutation job runs these tests over a thousand times, so
+// the files are read once.
+var readReference = sync.OnceValues(func() (Reference, error) {
 	tokens, err1 := os.Open("../../reference/tokens.json")
 	values, err2 := os.Open("../../reference/values.json")
-	if err1 != nil || err2 != nil {
-		t.Fatal(err1, err2)
+	if err := errors.Join(err1, err2); err != nil {
+		return Reference{}, err
 	}
 	defer tokens.Close()
 	defer values.Close()
-	want, err := Read(tokens, values)
+	return Read(tokens, values)
+})
+
+// realReference gives each test questions of its own to spoil. The layer values are shared.
+func realReference(t *testing.T) Reference {
+	t.Helper()
+	want, err := readReference()
 	if err != nil {
 		t.Fatal(err)
+	}
+	want.Questions = slices.Clone(want.Questions)
+	for i, q := range want.Questions {
+		want.Questions[i].Prompt, want.Questions[i].Answer = slices.Clone(q.Prompt), slices.Clone(q.Answer)
 	}
 	return want
 }
