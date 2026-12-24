@@ -1,0 +1,5 @@
+file: internal/weights/header.go
+old: header[0] != '{' {
+new: header[0] != '{' && false {
+run: go test ./internal/weights -run '^TestRefused$'
+says: --- FAIL: TestRefused

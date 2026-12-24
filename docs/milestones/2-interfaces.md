@@ -244,7 +244,7 @@ must give an error:
 - header length past the end, near 2^63 and near 2^64; an empty and a cut-off file; anything but spaces after the header's last bracket
 - the same tensor twice; the same key twice inside a tensor; an unknown key; `DTYPE` or `Shape`; a key missing
 - `null` for a tensor, a shape or the offsets; a number written as `1.0`, `1e3`, `"1"` or with a minus sign
-- a shape that is missing, empty, holds 0, or whose product overflows
+- a shape that is missing, empty, holds 0, or whose product overflows; a list of more than 8 numbers, as a shape or as offsets
 - one or three offsets; begin after end; past the end; begin or end odd
 - size and shape that disagree; overlapping tensors; a hole between two; bytes after the last one
 - any number type but `BF16`; `__metadata__` that is not text to text

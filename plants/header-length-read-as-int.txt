@@ -1,0 +1,5 @@
+file: internal/weights/weights.go
+old: if length > uint64(len(file)-8) {
+new: if int(length) > len(file)-8 {
+run: go test ./internal/weights -run '^TestRefused$'
+says: --- FAIL: TestRefused

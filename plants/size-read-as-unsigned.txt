@@ -1,0 +1,5 @@
+file: internal/weights/parts.go
+old: strconv.IntSize-1)
+new: strconv.IntSize)
+run: go test ./internal/weights -run '^TestRefused$'
+says: --- FAIL: TestRefused
