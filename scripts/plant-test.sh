@@ -150,7 +150,8 @@ case_of not-there "a/b.go is not a file of the source" 'file: a/b.go' "$o" "$n" 
 case_of no-whole "plants/none.whole is not a file of the source" "$f" 'whole: plants/none.whole' 'run: true' "$s"
 
 cp -R "$repo" "$tmp/before"
-run
+# -p=1 here and below: go prints the errors of several packages in the order they end.
+GOFLAGS="${GOFLAGS:-} -p=1" run
 cp "$tmp/out" "$tmp/one-at-a-time"
 is "a plant that is not caught ends the whole run with 1" test "$status" = 1
 for i in "${!names[@]}"; do
@@ -172,9 +173,12 @@ is "and so is what its links lead to" test "$(cat "$tmp/outside/far.txt")" = rig
 
 # Times and the names of temporary folders differ from run to run. All else must not.
 same() { sed -E 's/[0-9]+\.[0-9]+s/Ns/g; s/plant\.[A-Za-z0-9]{6}/plant.X/g; s#/w[0-9]+/#/wN/#g' "$1"; }
-PLANTS_AT_ONCE=4 run
+GOFLAGS="${GOFLAGS:-} -p=1" PLANTS_AT_ONCE=4 run
 is "four at once end as one at a time does" test "$status" = 1
-is "and print the same, line for line" diff <(same "$tmp/one-at-a-time") <(same "$tmp/out")
+differs=0
+diff <(same "$tmp/one-at-a-time") <(same "$tmp/out") >"$tmp/differ" || differs=$?
+cp "$tmp/differ" "$tmp/out" # shown when the check fails
+is "and print the same, line for line" test "$differs" = 0
 
 run not-go # a plant without Go: a second cache would cost this test half a minute
 is "a name runs that plant alone, and ends with 0" test "$status $(cat "$tmp/out")" = "0 ok      plant not-go: caught"
