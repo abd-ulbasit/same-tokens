@@ -49,7 +49,7 @@ make gate      # are the results complete, and the ones milestone 1 asks for?
 
 Your numbers replace those in `results/mac` or `results/runner`; `git diff --stat` shows the files, `git checkout results`
 brings ours back. A row that says `REFUSED` has its reason below it, and the command ends with an error. Leave the
-lid of a laptop open. `make larger` does the same for the larger model: a download of 3.4 GB, and over an hour.
+lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all on GitHub's machine.
 
 For another llama.cpp server, the command itself (`.cache/bin/sametokens`, built by `make tables`) takes the server's
 command after `--`:
