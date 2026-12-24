@@ -55,10 +55,10 @@ func tinyQuestions(t *testing.T) [][]int {
 // same list of blocks of the given size.
 func question(t *testing.T, s Sizes, tokens []int, blockSize int) []Row {
 	t.Helper()
-	pool := &memory.Pool{Layers: s.Layers, Width: s.Keys * s.HeadWidth, Positions: blockSize, Limit: len(tokens)}
+	pool, held := memory.NewPool(s.Layers, s.Keys*s.HeadWidth, blockSize, len(tokens)), &memory.Holder{}
 	var blocks []*memory.Block
 	for range (len(tokens) + blockSize - 1) / blockSize {
-		blocks = append(blocks, pool.Take())
+		blocks = append(blocks, Take(pool, held))
 	}
 	rows := make([]Row, len(tokens))
 	for p, token := range tokens {

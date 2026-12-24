@@ -1,0 +1,6 @@
+# Rule 2 wants the same tokens from 0 on, not only the same block.
+file: internal/memory/holder.go
+old: if b.label != nil && slices.Equal(b.label, tokens) {
+new: if n := p.positions; b.label != nil && len(b.label) == len(tokens) && slices.Equal(b.label[len(b.label)-n:], tokens[len(tokens)-n:]) {
+run: go test ./internal/memory -run '^TestFindComparesTheWholeLabel$'
+says: --- FAIL: TestFindComparesTheWholeLabel

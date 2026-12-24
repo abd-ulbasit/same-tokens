@@ -1,0 +1,6 @@
+# A block nobody can want again is taken after one that somebody could share.
+file: internal/memory/holder.go
+old: p.free = slices.Insert(p.free, 0, b)
+new: p.free = append(p.free, b)
+run: go test ./internal/memory -run '^TestStopOrdersTheFreeList$'
+says: --- FAIL: TestStopOrdersTheFreeList

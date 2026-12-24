@@ -15,9 +15,9 @@ func TestLookBackAddsInOrderOfPosition(t *testing.T) {
 	m := &Model{sizes: Sizes{Queries: 1, Keys: 1, HeadWidth: 8}, divisor: 1}
 	for _, size := range []int{1, 3, 16} {
 		row := Row{Position: 3}
-		pool := &memory.Pool{Layers: 1, Width: 8, Positions: size, Limit: 4}
+		pool, held := memory.NewPool(1, 8, size, 4), &memory.Holder{}
 		for len(row.Blocks)*size <= row.Position {
-			row.Blocks = append(row.Blocks, pool.Take())
+			row.Blocks = append(row.Blocks, Take(pool, held))
 		}
 		for position, value := range []float32{4e8, 4, -4e8, 4} {
 			keys, values := row.at(0, position)

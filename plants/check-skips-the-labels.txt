@@ -1,0 +1,6 @@
+# Check counts users and free blocks but never looks at a label.
+file: internal/memory/check.go
+old: if err := p.checkLabel(b, held[b]); err != nil {
+new: if err := error(nil); err != nil {
+run: go test ./internal/memory -run '^TestCheckFindsWrongBooks$'
+says: --- FAIL: TestCheckFindsWrongBooks

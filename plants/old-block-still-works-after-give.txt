@@ -1,9 +1,0 @@
-# It would read, and give back again, what the next owner of the memory holds.
-file: internal/memory/memory.go
-old:
-|	p.free = append(p.free, b.numbers)
-|	b.numbers = nil
-new:
-|	p.free = append(p.free, b.numbers)
-run: go test ./internal/memory -run '^TestOldBlockStaysDeadAfterReuse$'
-says: --- FAIL: TestOldBlockStaysDeadAfterReuse

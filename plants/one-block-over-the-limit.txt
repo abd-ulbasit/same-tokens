@@ -1,5 +1,6 @@
+# The pool has one block more than it was asked for.
 file: internal/memory/memory.go
-old: p.out >= p.Limit
-new: p.out > p.Limit
-run: go test ./internal/memory -run '^TestTakeStopsAtTheLimit$'
-says: --- FAIL: TestTakeStopsAtTheLimit
+old: for range blocks {
+new: for range blocks + 1 {
+run: go test ./internal/memory -run '^TestPoolHasItsBlocksAndNoMore$'
+says: --- FAIL: TestPoolHasItsBlocksAndNoMore

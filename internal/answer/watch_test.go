@@ -45,10 +45,8 @@ func TestClockStartsBeforeTheQuestion(t *testing.T) {
 	m, questions := tiny(t)
 	p := pool(16, 1)
 	now = func() time.Time {
-		if b := p.Take(); b == nil {
+		if p.Free() != 1 {
 			t.Error("the clock was read for the start when the question had begun")
-		} else {
-			p.Give(b)
 		}
 		return time.Now().Add(-time.Hour)
 	}

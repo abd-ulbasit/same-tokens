@@ -16,8 +16,8 @@ type request struct {
 	pool    *memory.Pool
 	threads int
 
-	blocks  []*memory.Block // from position 0 on
-	largest int             // most rows that went into one Step
+	held    memory.Holder // its blocks, from position 0 on
+	largest int           // most rows that went into one Step
 	// The layer values of each watched position. A step of several rows gives
 	// the parts of all of them in turn, so each position collects its own.
 	watched map[int][]report.Values
@@ -76,16 +76,20 @@ func (r *request) row(token, position int, wantScores bool) engine.Row {
 // them, and gives the scores of the last one.
 func (r *request) step(rows []engine.Row) ([]float32, error) {
 	last := rows[len(rows)-1].Position
-	for len(r.blocks)*r.pool.Positions <= last {
-		block := r.pool.Take()
+	for len(r.held.Blocks)*r.pool.Positions() <= last {
+		block := r.pool.Next()
 		if block == nil {
 			return nil, fmt.Errorf("no block left for position %d: the pool has %d blocks of %d positions",
-				last, r.pool.Limit, r.pool.Positions)
+				last, r.pool.Blocks(), r.pool.Positions())
 		}
-		r.blocks = append(r.blocks, block)
+		// A question answered alone shares nothing, so no label. Fill at once,
+		// before the step has written the block: it only lets the next one be
+		// taken, and without a label nobody can find this one.
+		r.pool.Take(&r.held, block, nil)
+		r.pool.Fill(&r.held)
 	}
 	for i := range rows {
-		rows[i].Blocks = r.blocks
+		rows[i].Blocks = r.held.Blocks
 	}
 	r.largest = max(r.largest, len(rows))
 	scores, err := r.model.Step(rows, r.threads)
@@ -96,8 +100,9 @@ func (r *request) step(rows []engine.Row) ([]float32, error) {
 }
 
 func (r *request) giveBack() {
-	for _, b := range r.blocks {
-		r.pool.Give(b)
+	// A question that was refused before its first block holds nothing.
+	if len(r.held.Blocks) > 0 {
+		r.pool.Stop(&r.held)
 	}
 }
 

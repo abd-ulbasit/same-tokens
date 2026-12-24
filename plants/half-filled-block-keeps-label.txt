@@ -1,0 +1,6 @@
+# keeps_label of the model: others share a block that was given up half done.
+file: internal/memory/holder.go
+old: last.label, last.filling = nil, false
+new: last.filling = false
+run: go test ./internal/memory -run '^TestStopWhileFillingLosesTheLabel$'
+says: --- FAIL: TestStopWhileFillingLosesTheLabel

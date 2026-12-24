@@ -1,0 +1,5 @@
+file: internal/memory/holder.go
+old: if len(h.Blocks) == 0 {
+new: if false {
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

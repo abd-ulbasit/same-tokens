@@ -1,0 +1,6 @@
+# A block in use is taken for something else.
+file: internal/memory/holder.go
+old: case at < 0:
+new: case false:
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

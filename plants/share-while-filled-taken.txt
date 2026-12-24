@@ -1,0 +1,10 @@
+# too_early of the model: a block is shared before it is calculated.
+file: internal/memory/holder.go
+old:
+|	case b.filling:
+|		panic("memory: Share of a block that is being filled")
+|
+new:
+|
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

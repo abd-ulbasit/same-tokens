@@ -60,12 +60,6 @@ func loadModel(o options) (*engine.Model, string, error) {
 
 // answerAll adds the answers, the layer values and the largest step to r.
 func answerAll(r *report.Run, model *engine.Model, o options, ask report.Ask, progress io.Writer) error {
-	// Enough blocks for every position of the model, so a question that passed
-	// readAsk cannot run out. A block takes memory only once it is taken.
-	pool := &memory.Pool{
-		Layers: o.sizes.Layers, Width: o.sizes.Keys * o.sizes.HeadWidth, Positions: blockPositions,
-		Limit: (o.sizes.Positions + blockPositions - 1) / blockPositions,
-	}
 	for i, question := range ask.Questions {
 		settings := answer.Settings{Length: ask.Length, Threads: o.threads, Piece: o.piece}
 		for _, w := range ask.Watch {
@@ -76,7 +70,7 @@ func answerAll(r *report.Run, model *engine.Model, o options, ask report.Ask, pr
 		// The number Step is given: sums starts that many for a multiplication and
 		// does not count which of them got work.
 		r.Threads = settings.Threads
-		result, err := answer.Run(model, pool, question, settings)
+		result, err := answer.Run(model, poolFor(o.sizes, question, ask.Length), question, settings)
 		if err != nil {
 			return fmt.Errorf("%s: answering question %d of %d: %w", o.ask, i+1, len(ask.Questions), err)
 		}
@@ -90,4 +84,13 @@ func answerAll(r *report.Run, model *engine.Model, o options, ask report.Ask, pr
 			i+1, len(ask.Questions), len(question), len(result.Tokens), result.Last)
 	}
 	return nil
+}
+
+// poolFor makes the pool of one question: just the blocks for the positions that
+// are read, which are all but the one of the last token of the answer. All blocks
+// of a pool take their memory at once, so a pool for the longest question the
+// model can have would hold far more than a question needs.
+func poolFor(s engine.Sizes, question []int, length int) *memory.Pool {
+	read := len(question) + length - 1
+	return memory.NewPool(s.Layers, s.Keys*s.HeadWidth, blockPositions, (read+blockPositions-1)/blockPositions)
 }

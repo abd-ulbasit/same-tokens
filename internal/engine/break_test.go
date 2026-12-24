@@ -12,6 +12,7 @@ import (
 
 	"github.com/abd-ulbasit/same-tokens/internal/answer"
 	"github.com/abd-ulbasit/same-tokens/internal/engine"
+	"github.com/abd-ulbasit/same-tokens/internal/memory"
 )
 
 type tinyQuestion struct {
@@ -53,13 +54,13 @@ func tiny(t *testing.T) (*engine.Model, []tinyQuestion) {
 
 // rowsOf gives one row for each token, all with the blocks of one request.
 func rowsOf(tokens []int) []engine.Row {
-	p := pool(16, (len(tokens)+15)/16)
+	p, held := pool(16, (len(tokens)+15)/16), &memory.Holder{}
 	rows := make([]engine.Row, len(tokens))
 	for position, token := range tokens {
 		rows[position] = engine.Row{Token: token, Position: position, WantScores: true}
 	}
-	for range p.Limit {
-		block := p.Take()
+	for range p.Blocks() {
+		block := engine.Take(p, held)
 		for i := range rows {
 			rows[i].Blocks = append(rows[i].Blocks, block)
 		}

@@ -54,13 +54,13 @@ func TestStepCountsOnlyWhatItCalculated(t *testing.T) {
 		t.Fatal("0 threads were taken")
 	}
 	// Refused behind the work: position 1 reads position 0, which holds NaN.
-	unread := Row{Token: 1, Position: 1, Blocks: []*memory.Block{pool(32, 16).Take()}, WantScores: true}
+	unread := Row{Token: 1, Position: 1, Blocks: []*memory.Block{Take(pool(32, 16), &memory.Holder{})}, WantScores: true}
 	if _, err := m.Step([]Row{unread}, 1); err == nil {
 		t.Fatal("scores that are not finite were taken")
 	}
 	counted(t, m, "two refused calls", 0, 0)
 
-	shallow := (&memory.Pool{Layers: Tiny.Layers - 1, Width: 32, Positions: 16, Limit: 1}).Take()
+	shallow := Take(memory.NewPool(Tiny.Layers-1, 32, 16, 1), &memory.Holder{})
 	func() {
 		defer func() {
 			if recover() == nil {

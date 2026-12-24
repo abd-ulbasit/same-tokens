@@ -1,0 +1,6 @@
+# A question that ends on a block gets one block more than it reads.
+file: cmd/engine/run.go
+old: (read+blockPositions-1)/blockPositions
+new: read/blockPositions+1
+run: go test ./cmd/engine -run '^TestPoolForAQuestion$'
+says: --- FAIL: TestPoolForAQuestion

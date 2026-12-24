@@ -1,0 +1,6 @@
+# The label changes with the list of tokens of the caller.
+file: internal/memory/holder.go
+old: label: slices.Clone(tokens),
+new: label: tokens,
+run: go test ./internal/memory -run '^TestTakeKeepsItsOwnLabel$'
+says: --- FAIL: TestTakeKeepsItsOwnLabel

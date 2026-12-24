@@ -1,5 +1,6 @@
-file: internal/memory/memory.go
-old: case b.numbers == nil:
-new: case false:
-run: go test ./internal/memory -run '^TestGiveRefusesMistakes$'
-says: --- FAIL: TestGiveRefusesMistakes
+# Stop leaves the holder its blocks, so they can be given back again.
+file: internal/memory/holder.go
+old: h.Blocks, h.filling = nil, false
+new: h.filling = false
+run: go test ./internal/memory -run '^TestStopRefusesASecondTime$'
+says: --- FAIL: TestStopRefusesASecondTime

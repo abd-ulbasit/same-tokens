@@ -9,13 +9,22 @@ import (
 )
 
 func pool(width, positions int) *memory.Pool {
-	return &memory.Pool{Layers: Tiny.Layers, Width: width, Positions: positions, Limit: 100}
+	return memory.NewPool(Tiny.Layers, width, positions, 100)
+}
+
+// Take gives h one more block, without a label: nothing here is shared. Fill at
+// once only lets the next one be taken. It is exported for the tests beside this
+// package.
+func Take(p *memory.Pool, h *memory.Holder) *memory.Block {
+	p.Take(h, p.Next(), nil)
+	p.Fill(h)
+	return h.Blocks[len(h.Blocks)-1]
 }
 
 func TestStepRefuses(t *testing.T) {
 	m := tinyModel(t)
 	sixteen, three := pool(32, 16), pool(32, 3)
-	a, b := sixteen.Take(), sixteen.Take()
+	a, b := Take(sixteen, &memory.Holder{}), Take(sixteen, &memory.Holder{})
 	good := Row{Token: 1, Position: 0, Blocks: []*memory.Block{a}}
 	with := func(change func(*Row)) []Row {
 		row := good
@@ -33,9 +42,9 @@ func TestStepRefuses(t *testing.T) {
 		"no blocks":         {with(func(r *Row) { r.Blocks = nil }), "0 blocks"},
 		"too few blocks":    {with(func(r *Row) { r.Position = 16 }), "1 blocks"},
 		"a missing block":   {with(func(r *Row) { r.Position = 16; r.Blocks = []*memory.Block{nil, b} }), "block 0 is nil"},
-		"two sizes":         {with(func(r *Row) { r.Blocks = []*memory.Block{a, three.Take()} }), "3 positions"},
-		"blocks of nothing": {with(func(r *Row) { r.Blocks = []*memory.Block{pool(32, 0).Take()} }), "0 positions"},
-		"another width":     {with(func(r *Row) { r.Blocks = []*memory.Block{pool(16, 16).Take()} }), "16 numbers"},
+		"two sizes":         {with(func(r *Row) { r.Blocks = []*memory.Block{a, Take(three, &memory.Holder{})} }), "3 positions"},
+		"blocks of nothing": {with(func(r *Row) { r.Blocks = []*memory.Block{Take(pool(32, 0), &memory.Holder{})} }), "0 positions"},
+		"another width":     {with(func(r *Row) { r.Blocks = []*memory.Block{Take(pool(16, 16), &memory.Holder{})} }), "16 numbers"},
 		"the same block twice": {with(func(r *Row) { r.Position = 16; r.Blocks = []*memory.Block{a, a} }),
 			"block 1 is block 0 again"},
 		"the same place twice": {[]Row{good, good}, "same position of the same block as row 0"},
@@ -61,8 +70,8 @@ func TestStepRefuses(t *testing.T) {
 // panic. It has to come before the step has written anything.
 func TestStepStopsBeforeWritingOnTooFewLayers(t *testing.T) {
 	m := tinyModel(t)
-	a := pool(32, 16).Take()
-	shallow := (&memory.Pool{Layers: Tiny.Layers - 1, Width: 32, Positions: 16, Limit: 1}).Take()
+	a := Take(pool(32, 16), &memory.Holder{})
+	shallow := Take(memory.NewPool(Tiny.Layers-1, 32, 16, 1), &memory.Holder{})
 	rows := []Row{{Token: 1, Blocks: []*memory.Block{a}}, {Token: 2, Blocks: []*memory.Block{shallow}}}
 	defer func() {
 		if recover() == nil {
@@ -78,7 +87,7 @@ func TestStepStopsBeforeWritingOnTooFewLayers(t *testing.T) {
 // Position 1 reads position 0, which was never written: the block holds NaN.
 func TestStepRefusesScoresThatAreNotFinite(t *testing.T) {
 	m := tinyModel(t)
-	row := Row{Token: 1, Position: 1, Blocks: []*memory.Block{pool(32, 16).Take()}, WantScores: true}
+	row := Row{Token: 1, Position: 1, Blocks: []*memory.Block{Take(pool(32, 16), &memory.Holder{})}, WantScores: true}
 	scores, err := m.Step([]Row{row}, 1)
 	if err == nil || scores != nil || !strings.Contains(err.Error(), "row 0: score of token 0 is NaN") {
 		t.Fatalf("Step gave %v, want an error about a score that is NaN", err)

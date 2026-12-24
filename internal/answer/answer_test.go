@@ -53,16 +53,15 @@ func tiny(t testing.TB) (*engine.Model, []question) {
 
 func pool(positions, limit int) *memory.Pool {
 	s := engine.Tiny
-	return &memory.Pool{Layers: s.Layers, Width: s.Keys * s.HeadWidth, Positions: positions, Limit: limit}
+	return memory.NewPool(s.Layers, s.Keys*s.HeadWidth, positions, limit)
 }
 
-// allBack fails if the pool cannot hand out every one of its blocks.
+// allBack fails unless every block is free: nobody is a user of one, and each is
+// on the free list once.
 func allBack(t *testing.T, p *memory.Pool) {
 	t.Helper()
-	for i := range p.Limit {
-		if p.Take() == nil {
-			t.Fatalf("only %d of %d blocks were given back", i, p.Limit)
-		}
+	if err := p.Check(nil); err != nil {
+		t.Fatalf("not all blocks were given back: %v", err)
 	}
 }
 
