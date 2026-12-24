@@ -19,7 +19,8 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Took a little over 6 minutes with 78 planted mistakes. There are more now, and some machines are slower.
+    timeout-minutes: 15
     outputs:
       verdicts: ${{ steps.affected.outputs.verdicts }}
     steps:
