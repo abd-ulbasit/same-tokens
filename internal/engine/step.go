@@ -12,7 +12,7 @@ import (
 //
 // A row writes its key and value into its block, at its position, and reads all
 // positions up to that one. Step never learns whose a row is, and takes no other
-// path for one row than for many.
+// path for one row than for many, unless BreakRule1 is set.
 //
 // The numbers of the steps below are those of "How a score is made" in
 // docs/milestones/2.md.

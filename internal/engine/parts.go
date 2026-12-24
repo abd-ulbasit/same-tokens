@@ -2,8 +2,9 @@ package engine
 
 import "github.com/abd-ulbasit/same-tokens/internal/sums"
 
-// multiply is the one place that picks the way of a multiplication. Every one in
-// a step comes through here, so BreakRule1 cannot reach some and not others.
+// multiply is the one place that picks the way of a multiplication by the model's
+// weights. Every one in a step comes through here, so BreakRule1 cannot reach some
+// and not others. lookBack multiplies too, but always for one row by itself.
 func (m *Model) multiply(weights []float32, in, out [][]float32, threads int) {
 	if m.BreakRule1 {
 		sums.MultiplyFast(weights, in, out, threads)
