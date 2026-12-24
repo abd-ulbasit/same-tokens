@@ -79,41 +79,11 @@ func sameAnswers(t *testing.T, got, want report.Run) {
 	}
 }
 
-// sameLines holds each line of layer values against the line of alone. Positions
-// that a question found in a block of another were never calculated for it, so
-// their lines are missing: only the two behind a common beginning can do that,
-// and only inside it.
-func sameLines(t *testing.T, got, alone []report.Values) {
-	t.Helper()
-	at := 0
-	for _, w := range alone {
-		place := func(v report.Values) string {
-			return fmt.Sprintf("question %d, position %d, %s %d", v.Question, v.Position, v.Part, v.Layer)
-		}
-		if at < len(got) && place(got[at]) == place(w) {
-			if !reflect.DeepEqual(got[at], w) {
-				t.Fatalf("%s: not the values of alone", place(w))
-			}
-			at++
-		} else if w.Question <= 6 || w.Position >= 32 {
-			t.Fatalf("%s: the line is missing", place(w))
-		}
-	}
-	if at != len(got) {
-		t.Fatalf("%d lines, %d of them are lines of alone", len(got), at)
-	}
-}
-
-// Every position is watched: who is pushed out reads positions again, the second
-// time without scores, and the values must still be those of alone.
+// Every place that may be watched is: who is pushed out reads positions again,
+// the second time without scores, and the values must still be those of alone.
 func TestTogetherIsAsAlone(t *testing.T) {
 	ask := sharingAsk(t)
-	ask.Watch = nil
-	for i, q := range ask.Questions {
-		for position := range len(q) + ask.Length - 1 {
-			ask.Watch = append(ask.Watch, report.Place{Question: i + 1, Position: position})
-		}
-	}
+	watchAll(&ask)
 	alone := answerTiny(t, ask)
 	seen := judged(t, ask, alone)
 	if alone.Together != 0 || alone.Blocks != 0 || alone.Broken != "" || seen.PerStep != 1 {
@@ -122,7 +92,9 @@ func TestTogetherIsAsAlone(t *testing.T) {
 	}
 	run := answerTiny(t, ask, "-together", "8", "-blocks", "8", "-piece", "11", "-threads", "2")
 	sameAnswers(t, run, alone)
-	sameLines(t, run.Values, alone.Values)
+	if !reflect.DeepEqual(run.Values, alone.Values) {
+		t.Error("the layer values are not those of alone")
+	}
 	if run.Together != 8 || run.Blocks != 8 || run.Broken != "" || run.LargestStep != 11 || run.Threads != 2 {
 		t.Errorf("together %d, blocks %d, broken %q, largest step %d, %d threads",
 			run.Together, run.Blocks, run.Broken, run.LargestStep, run.Threads)
@@ -146,7 +118,7 @@ func TestBreakRule1IsSaidInTheRun(t *testing.T) {
 	ask := sharingAsk(t)
 	alone := answerTiny(t, ask)
 	for _, more := range [][]string{
-		{"-break-rule-1"}, {"-break-rule-1", "-together", "8", "-blocks", "32"},
+		{"-break-rule-1"}, {"-break-rule-1", "-together", "8", "-blocks", "24"},
 	} {
 		run := answerTiny(t, ask, more...)
 		if run.Broken != "rule 1" {
@@ -199,7 +171,7 @@ func TestProgressTogether(t *testing.T) {
 	ask := writeAsk(t, report.Ask{Length: 4, Questions: [][]int{make([]int, 40), {1}, {2, 3}}})
 	out := filepath.Join(t.TempDir(), "run.json")
 	code, _, stderr := engineRun(t, "-model", tiny+"model.safetensors", "-sizes", "tiny", "-ask", ask,
-		"-out", out, "-together", "3", "-blocks", "9")
+		"-out", out, "-together", "3", "-blocks", "5")
 	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, stderr)
 	}
@@ -223,6 +195,19 @@ func TestNeverFits(t *testing.T) {
 	refused(t, []string{"-model", "no-such-model", "-sizes", "tiny", "-ask", ask, "-out", out,
 		"-together", "2", "-blocks", "3"}, out,
 		ask+": questions[1] (question 2): it needs 4 blocks of 16 positions, -blocks is 3")
+}
+
+// More blocks than all questions could use together, each with its own, make no
+// sense, and each takes its memory at the start: 2 and 1 here.
+func TestMoreBlocksThanCouldBeUsed(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "run.json")
+	ask := writeAsk(t, report.Ask{Length: 2, Questions: [][]int{make([]int, 16), {1}}})
+	args := []string{"-model", tiny + "model.safetensors", "-sizes", "tiny", "-ask", ask, "-out", out,
+		"-together", "2", "-blocks"}
+	refused(t, append(args, "4"), out, ask+": -blocks is 4, the 2 questions can use at most 3")
+	if code, _, stderr := engineRun(t, append(args, "3")...); code != 0 {
+		t.Errorf("exit %d:\n%s", code, stderr)
+	}
 }
 
 func TestRefusedArrivals(t *testing.T) {

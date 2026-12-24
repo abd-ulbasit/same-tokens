@@ -45,7 +45,9 @@ and answers with it: token numbers in, token numbers out. No library does the su
   [well-known library](https://github.com/huggingface/transformers) gives. For question 16 the numbers inside the model are nearly
   the same too, layer by layer.
 - **The same bits, asked in two ways.** Every token comes with a short fingerprint of the 49,152 scores it was chosen from. With a
-  question read whole on one thread, or in pieces of 7 tokens on four threads, all 1,024 fingerprints are the same.
+  question read up to 16 tokens at a time on one thread, or up to 7 on four threads, all 1,024 fingerprints are the same.
+  A question is read in blocks of 16 tokens, so no step holds more of one. `-piece` is the most rows one step may have, 0
+  for no limit of its own, and `largest_step` in a run file is the most rows that one step had.
 - **Fast enough to go on with.** On one thread the slowest of the 16 answers came at 12.31 to 16.41 tokens a second in
   [six runs](docs/evidence/milestone-2-speed.txt), on an M1 Pro that was not idle. Our limit was 10.
 

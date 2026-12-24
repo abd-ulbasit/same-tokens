@@ -1,0 +1,15 @@
+# Together, the time a question waits in the line is not counted.
+file: cmd/engine/answering.go
+old:
+|	a.log(parts)
+|
+new:
+|	a.log(parts)
+|	for _, p := range parts {
+|		if a.o.together != 0 && p.Position == 0 {
+|			a.sent[p.ID-1] = now()
+|		}
+|	}
+|
+run: go test ./cmd/engine -run '^TestClockStartsBeforeTheQuestion$'
+says: --- FAIL: TestClockStartsBeforeTheQuestion

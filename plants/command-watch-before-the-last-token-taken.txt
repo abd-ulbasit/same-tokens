@@ -1,0 +1,6 @@
+# A place that can have no scores is watched.
+file: cmd/engine/ask.go
+old: w.Position < last
+new: w.Position < last && false
+run: go test ./cmd/engine -run '^TestRefusedAsks$'
+says: --- FAIL: TestRefusedAsks

@@ -14,8 +14,12 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/schedule"
 )
 
-// now reads the clock when a question joins the line. Only a test replaces it.
-var now = time.Now
+// now reads the clock for both ends of every time: when a question is sent, and
+// when a step is done. makePool makes the blocks. Only a test replaces them.
+var (
+	now      = time.Now
+	makePool = newPool
+)
 
 // answering is a run while it is being made.
 type answering struct {
@@ -47,6 +51,9 @@ func answerAll(r *report.Run, model *engine.Model, o options, ask report.Ask, pr
 		return err
 	}
 	for _, v := range a.values {
+		if err := v.missing(o.sizes.Layers); err != nil {
+			return fmt.Errorf("%s: %w", o.ask, err)
+		}
 		r.Values = append(r.Values, v.all()...)
 	}
 	r.Counted = report.Counted{Steps: model.Steps, Rows: model.Rows}
@@ -63,14 +70,15 @@ func (a *answering) line(together, blocks int) *schedule.Line {
 	// The number Step is given: sums starts that many for a multiplication and
 	// does not count which of them got work.
 	a.run.Threads = settings.Threads
-	return schedule.New(a.model, newPool(a.o.sizes, blocks), settings)
+	return schedule.New(a.model, makePool(a.o.sizes, blocks), settings)
 }
 
 // eachAlone answers one question after the other, each with a line and a pool of
 // its own. When they arrive does not count.
 func (a *answering) eachAlone() error {
 	for i, question := range a.ask.Questions {
-		// Made before send reads the clock: memory is not part of the answer's time.
+		// The clock first: a person waits while the blocks are made, too.
+		a.sent[i] = now()
 		line := a.line(1, blocksFor(question, a.ask.Length))
 		err := a.send(line, i)
 		for err == nil && line.Len() > 0 {
@@ -96,6 +104,7 @@ func (a *answering) together() error {
 			if arrives(a.ask, i) != step {
 				continue
 			}
+			a.sent[i] = now()
 			if err := a.send(line, i); err != nil {
 				return fmt.Errorf("%s: adding question %d before step %d: %w", a.o.ask, i+1, step, err)
 			}
@@ -121,9 +130,8 @@ func arrives(ask report.Ask, i int) int {
 	return ask.Arrives[i]
 }
 
-// send starts the clock of question i and puts it at the end of the line.
+// send puts question i at the end of the line. Its clock is running by then.
 func (a *answering) send(line *schedule.Line, i int) error {
-	a.sent[i] = now()
 	return line.Add(schedule.Request{
 		ID: i + 1, Question: a.ask.Questions[i], Length: a.ask.Length, Watch: a.values[i].watch,
 	})
@@ -136,7 +144,7 @@ func (a *answering) step(line *schedule.Line) error {
 		return err
 	}
 	// The time of every token of this step: now that all of the step is done.
-	stepped := time.Now()
+	stepped := now()
 	a.log(parts)
 	for _, t := range tokens {
 		a.note(t, stepped)

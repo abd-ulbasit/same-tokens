@@ -29,7 +29,7 @@ func answerAsk(o options, progress io.Writer) error {
 	}
 	// Now, and not when the question joins the line: that can be minutes later.
 	if o.together != 0 {
-		if err := checkFits(ask, o.blocks); err != nil {
+		if err := checkBlocks(ask, o.blocks); err != nil {
 			return fmt.Errorf("%s: %w", o.ask, err)
 		}
 	}

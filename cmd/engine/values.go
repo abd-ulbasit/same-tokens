@@ -4,6 +4,7 @@ package main
 // engine calculates them.
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -60,6 +61,21 @@ func (v *watchedValues) keep(line report.Values) {
 		return
 	}
 	lines[at] = line
+}
+
+// missing names a watched position that lacks lines: one of every part in every
+// layer, and the three outside the layers. The ask file is refused when it could
+// not get them all, so this says that the line has changed, and the run must not
+// go on as if nobody had asked.
+func (v *watchedValues) missing(layers int) error {
+	want := (len(report.Parts)-3)*layers + 3
+	for _, position := range slices.Sorted(maps.Keys(v.watched)) {
+		if n := len(v.watched[position]); n != want {
+			return fmt.Errorf("question %d, position %d: %d lines of layer values, want %d",
+				v.question, position, n, want)
+		}
+	}
+	return nil
 }
 
 // all puts the watched positions one after the other, lowest first.

@@ -1,7 +1,6 @@
 # The clock starts when a part of the question has been read.
 file: cmd/engine/answering.go
 old:
-|	a.sent[i] = now()
 |	return line.Add(schedule.Request{
 |		ID: i + 1, Question: a.ask.Questions[i], Length: a.ask.Length, Watch: a.values[i].watch,
 |	})

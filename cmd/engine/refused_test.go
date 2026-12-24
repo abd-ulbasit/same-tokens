@@ -79,6 +79,7 @@ func TestRefusedAsks(t *testing.T) {
 		{`24, [[1]], [[0,0]]`, "watch[0]: there is no question 0"},
 		{`24, [[1]], [[2,0]]`, "watch[0]: there is no question 2"},
 		{`24, [[1]], [[1,-1]]`, "watch[0]: position -1"},
+		{`24, [[1,2,3]], [[1,2],[1,1]]`, "watch[1]: position 1 of question 1 comes before its last token, at 2"},
 		{`24, [[1]], [[1,24]]`, "watch[0]: position 24 of question 1 is never read"},
 		{`24, [[1]], [[1,0],[1,3],[1,0]]`, "watch[2]: the same place as watch[0]"},
 	} {
