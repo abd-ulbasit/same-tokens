@@ -1,0 +1,6 @@
+# When each question joins the line is not written, so the engine never hears of it.
+file: internal/report/report.go
+old: `json:"arrives,omitempty"`
+new: `json:"-"`
+run: go test ./internal/report -run 'TestReadGivesTheNewFields$'
+says: --- FAIL: TestReadGivesTheNewFields

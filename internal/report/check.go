@@ -13,6 +13,10 @@ func checkRun(r Run) error {
 	if !isHex(r.SHA256, 64) {
 		return fmt.Errorf("sha256 is %q, want 64 lower-case hex digits", r.SHA256)
 	}
+	// The only rule there is to break. Another text could also upset the layout.
+	if r.Broken != "" && r.Broken != "rule 1" {
+		return fmt.Errorf("broken is %q, want \"rule 1\" or nothing", r.Broken)
+	}
 	if !finite(r.Load) {
 		return fmt.Errorf("load is %v", r.Load)
 	}

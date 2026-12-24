@@ -9,10 +9,11 @@ import (
 	"strings"
 )
 
-// WriteRun writes r, one answer and one row of values per line. It writes
+// WriteRun writes r, one answer, one row of values and one step per line. It writes
 // nothing when r holds something that would not read back.
 func WriteRun(w io.Writer, r Run) error {
-	if err := write(w, r, checkRun(r)); err != nil {
+	text, err := encodeRun(r)
+	if err := write(w, text, err); err != nil {
 		return fmt.Errorf("writing the run file: %w", err)
 	}
 	return nil
@@ -21,7 +22,7 @@ func WriteRun(w io.Writer, r Run) error {
 // ReadRun reads what WriteRun writes, and nothing else.
 func ReadRun(rd io.Reader) (Run, error) {
 	var r Run
-	err := read(rd, &r, func() ([]byte, error) { return encode(r, checkRun(r)) })
+	err := read(rd, &r, func() ([]byte, error) { return encodeRun(r) })
 	if err != nil {
 		return Run{}, fmt.Errorf("reading the run file: %w", err)
 	}
@@ -30,7 +31,8 @@ func ReadRun(rd io.Reader) (Run, error) {
 
 // WriteAsk writes a, one question and one watched place per line.
 func WriteAsk(w io.Writer, a Ask) error {
-	if err := write(w, a, nil); err != nil {
+	text, err := encode(a, nil)
+	if err := write(w, text, err); err != nil {
 		return fmt.Errorf("writing the ask file: %w", err)
 	}
 	return nil
@@ -46,8 +48,7 @@ func ReadAsk(rd io.Reader) (Ask, error) {
 	return a, nil
 }
 
-func write(w io.Writer, file any, bad error) error {
-	text, err := encode(file, bad)
+func write(w io.Writer, text []byte, err error) error {
 	if err != nil {
 		return err
 	}
@@ -66,6 +67,11 @@ var lines = strings.NewReplacer(
 	`,"values":`, ",\n"+`"values":`,
 	`,"questions":`, ",\n"+`"questions":`,
 	`,"watch":`, ",\n"+`"watch":`,
+	`,"arrives":`, ",\n"+`"arrives":`,
+	`,"broken":`, ",\n"+`"broken":`,
+	`,"together":`, ",\n"+`"together":`,
+	`,"blocks":`, ",\n"+`"blocks":`,
+	`,"counted":`, ",\n"+`"counted":`,
 	`[{`, "[\n{", `},{`, "},\n{", // answers, values, places
 	`[[`, "[\n[", `],[`, "],\n[", // questions
 )
@@ -83,6 +89,33 @@ func encode(file any, bad error) ([]byte, error) {
 	// have seen that no text holds the word.
 	whole := strings.ReplaceAll(string(text), "null", "[]")
 	return []byte(lines.Replace(whole) + "\n"), nil
+}
+
+// encodeRun is encode, and then the steps, one on a line. lines cannot do that:
+// it would start a new line after every request inside a step.
+func encodeRun(r Run) ([]byte, error) {
+	steps := r.Steps
+	r.Steps = nil // r is a copy
+	text, err := encode(r, checkRun(r))
+	if err != nil || len(steps) == 0 {
+		return text, err
+	}
+	// Steps is the last key, so it goes where the file closes.
+	text = append(bytes.TrimSuffix(text, []byte("}\n")), ",\n\"steps\":["...)
+	for i, step := range steps {
+		one, err := json.Marshal(step)
+		if err != nil {
+			return nil, err
+		}
+		if step == nil {
+			one = []byte("[]") // not null, which is not part of the form
+		}
+		if i > 0 {
+			text = append(text, ',')
+		}
+		text = append(append(text, '\n'), one...)
+	}
+	return append(text, "]}\n"...), nil
 }
 
 // read is strict by writing again, as package record does. encoding/json
