@@ -15,6 +15,8 @@ while IFS= read -r file; do
     reference/*.json) affected=yes ;;
     docs/* | results/* | specs/* | reference/* | README.md | CLAUDE.md | LICENSE) ;;
     cmd/* | internal/fake/* | internal/llama/* | internal/server/* | internal/situations/*) ;;
+    internal/weights/* | internal/sums/* | internal/memory/* | internal/engine/* | internal/answer/*) ;;
+    plants/* | scripts/plant.sh | scripts/plant-test.sh) ;;
     scripts/llama-tables.sh | scripts/llama-tables-test.sh) ;;
     .github/workflows/models.yml | .github/workflows/reference.yml | .github/workflows/runner-table.yml) ;;
     *) affected=yes ;;
