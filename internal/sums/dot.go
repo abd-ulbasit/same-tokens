@@ -29,11 +29,13 @@ func Dot(a, b []float32) float32 {
 		panic(fmt.Sprintf("sums: Dot of %d and %d numbers: want the same length, a multiple of 8", len(a), len(b)))
 	}
 	// Eight variables and pointers to eight numbers let the compiler keep the
-	// totals in registers and leave out every bounds check. This is the loop the
-	// engine spends nearly all of its time in.
+	// totals in registers. The loop condition names both lengths, so that it can
+	// leave out every bounds check: the length of b is checked above, but the
+	// compiler does not use that for the slices here. This is the loop the engine
+	// spends nearly all of its time in.
 	var s0, s1, s2, s3, s4, s5, s6, s7 float32
-	for len(a) >= 8 && len(b) >= 8 {
-		x, y := (*[8]float32)(a), (*[8]float32)(b)
+	for i := 0; i <= len(a)-8 && i <= len(b)-8; i += 8 {
+		x, y := (*[8]float32)(a[i:i+8]), (*[8]float32)(b[i:i+8])
 		s0 += float32(x[0] * y[0])
 		s1 += float32(x[1] * y[1])
 		s2 += float32(x[2] * y[2])
@@ -42,7 +44,6 @@ func Dot(a, b []float32) float32 {
 		s5 += float32(x[5] * y[5])
 		s6 += float32(x[6] * y[6])
 		s7 += float32(x[7] * y[7])
-		a, b = a[8:], b[8:]
 	}
 	return ((s0 + s4) + (s1 + s5)) + ((s2 + s6) + (s3 + s7))
 }

@@ -16,10 +16,15 @@ func TestNormalize(t *testing.T) {
 }
 
 // The squares are added up as Dot adds them. That order is part of the promise.
+// The rows are small, about 0.01: beside large ones the constant disappears, and
+// with it how it is added.
 func TestNormalizeOrder(t *testing.T) {
 	r := random(t)
 	for range 500 {
 		row, weights := numbers(r, 64), numbers(r, 64)
+		for i := range row {
+			row[i] = float32(r.NormFloat64() * 0.01)
+		}
 		mean := float32(definition(row, row) / 64)
 		root := float32(math.Sqrt(float64(mean + 1e-5)))
 		want, out := make([]float32, 64), make([]float32, 64)
@@ -140,6 +145,24 @@ func TestGate(t *testing.T) {
 	Gate(gate, up)
 	same(t, gate, []float32{0, 200, float32(math.Copysign(0, -1)), -(1 / float32(1.36787945))})
 	same(t, up, []float32{5, 2, 3, -1})
+}
+
+// Each step is rounded where the design says: e^-z first, then the division,
+// then the product with up.
+func TestGateRounds(t *testing.T) {
+	r := random(t)
+	for range 500 {
+		gate, up := make([]float32, 64), numbers(r, 64)
+		want := make([]float32, 64)
+		for i := range gate {
+			z := float32(r.NormFloat64() * 3)
+			gate[i] = z
+			silu := z / (1 + float32(math.Exp(float64(-z))))
+			want[i] = silu * up[i]
+		}
+		Gate(gate, up)
+		same(t, gate, want)
+	}
 }
 
 func TestWrongLengths(t *testing.T) {

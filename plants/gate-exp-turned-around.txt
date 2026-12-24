@@ -1,0 +1,6 @@
+# e^-z is made as 1 / e^z, which rounds twice.
+file: internal/sums/parts.go
+old: float32(math.Exp(float64(-z)))
+new: 1/float32(math.Exp(float64(z)))
+run: go test ./internal/sums -run '^TestGateRounds$'
+says: --- FAIL: TestGateRounds

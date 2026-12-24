@@ -1,7 +1,7 @@
 package sums
 
 import (
-	"fmt"
+	"math"
 	"testing"
 )
 
@@ -27,6 +27,9 @@ func TestMultiply(t *testing.T) {
 
 // Every output number is the Dot of one row of the weights and one row of the input,
 // to the bit, whatever the number of rows and of threads.
+//
+// It cannot tell whether the other threads ever started: if Multiply did all the
+// work in the caller, every number would be the same and only the speed would suffer.
 func TestMultiplySameBits(t *testing.T) {
 	r := random(t)
 	const width = 64
@@ -38,12 +41,13 @@ func TestMultiplySameBits(t *testing.T) {
 				out := rows(count, outputs, func() []float32 { return numbers(r, outputs) })
 				Multiply(weights, in[:count], out, threads)
 				for row := range out {
-					want := make([]float32, outputs)
-					for i := range want {
-						want[i] = definition(weights[i*width:(i+1)*width], in[row])
+					for i, got := range out[row] {
+						want := definition(weights[i*width:(i+1)*width], in[row])
+						if math.Float32bits(got) != math.Float32bits(want) {
+							t.Fatalf("%d outputs, %d rows, %d threads: out[%d][%d] is %v, want %v",
+								outputs, count, threads, row, i, got, want)
+						}
 					}
-					t.Run(fmt.Sprintf("%d outputs, %d rows, %d threads", outputs, count, threads),
-						func(t *testing.T) { same(t, out[row], want) })
 				}
 			}
 		}

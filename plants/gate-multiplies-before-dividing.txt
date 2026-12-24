@@ -1,0 +1,9 @@
+# z is multiplied with up before the division, not after.
+file: internal/sums/parts.go
+old:
+|		silu := z / (1 + float32(math.Exp(float64(-z))))
+|		gate[i] = silu * up[i]
+new:
+|		gate[i] = float32(z*up[i]) / (1 + float32(math.Exp(float64(-z))))
+run: go test ./internal/sums -run '^TestGateRounds$'
+says: --- FAIL: TestGateRounds
