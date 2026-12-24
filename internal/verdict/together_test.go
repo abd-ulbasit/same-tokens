@@ -275,13 +275,13 @@ func TestTogetherRefusesFalseRuns(t *testing.T) {
 		}
 	}
 	_, _, err := own.judge()
-	says(t, "a call for each request", err, "the witness", "from step 2 on are all those of alone")
+	says(t, "a call for each request", err, "the witness", "all its 64 fingerprints are those of alone")
 	// The same, with another order for one row too: question 1 differs from the start.
 	for k := range 64 {
 		otherPrint(&own.run, 1, k)
 	}
 	_, _, err = own.judge()
-	says(t, "another order for one row", err, "the witness", "fingerprint 1 is not that of alone")
+	says(t, "another order for one row", err, "the witness", "fingerprint 1 is the first not that of alone, and it comes from step 0, which held questions [1]")
 	// Never two users of a block, and the true number of blocks.
 	want := realReference(t)
 	for _, blocks := range []int{36, 40} {
@@ -297,14 +297,14 @@ func TestTogetherRefusesFalseRuns(t *testing.T) {
 }
 
 // byItself moves every row of question 1 into a step of its own, after the rows
-// the others had in that step. The log stays true, and question 1 never has
-// company.
-func byItself(run *report.Run) {
+// the others had in that step, but for the row at position `shared` (-1: none).
+// The log stays true, and question 1 has company in that one step at most.
+func byItself(run *report.Run, shared int) {
 	var steps [][][3]int
 	for _, parts := range run.Steps {
 		var one, others [][3]int
 		for _, part := range parts {
-			if part[0] == 1 {
+			if part[0] == 1 && part[1] != shared {
 				one = append(one, part)
 			} else {
 				others = append(others, part)
@@ -326,16 +326,23 @@ func byItself(run *report.Run) {
 // witness: no other request's rows were in its loop.
 func TestTogetherRefusesAWitnessWithoutCompany(t *testing.T) {
 	fast := fastRuns(t)
-	byItself(&fast.run)
+	byItself(&fast.run, -1)
 	_, _, err := fast.judge()
-	says(t, "a fast run", err, "the witness, question 1: it was never in a step with another question")
+	says(t, "a fast run", err, "the witness, question 1: fingerprint 3 is the first not that of alone", "which held questions [1]:")
 	// The safe path, saying it broke the rule, with one late fingerprint changed.
 	lie := safeRuns(t)
 	lie.run.Broken = "rule 1"
 	otherPrint(&lie.run, 1, 63)
-	byItself(&lie.run)
+	byItself(&lie.run, -1)
 	_, _, err = lie.judge()
-	says(t, "a safe run that says rule 1", err, "the witness, question 1: it was never in a step with another question")
+	says(t, "a safe run that says rule 1", err, "the witness, question 1: fingerprint 64 is the first", "which held questions [1]:")
+	// The same with company once, where its fingerprint is that of alone.
+	once := safeRuns(t)
+	once.run.Broken = "rule 1"
+	otherPrint(&once.run, 1, 63)
+	byItself(&once.run, 2)
+	_, _, err = once.judge()
+	says(t, "company once", err, "the witness, question 1: fingerprint 64 is the first", "which held questions [1]:")
 }
 
 // Each limit of "something happened" and "a block with two users", on both sides.
@@ -391,13 +398,15 @@ func TestWitness(t *testing.T) {
 		differ []int
 		says   string
 	}{
-		{"differs right after", 2, []int{2}, ""},
-		{"differs at the end only", 2, []int{3}, ""},
+		{"differs in the shared step", 2, []int{2}, ""},
+		// After the first change its own memory is different too.
+		{"and later in steps of its own", 2, []int{2, 3}, ""},
 		{"company from its second step", 1, []int{1}, ""},
-		{"differs one before", 2, []int{1, 2}, "fingerprint 2 is not that of alone"},
-		{"never differs", 2, nil, "its 2 fingerprints from step 2 on are all those of alone"},
-		{"company from its first step", 0, []int{1}, "it had company in its first step, step 0, want at least 1 row alone before"},
-		{"never any company", 9, []int{1}, "it was never in a step with another question"},
+		{"differs first after the company", 2, []int{3}, "fingerprint 4 is the first not that of alone, and it comes from step 3, which held questions [1]: want another question in it"},
+		{"differs one before", 2, []int{1, 2}, "fingerprint 2 is the first not that of alone, and it comes from step 1, which held questions [1]: want another question in it"},
+		{"never differs", 2, nil, "all its 4 fingerprints are those of alone, want at least 1 that is not"},
+		{"company from its first step", 0, []int{1}, "it had company in its first step, step 0, want it alone there"},
+		{"never any company", 9, []int{1}, "fingerprint 2 is the first not that of alone, and it comes from step 1, which held questions [1]: want another question in it"},
 	} {
 		err := witness(small(c.other, c.differ...))
 		if c.says == "" && err != nil {

@@ -207,71 +207,64 @@ func twoUsers(seen Seen, blocks int) error {
 //
 // Question 1 is one token, so it has one row in every step, and the row at
 // position p gives fingerprint p+1. A row that goes through the fast path by
-// itself is calculated as alone. So say question 2 arrives in step 2: the
-// fingerprints 1 and 2 of question 1 must be those of alone, and from the third
-// on some must not.
+// itself is calculated as alone. So the first of its fingerprints that is not
+// that of alone must come from a step it shared with another question. Say
+// question 2 arrives in step 2: fingerprints 1 and 2 must be those of alone, and
+// the third may be the first that is not. Later ones may differ in steps of their
+// own, because its memory is then different too.
 //
-// Without this two engines that never put two requests into one loop would pass
-// as runs that broke rule 1, since their other fingerprints differ:
+// Without this these would pass as runs that broke rule 1, since their other
+// fingerprints differ, or since one of question 1 was changed by hand:
 //
-//   - one that calls its sums once per request: longer questions go four rows at
-//     a time and differ, question 1 never does;
+//   - an engine that calls its sums once per request: longer questions go four
+//     rows at a time and differ, question 1 never does;
 //   - one that also adds in another order for a single row: question 1 differs,
-//     but already in the fingerprints 1 and 2, when it had no company.
+//     but already in fingerprint 1, when it had no company;
+//   - the safe path, saying it broke the rule, with a late fingerprint changed.
+//
+// Its first step it must have alone: there a first difference in company could
+// be the other order for a single row.
 func witness(alone, run report.Run) error {
-	before, shared, err := companyOfTheWitness(run.Steps)
+	steps, err := stepsOfTheWitness(run.Steps)
 	if err != nil {
 		return err
 	}
-	// Its k-th row gives fingerprint k, so the first before of them had no company.
+	if len(run.Steps[steps[0]]) > 1 {
+		return fmt.Errorf("it had company in its first step, step %d, want it alone there", steps[0])
+	}
 	want, got := alone.Answers[0].Fingerprints, run.Answers[0].Fingerprints
-	for i := range before {
-		if got[i] != want[i] {
-			return fmt.Errorf("fingerprint %d is not that of alone, though it shared no step before step %d", i+1, shared)
+	for k, step := range steps {
+		if got[k] == want[k] {
+			continue
 		}
+		// Question 1 is in it, so a second part is another question's.
+		if parts := run.Steps[step]; len(parts) < 2 {
+			return fmt.Errorf("fingerprint %d is the first not that of alone, and it comes from step %d, "+
+				"which held questions %v: want another question in it", k+1, step, questionsOf(parts))
+		}
+		return nil
 	}
-	if slices.Equal(got[before:], want[before:]) {
-		return fmt.Errorf("its %d fingerprints from step %d on are all those of alone, want at least 1 that is not",
-			len(got)-before, shared)
-	}
-	return nil
+	return fmt.Errorf("all its %d fingerprints are those of alone, want at least 1 that is not", len(steps))
 }
 
-// companyOfTheWitness finds the first step that holds rows of question 1 and of
-// another question, and counts the rows question 1 had before it. A step without
-// question 1 is no company for it: nothing went through one loop with its row.
-// It refuses a part of question 1 that is not one row right after its last one,
-// because only then is its k-th part its k-th fingerprint.
-func companyOfTheWitness(steps [][][3]int) (before, shared int, err error) {
-	rows, found := 0, false
-	for step, parts := range steps {
-		mine, others := false, false
+// stepsOfTheWitness gives the step of each row of question 1. It refuses a part
+// that is not one row right after its last one, because only then is its k-th
+// row its k-th fingerprint.
+func stepsOfTheWitness(log [][][3]int) ([]int, error) {
+	var steps []int
+	for step, parts := range log {
 		for _, part := range parts {
 			if part[0] != 1 {
-				others = true
 				continue
 			}
-			if part[1] != rows || part[2] != 1 {
-				err = fmt.Errorf("step %d: %d rows from position %d, want 1 row from position %d, without a jump",
-					step, part[2], part[1], rows)
-				return
+			if part[1] != len(steps) || part[2] != 1 {
+				return nil, fmt.Errorf("step %d: %d rows from position %d, want 1 row from position %d, without a jump",
+					step, part[2], part[1], len(steps))
 			}
-			mine = true
-		}
-		if mine && others && !found {
-			before, shared, found = rows, step, true
-		}
-		if mine {
-			rows++
+			steps = append(steps, step)
 		}
 	}
-	switch {
-	case !found:
-		err = errors.New("it was never in a step with another question")
-	case before < 1:
-		err = fmt.Errorf("it had company in its first step, step %d, want at least 1 row alone before", shared)
-	}
-	return
+	return steps, nil
 }
 
 // differences counts what of run is not as in alone. Both have all their answers.

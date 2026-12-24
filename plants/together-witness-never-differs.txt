@@ -1,6 +1,6 @@
 # A call for each request: question 1 never differs.
 file: internal/verdict/together.go
-old: if slices.Equal(got[before:], want[before:]) {
-new: if false && slices.Equal(got[before:], want[before:]) {
+old: return fmt.Errorf("all its %d fingerprints are those of alone, want at least 1 that is not", len(steps))
+new: return nil
 run: go test ./internal/verdict -run '^TestTogetherRefusesFalseRuns$'
 says: --- FAIL: TestTogetherRefusesFalseRuns

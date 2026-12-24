@@ -265,7 +265,7 @@ The log cannot show every push-out: one that comes back exactly where it was, or
 | something happened | `PerStep` 2 or more; `Shared`, `PushedInAnswer` and `Again` 1 or more, or refused |
 | **a block with two users** | `Crowded` 1 or more, or refused. If the questions of a step read more blocks than there are, two of them read the same one |
 | pass | `broken` is empty and no token and no fingerprint differs |
-| **the witness,** only with `broken` = `rule 1` | question 1 has exactly one row in every one of its steps, and no jump. The first step it shares with another question is the first in which question 1 and another question both have a part; a step without question 1 does not count. There is such a step, and it is not the first with question 1. Its rows before that step give the fingerprints of alone, and of those from that step on at least one differs. Else refused. Then exit code 1 |
+| **the witness,** only with `broken` = `rule 1` | question 1 has exactly one row in every one of its steps, and no jump. Its first step it has alone, and its first fingerprint that is not that of alone comes from a step that question 1 shared with another question, because a row that goes through a loop by itself is calculated as alone; there is such a fingerprint. Else refused. Then exit code 1 |
 | `Runs`, `Speed`, `Processors` | refuse a run with `broken` or with `together` set |
 
 ## Planted mistakes

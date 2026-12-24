@@ -1,6 +1,6 @@
-# A step of other questions is no company for question 1: the old rule took it for one.
+# A step of other questions is no company for question 1.
 file: internal/verdict/together.go
-old: if mine && others && !found {
-new: if others && !found {
+old: len(parts) < 2 {
+new: !slices.ContainsFunc(run.Steps[:step+1], func(p [][3]int) bool { return len(p) > 1 || p[0][0] != 1 }) {
 run: go test ./internal/verdict -run '^TestTogetherRefusesAWitnessWithoutCompany$'
 says: --- FAIL: TestTogetherRefusesAWitnessWithoutCompany
