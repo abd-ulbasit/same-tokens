@@ -65,13 +65,16 @@ jobs:
           enable-cache: false
       - if: steps.model.outputs.cache-hit != 'true'
         run: make reference
-      - run: lscpu
+      # Kept with the run files. Not in .cache/engine, which make engine empties.
+      - run: mkdir -p .cache && lscpu | tee .cache/lscpu.txt
       - run: make engine
       # Also after a run that did not pass: the files say where it parted.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
           name: engine-runs
-          path: .cache/engine/*.json
+          path: |
+            .cache/lscpu.txt
+            .cache/engine/*.json
           # .cache is a hidden folder.
           include-hidden-files: true

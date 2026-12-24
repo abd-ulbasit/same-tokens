@@ -1,0 +1,6 @@
+# The safe judgement is headed as what it is.
+file: scripts/together.sh
+old: == judging the safe path: not one bit may differ from alone
+new: == judging the fast path: not one bit may differ from alone
+run: scripts/together-test.sh passes
+says: FAIL    the headings are in order, each run's and then each judgement's

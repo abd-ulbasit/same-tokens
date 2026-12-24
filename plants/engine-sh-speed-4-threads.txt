@@ -3,4 +3,4 @@ file: scripts/engine-speed.sh
 old: speed-$number.json" 1 0
 new: speed-$number.json" 4 7
 run: scripts/engine-speed-test.sh rule
-says: FAIL    each on 1 thread, whole
+says: FAIL    each on 1 thread, as many rows as fit

@@ -39,7 +39,7 @@ sha=$(sed -n 's/^{"sha256":"\([0-9a-f]*\)",$/\1/p' "$tmp/first.json")
 # The stand-in engine is the real one with the tiny model. A file in $CODES, holding the number of a run,
 # changes that run: fail, silent (no file), stop-TERM or stop-INT (the signal to the script), safe (no
 # -break-rule-1), fast (with it), fingerprint (one is another), unsaid (the file does not say "broken").
-# $CODES/blocks and $CODES/together hold another number for the runs with several requests.
+# Also slow (it takes a second longer) and stop-HUP. $CODES/blocks and $CODES/together hold another number for the runs with several requests.
 judge "$tmp/tiny"
 cat >"$tmp/tiny/engine" <<TINY
 #!/usr/bin/env bash
@@ -48,7 +48,8 @@ env | grep ^GO >>"\$CODES/env"
 n=\$(grep -c ^engine "\$CALLS")
 here() { [[ -e \$CODES/\$1 && \$(<"\$CODES/\$1") == *\$n* ]]; }
 ! here fail || exit 2
-for signal in TERM INT; do ! here stop-\$signal || kill -\$signal \$PPID; done
+! here slow || sleep 1
+for signal in TERM INT HUP; do ! here stop-\$signal || kill -\$signal \$PPID; done
 ! here silent || exit 0
 args=("\${@//smollm2/tiny}")
 for i in "\${!args[@]}"; do
@@ -58,8 +59,16 @@ for i in "\${!args[@]}"; do
   [[ \${args[i]} != -break-rule-1 ]] || ! here safe || unset "args[i]"
 done
 ! here fast || args+=(-break-rule-1)
-GOMAXPROCS=4 "$tmp/real-engine" "\${args[@]}" 2>/dev/null || exit
+# The engine gives the same file for the same flags, so each set is run once and copied after that. Not over a
+# file that is there: the engine refuses that, and so must this.
 out=\${8}
+kept=$tmp/run-\$(printf '%s ' "\${args[@]}" | sed 's/ -out [^ ]*//' | cksum | tr ' ' -)
+if [[ -e \$kept && ! -e \$out ]]; then
+  cp "\$kept" "\$out"
+else
+  GOMAXPROCS=4 "$tmp/real-engine" "\${args[@]}" 2>/dev/null || exit
+  cp "\$out" "\$kept"
+fi
 change() { sed "\$1" "\$out" >"\$out.new" && mv "\$out.new" "\$out"; }
 ! here fingerprint || change '1,/"fingerprints"/s/"fingerprints":\["[0-9a-f]*"/"fingerprints":["ffffffffffffffff"/'
 ! here unsaid || change '/^"broken":"rule 1",$/d'
@@ -89,6 +98,7 @@ unlocked() { test ! -e "$repo/.cache/engine.lock"; }
 # So many blocks that nobody is pushed out.
 no_push_blocks=200
 passed="together: passed"
+files=.cache/together
 safe_no="together: the safe path did not pass"
 fast_no="together: the fast path was not caught"
 
@@ -102,12 +112,24 @@ is "the four runs are the design's" diff <(grep ^engine "$CALLS" | sed 's/.*\.js
   "-together 8 -blocks 32 -piece 32 -threads 4 -break-rule-1")
 is "the judge compares the safe run, then the fast one" diff <(grep ^verdict "$CALLS" | sed 's/.* //') \
   <(printf '%s\n' .cache/together/together.json .cache/together/fast.json)
-is "it says that differ is wanted for the fast path" says "'differ' is what we want to see here"
+is "the headings are in order, each run's and then each judgement's" diff <(grep '^== ' "$tmp/out") <(printf '== %s\n' \
+  "run 1 of 4: each question alone, one row a step, on 4 threads" \
+  "run 2 of 4: each question alone again, 7 rows a step, on 2 threads" \
+  "run 3 of 4: together, up to 8 questions at once, 32 blocks, 32 rows a step" \
+  "run 4 of 4: together again, on the fast path that breaks rule 1 on purpose" \
+  "judging the safe path: not one bit may differ from alone" \
+  "judging the fast path: 'differ' is what we want to see here: it shows that the fast path is caught")
+is "the judge's lines stand under their own headings, to the last one" diff \
+  <(sed -n '/^== judging/,$p' "$tmp/out" | grep -E '^(== |path: |ok  |differ  )' | sed 's/^\(== judging the [a-z]* path\).*/\1/') \
+  <(printf '%s\n' "== judging the safe path" "path: the safe one" \
+    "ok      verdict together $files/alone.json $files/again.json $files/together.json" "== judging the fast path" \
+    "path: the one that breaks rule 1 on purpose" "differ  verdict together $files/alone.json $files/again.json $files/fast.json")
 is "each run's time and the load are told" test "$(grep -c '^took [0-9]* s, load before: 1.25 1.50 1.75$' "$tmp/out")" = 4
 is "the four run files stay" test -s "$repo/.cache/together/alone.json" -a -s "$repo/.cache/together/again.json" \
   -a -s "$repo/.cache/together/together.json" -a -s "$repo/.cache/together/fast.json"
 is "and the lock is gone" unlocked
-: >"$CALLS" && run
+: >"$CALLS" && with slow 1 && run
+is "a run that takes a second is not told as 0 s" grep -q -m1 '^took [1-9][0-9]* s' "$tmp/out"
 is "old files are removed first, so a second call passes too" ends 0 "$passed"
 : >"$CALLS" && with silent 3 && run
 is "an old file of an earlier run does not stand in for this one" ends 2 ".cache/together/together.json: no such file"
@@ -117,9 +139,13 @@ if part start; then
 tiny && PROCESSORS=2 run
 is "a machine with too few processors is told at the start" ends 2 "there are 2 processors here"
 is "and starts nothing" test "$(grep -c . "$CALLS")" = 0
-tiny && mkdir "$repo/.cache/engine.lock" && run
+tiny && status=0 && { "$repo/scripts/together.sh" fast >"$tmp/out" 2>&1 || status=$?; }
+is "an argument is refused" ends 2 "usage: together.sh"
+is "and starts nothing" test "$(grep -c . "$CALLS")" = 0
+tiny && mkdir -p "$repo/.cache/engine.lock" "$repo/$files" && echo old >"$repo/$files/alone.json" && run
 is "a call while make engine runs is turned away" ends 2 "is running"
 is "and starts nothing, and leaves the other's lock" test "$(grep -c . "$CALLS")" = 0 -a -d "$repo/.cache/engine.lock"
+is "nor removes what may be the other's files" test -s "$repo/$files/alone.json"
 tiny && echo x >>"$repo/.cache/hf/hub/m/blobs/it" && run
 is "a model with another sha256 is not taken" ends 2 "(1 model files with another one): run 'make reference'"
 is "and starts nothing" test "$(engines)" = 0
@@ -172,7 +198,10 @@ for n in 1 2 3 4; do
   is "an engine that fails in run $n ends with 2" ends 2 "the engine failed in the ${names[n - 1]} run"
   is "and nothing is judged, and the lock is gone" test "$(grep -c ^verdict "$CALLS")" = 0 -a ! -e "$repo/.cache/engine.lock"
 done
-for signal in TERM INT; do
+tiny && status=0 && { "$repo/scripts/together.sh" >&- 2>"$tmp/out" || status=$?; }
+is "with standard output closed nothing is judged, and it ends with 2" ends 2 "writing to standard output failed"
+is "and gives up the lock" unlocked
+for signal in TERM INT HUP; do
   tiny && with "stop-$signal" 1 && run
   is "stopped with $signal: it ends with 2" test "$status" = 2
   is "without the next run" test "$(engines)" = 1

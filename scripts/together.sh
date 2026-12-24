@@ -20,6 +20,8 @@ stop() {
   echo "together: $*" >&2
   exit 2
 }
+# Standard output that cannot be written to means nothing was told: that is 2, not the 1 of a failed echo.
+say() { echo "$@" || stop "writing to standard output failed"; }
 [[ $# == 0 ]] || stop "usage: together.sh"
 
 # Settings from outside could build another program, or change its speed where no sha256 would show it.
@@ -72,18 +74,18 @@ answer() {
   load=$(LC_ALL=C uptime | sed 's/.*averages*: *//') || load='not read: uptime failed'
   started=$SECONDS
   "$work/bin/engine" -model "$model" -sizes smollm2 -ask "$work/ask.json" -out "$out" "$@" || status=$?
-  echo "took $((SECONDS - started)) s, load before: $load"
+  say "took $((SECONDS - started)) s, load before: $load"
   return "$status"
 }
 
-echo "== run 1 of 4: each question alone, one row a step, on 4 threads"
+say "== run 1 of 4: each question alone, one row a step, on 4 threads"
 answer alone -piece 1 -threads 4 || stop "the engine failed in the first run, alone"
-echo "== run 2 of 4: each question alone again, 7 rows a step, on 2 threads"
+say "== run 2 of 4: each question alone again, 7 rows a step, on 2 threads"
 answer again -piece 7 -threads 2 || stop "the engine failed in the second run, alone again"
 together=(-together 8 -blocks 32 -piece 32 -threads 4)
-echo "== run 3 of 4: together, up to 8 questions at once, 32 blocks, 32 rows a step"
+say "== run 3 of 4: together, up to 8 questions at once, 32 blocks, 32 rows a step"
 answer together "${together[@]}" || stop "the engine failed in the third run, together"
-echo "== run 4 of 4: together again, on the fast path that breaks rule 1 on purpose"
+say "== run 4 of 4: together again, on the fast path that breaks rule 1 on purpose"
 answer fast "${together[@]}" -break-rule-1 || stop "the engine failed in the fourth run, the fast path"
 
 # judged NAME: the judge's own exit code for that run against alone, and 2 for any it does not have.
@@ -94,7 +96,7 @@ judged() {
   return "$status"
 }
 
-echo "== judging the safe path: not one bit may differ from alone"
+say "== judging the safe path: not one bit may differ from alone"
 safe=0
 judged together || safe=$?
 case $safe in
@@ -103,7 +105,7 @@ case $safe in
 esac
 
 # Also after a safe run that did not pass: both are asked in every call.
-echo "== judging the fast path: 'differ' is what we want to see here: it shows that the fast path is caught"
+say "== judging the fast path: 'differ' is what we want to see here: it shows that the fast path is caught"
 status=0
 judged fast >"$work/fast.txt" || status=$?
 cat "$work/fast.txt" || stop "reading $work/fast.txt failed"
@@ -122,5 +124,5 @@ fi
 
 # The worse of the two.
 result=$((safe > fast ? safe : fast))
-((result)) || echo "together: passed: the safe path changes no bit, and the fast path is caught"
+((result)) || say "together: passed: the safe path changes no bit, and the fast path is caught"
 exit "$result"

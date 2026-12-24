@@ -56,7 +56,7 @@ is "three runs, then the rule" ends 0 "fast enough:"
 is "it says to leave the machine alone, with the load" \
   says "LEAVE THE MACHINE ALONE until this ends. Every run is kept, also a slow one. Load now: 1.25"
 is "three files" test "$(there)" = "speed-001.json speed-002.json speed-003.json"
-is "each on 1 thread, whole" test "$(grep ^engine "$CALLS" | sed 's/.* -threads/-threads/' | uniq -c | tr -s ' ')" = \
+is "each on 1 thread, as many rows as fit" test "$(grep ^engine "$CALLS" | sed 's/.* -threads/-threads/' | uniq -c | tr -s ' ')" = \
   " 3 -threads 1 -piece 0"
 sha=$(shasum -a 256 "$tmp/fast/engine" | cut -d' ' -f1)
 is "a line for each start, with time, number, load, processor and the program's sha256" test "$(grep -cE \

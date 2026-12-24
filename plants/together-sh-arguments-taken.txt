@@ -1,0 +1,6 @@
+# It takes no arguments.
+file: scripts/together.sh
+old: [[ $# == 0 ]] || stop "usage: together.sh"
+new: :
+run: scripts/together-test.sh start
+says: FAIL    an argument is refused

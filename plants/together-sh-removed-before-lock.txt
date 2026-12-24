@@ -1,0 +1,6 @@
+# Another's files are not removed.
+file: scripts/together.sh
+old: lock=.cache/engine.lock
+new: rm -rf .cache/together; lock=.cache/engine.lock
+run: scripts/together-test.sh start
+says: FAIL    nor removes what may be the other's files
