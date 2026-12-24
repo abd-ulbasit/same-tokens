@@ -1,0 +1,174 @@
+Milestone 1 repeated on a fresh clone of commit 934c303, 2026-12-24, Apple M1 Pro, by an agent that knew only the README.
+
+command       exit code   seconds
+make models   0           149
+make tables   0           1451
+make speed    0           338
+make check and make gate ended with 0 too; they have no file of times.
+
+load before each timed round (the server's own 4 threads are in it)
+q8_0  4.64 5.24 6.13 6.63 7.19 6.93 6.53 6.29
+f16   6.17 6.07 6.09 6.08 5.92 6.40 6.21 6.20
+
+answers with other tokens than in results/mac, of 48, in the rows that differ
+q8_0-normal  together, run 1: 10; together, run 2: 15; too little memory: 22
+q8_0-one     none
+f16-normal   none
+f16-one      none
+
+==== q8_0-normal.txt
+Server build: 13647 (00756dea4) with AppleClang 21.0.0.21000101 for Darwin arm64
+Command: llama-server -lv 4 -m q8_0.gguf --device none -ngl 0 -t 4 -np 8 -kvu -ub {limit} --metrics --port {port} -c {memory}
+Processor: Apple M1 Pro
+Largest step: 512 tokens (server's log)
+
+48 questions, 128 tokens each           changed       changed at    requests per step    pushed out
+alone, again                            0 of 48       -             -                    0
+together, run 1                         20 of 48      2 to 70       7.8                  0
+together, run 2                         21 of 48      2 to 70       7.8                  0
+too little memory                       21 of 48      2 to 56       -                    36
+finished by a new request, cut 32       8 of 48       33 to 66      -                    0
+finished by a new request, cut 64       8 of 48       65 to 125     -                    0
+finished by a new request, cut 96       3 of 48       100 to 110    -                    0
+killed, cut 32                          8 of 48       33 to 66      -                    0
+killed, cut 64                          8 of 48       65 to 125     -                    0
+killed, cut 96                          3 of 48       100 to 110    -                    0
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.
+
+==== q8_0-one.txt
+Server build: 13647 (00756dea4) with AppleClang 21.0.0.21000101 for Darwin arm64
+Command: llama-server -lv 4 -m q8_0.gguf --device none -ngl 0 -t 4 -np 8 -kvu -ub {limit} --metrics --port {port} -c {memory}
+Processor: Apple M1 Pro
+Largest step: 1 token (server's log)
+
+48 questions, 128 tokens each           changed       changed at    requests per step    pushed out
+alone, again                            0 of 48       -             -                    0
+sent together, calculated apart, run 1  0 of 48       -             1, of 8.0 per call   0
+sent together, calculated apart, run 2  0 of 48       -             1, of 8.0 per call   0
+too little memory                       0 of 48       -             -                    39
+finished by a new request, cut 32       0 of 48       -             -                    0
+finished by a new request, cut 64       0 of 48       -             -                    0
+finished by a new request, cut 96       0 of 48       -             -                    0
+killed, cut 32                          0 of 48       -             -                    0
+killed, cut 64                          0 of 48       -             -                    0
+killed, cut 96                          0 of 48       -             -                    0
+speed with 1 token per step: normal is 3.80 times as fast (3.76 to 3.88)
+    The range is rounded outwards. Other work changes a speed: the load before each round is in the speed file.
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.
+
+==== f16-normal.txt
+Server build: 13647 (00756dea4) with AppleClang 21.0.0.21000101 for Darwin arm64
+Command: llama-server -lv 4 -m f16.gguf --device none -ngl 0 -t 4 -np 8 -kvu -ub {limit} --metrics --port {port} -c {memory}
+Processor: Apple M1 Pro
+Largest step: 512 tokens (server's log)
+
+48 questions, 128 tokens each           changed       changed at    requests per step    pushed out
+alone, again                            0 of 48       -             -                    0
+together, run 1                         0 of 48       -             7.8                  0
+together, run 2                         0 of 48       -             7.8                  0
+too little memory                       0 of 48       -             -                    37
+finished by a new request, cut 32       0 of 48       -             -                    0
+finished by a new request, cut 64       0 of 48       -             -                    0
+finished by a new request, cut 96       0 of 48       -             -                    0
+killed, cut 32                          0 of 48       -             -                    0
+killed, cut 64                          0 of 48       -             -                    0
+killed, cut 96                          0 of 48       -             -                    0
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.
+
+==== f16-one.txt
+Server build: 13647 (00756dea4) with AppleClang 21.0.0.21000101 for Darwin arm64
+Command: llama-server -lv 4 -m f16.gguf --device none -ngl 0 -t 4 -np 8 -kvu -ub {limit} --metrics --port {port} -c {memory}
+Processor: Apple M1 Pro
+Largest step: 1 token (server's log)
+
+48 questions, 128 tokens each           changed       changed at    requests per step    pushed out
+alone, again                            0 of 48       -             -                    0
+sent together, calculated apart, run 1  0 of 48       -             1, of 8.0 per call   0
+sent together, calculated apart, run 2  0 of 48       -             1, of 7.9 per call   0
+too little memory                       0 of 48       -             -                    40
+finished by a new request, cut 32       0 of 48       -             -                    0
+finished by a new request, cut 64       0 of 48       -             -                    0
+finished by a new request, cut 96       0 of 48       -             -                    0
+killed, cut 32                          0 of 48       -             -                    0
+killed, cut 64                          0 of 48       -             -                    0
+killed, cut 96                          0 of 48       -             -                    0
+speed with 1 token per step: normal is 2.82 times as fast (2.80 to 2.85)
+    The range is rounded outwards. Other work changes a speed: the load before each round is in the speed file.
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.
+
+==== the fake server with -lie wrong-middle, exit code 0 as the agent noted it
+sametokens: 48 questions. The servers' logs go to .cache/fake/wrong-middle/logs
+sametokens: the run starts 149 servers. The newest file in that folder shows how far it is.
+sametokens: the results are in .cache/fake/wrong-middle.json
+Server build: 1 (fake) with go1.26.2 for darwin arm64
+Command: fakeserver -lie wrong-middle -state wrong-middle -np 8 -ub {limit} --port {port} -c {memory}
+Processor: Apple M1 Pro
+Largest step: 512 tokens (server's log)
+
+48 questions, 128 tokens each           changed       changed at    requests per step    pushed out
+alone, again                            0 of 48       -             -                    0
+together, run 1                         1 of 48       64            7.8                  0
+together, run 2                         1 of 48       64            7.8                  0
+too little memory                       1 of 48       64            -                    34
+finished by a new request, cut 32       0 of 48       -             -                    0
+finished by a new request, cut 64       0 of 48       -             -                    0
+finished by a new request, cut 96       0 of 48       -             -                    0
+killed, cut 32                          0 of 48       -             -                    0
+killed, cut 64                          0 of 48       -             -                    0
+killed, cut 96                          0 of 48       -             -                    0
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.
+
+==== the fake server with -lie never-combines, exit code 1 as the agent noted it
+sametokens: 48 questions. The servers' logs go to .cache/fake/never-combines/logs
+sametokens: the run starts 149 servers. The newest file in that folder shows how far it is.
+sametokens: the results are in .cache/fake/never-combines.json
+Server build: 1 (fake) with go1.26.2 for darwin arm64
+Command: fakeserver -lie never-combines -state never-combines -np 8 -ub {limit} --port {port} -c {memory}
+Processor: Apple M1 Pro
+Largest step: 512 tokens (server's log)
+
+48 questions, 128 tokens each           changed       changed at    requests per step    pushed out
+alone, again                            0 of 48       -             -                    0
+together, run 1                         REFUSED
+    6144 tokens written in 6144 calls with a largest step of 512: the requests were not served together
+together, run 2                         REFUSED
+    6144 tokens written in 6144 calls with a largest step of 512: the requests were not served together
+too little memory                       REFUSED
+    nobody was pushed out: lower -low-memory
+finished by a new request, cut 32       0 of 48       -             -                    0
+finished by a new request, cut 64       0 of 48       -             -                    0
+finished by a new request, cut 96       0 of 48       -             -                    0
+killed, cut 32                          0 of 48       -             -                    0
+killed, cut 64                          0 of 48       -             -                    0
+killed, cut 96                          0 of 48       -             -                    0
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.

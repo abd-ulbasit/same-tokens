@@ -32,7 +32,7 @@ situations, these models and these types of processor.
 
 The tool refuses a row when the server's own counters do not show that the situation really happened: a server that
 says it works on eight requests but takes them one by one gets no result for "together". It is tested against a
-[fake server that lies](docs/milestones/1.md#how-we-know-the-tool-is-right). What it cannot see is
+[fake server that lies](#see-it-catch-a-lie). What it cannot see is
 [written down](docs/milestones/1.md#how-this-could-pass-while-being-wrong) too.
 
 ## Measure it yourself
@@ -43,13 +43,18 @@ You need an Apple silicon Mac or x86-64 Linux, with `make`, `git`, `curl`, [Go](
 ```bash
 make check     # lint and tests, no model
 make models    # llama.cpp and the small model in two formats, into .cache/: about 2 GB with Python
-make tables    # the four tables, 28 minutes on the M1 Pro
+make tables    # the four tables, about 25 minutes on the M1 Pro
 make speed     # the price of one token at a time, 6 minutes there: run nothing else meanwhile
 make gate      # are the results complete, and the ones milestone 1 asks for?
 ```
 
-Your numbers replace those in `results/mac` or `results/runner`; `git diff --stat` shows the files, `git checkout results`
-brings ours back. A row that says `REFUSED` has its reason below it, and the command ends with an error. Leave the
+Your numbers replace those in `results/mac` or `results/runner`. `git diff 'results/*.txt'` shows what changed, and
+`git checkout results` brings ours back. `make tables` takes the speed out of a table until `make speed` has run.
+
+Who is calculated together with whom depends on timing. So expect the counts of "together" and "too little memory" to move a
+little, and the speed too. Which answers change moves more: when we
+[measured a second time](docs/evidence/milestone-1-fresh-clone.txt) on the same Mac, 10 and 15 of the 48 answers asked
+together, and 22 of those with too little memory, had other tokens than before. Every answer of the other rows was the same. A row that says `REFUSED` has its reason below it, and the command ends with an error. Leave the
 lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all
 on GitHub's machine.
 
@@ -66,6 +71,22 @@ the low one must be too small for eight answers. llama.cpp must be from 2026-12-
 and rows are refused. This uses the graphics chip if there is one; add `--device none -ngl 0` for the processor alone.
 The questions are token numbers of SmolLM2. For another model, give a file in the form of `questions/48.json` with
 `-questions`.
+
+## See it catch a lie
+
+This needs Go and nothing else, and takes about two minutes. The fake server gives one wrong token when several requests
+are served together:
+
+```bash
+mkdir -p .cache/bin .cache/fake
+go build -o .cache/bin/ ./cmd/sametokens ./cmd/fakeserver
+.cache/bin/sametokens run -o .cache/wrong.json -limit 512 -memory 4096 -low-memory 768 -- \
+  .cache/bin/fakeserver -lie wrong-middle -state .cache/fake -np 8 --port '{port}' -c '{memory}' -ub '{limit}'
+```
+
+The table must show 1 changed answer, at position 64, in both rows "together" and in "too little memory". With
+`-lie never-combines` and another name after `-o`, those three rows must be `REFUSED`, and the command ends with an error:
+that server takes the requests one by one. `.cache/bin/fakeserver -list` names all lies.
 
 ## Everything else
 
