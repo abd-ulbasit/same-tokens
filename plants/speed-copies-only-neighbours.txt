@@ -1,0 +1,6 @@
+# Only a run and the one before it are compared, so another copy passes.
+file: internal/verdict/speed.go
+old: for i := range j {
+new: for i := max(j-1, 0); i < j; i++ {
+run: go test ./internal/verdict -run '^TestSpeedRefusesCopies$'
+says: --- FAIL: TestSpeedRefusesCopies

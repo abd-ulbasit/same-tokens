@@ -1,0 +1,12 @@
+# A run that cannot be read is passed over: a cut-off slow one is gone.
+file: cmd/verdict/main.go
+old:
+|		if err != nil {
+|			return nil, err
+|		}
+new:
+|		if err != nil {
+|			continue
+|		}
+run: go test ./cmd/verdict -run '^TestSpeedRefuses$'
+says: --- FAIL: TestSpeedRefuses

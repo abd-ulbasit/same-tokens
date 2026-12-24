@@ -1,0 +1,6 @@
+# The line gives the load of the last run as that of the run that decided.
+file: cmd/verdict/main.go
+old: shown(speed), all[i].Load,
+new: shown(speed), all[len(all)-1].Load,
+run: go test ./cmd/verdict -run '^TestSpeed$'
+says: --- FAIL: TestSpeed

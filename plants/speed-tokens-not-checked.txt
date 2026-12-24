@@ -1,0 +1,6 @@
+# A fast engine that answers wrongly is "fast enough".
+file: internal/verdict/speed.go
+old: answer(want.Questions[i].Answer, a)
+new: answer(a.Tokens, a)
+run: go test ./internal/verdict -run '^TestSpeedRefuses$'
+says: --- FAIL: TestSpeedRefuses
