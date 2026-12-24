@@ -8,8 +8,23 @@ set at the top of the file, and looks for one that breaks the promise. If it fin
 specs/check.sh
 ```
 
-That checks four things: the promise holds when nothing is broken, each planted break is caught, the model really
-reaches the interesting case, and the file has no type errors. About a minute. It needs Java 21 and Node 20, or newer.
+That checks five things: the promise holds when nothing is broken, each planted break is caught, the model really
+reaches the interesting case, the file has no type errors, and `blocks.map` is what the model gives. About a minute.
+It needs Java 21 and Node 20, or newer, and Go.
+
+## The map
+
+`blocks.map` is the whole unbroken model written out as text, so that a Go test can walk the real code through it
+without Java. The first line holds the sha256 of `blocks.qnt`, the second names the columns. Then each line is one
+state: its number, what it holds, and every step the model allows there with the number of the state it leads to.
+State 0 is the start. `-` means nothing. The file is made, never written by hand:
+
+```bash
+make specs-write
+```
+
+Run it after **any** change to `blocks.qnt`, also in a comment, when the change is meant to stay. Until then
+`make specs` fails. If you only tried something, as in the exercise below, put the model back instead.
 
 ## How to read `blocks.qnt`
 

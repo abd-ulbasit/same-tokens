@@ -1,0 +1,6 @@
+# The last of two starts wins.
+file: internal/tools/storymap/dump.go
+old: if g.start != "" {
+new: if g.start == "none" {
+run: go test ./internal/tools/storymap -run '^TestRefused$'
+says: --- FAIL: TestRefused
