@@ -24,7 +24,8 @@ make specs-write
 ```
 
 Run it after **any** change to `blocks.qnt`, also in a comment, when the change is meant to stay. Until then
-`make specs` fails. If you only tried something, as in the exercise below, put the model back instead.
+`make specs` fails, and `make check` will fail too once a Go test reads the map. If you only tried something, as in
+the exercise below, put the model back instead.
 
 ## How to read `blocks.qnt`
 
@@ -49,7 +50,15 @@ specs/check.sh keeps_label
 
 Each prints the shortest story there is, one step at a time, showing only what that step changed.
 
-After that, remove one condition from the unbroken model yourself, predict, and run the check again. Put it back.
+After that, remove one condition from the unbroken model yourself, predict, and run the check again. `WRONG blocks.map`
+is expected then, because the model changed. To see the story, and then to put the model back:
+
+```bash
+specs/check.sh intact
+git restore specs/blocks.qnt
+```
+
+The second command throws away every change to that file that is not committed.
 
 ## What a pass does not mean
 

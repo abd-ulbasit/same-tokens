@@ -11,7 +11,8 @@
 // states change from run to run, so the states are numbered again, by walking
 // from the start and taking the steps of a state in the order of the alphabet.
 //
-// Usage: storymap MODEL DUMP, the map goes to standard output.
+// Usage: storymap MODEL DUMP LOG, where LOG is what TLC printed while it wrote
+// DUMP. The map goes to standard output.
 package main
 
 import (
@@ -31,11 +32,11 @@ func main() {
 }
 
 func run(args []string, out, problems io.Writer) int {
-	if len(args) != 2 {
-		fmt.Fprintln(problems, "usage: storymap MODEL DUMP")
+	if len(args) != 3 {
+		fmt.Fprintln(problems, "usage: storymap MODEL DUMP LOG")
 		return 2
 	}
-	text, states, steps, err := build(args[0], args[1])
+	text, states, steps, err := build(args[0], args[1], args[2])
 	if err == nil {
 		_, err = io.WriteString(out, text)
 	}
@@ -48,10 +49,11 @@ func run(args []string, out, problems io.Writer) int {
 }
 
 // build returns the whole map, so that nothing is written when something is wrong.
-func build(modelFile, dumpFile string) (text string, states, steps int, err error) {
+func build(modelFile, dumpFile, logFile string) (text string, states, steps int, err error) {
 	model, modelErr := os.ReadFile(modelFile)
 	dump, dumpErr := os.ReadFile(dumpFile)
-	if err := errors.Join(modelErr, dumpErr); err != nil {
+	log, logErr := os.ReadFile(logFile)
+	if err := errors.Join(modelErr, dumpErr, logErr); err != nil {
 		return "", 0, 0, err
 	}
 	g, err := parse(string(dump))
@@ -60,6 +62,10 @@ func build(modelFile, dumpFile string) (text string, states, steps int, err erro
 	}
 	body, steps, err := g.walk()
 	if err != nil {
+		return "", 0, 0, err
+	}
+	// After the walk, which can say which line is wrong.
+	if err := g.checkCounts(string(log)); err != nil {
 		return "", 0, 0, err
 	}
 	// The name without its folder: the map must not depend on where it was made.

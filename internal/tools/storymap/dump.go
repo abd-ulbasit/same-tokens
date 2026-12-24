@@ -36,6 +36,8 @@ type graph struct {
 	start  string
 	states map[string]string // name -> the state's line of the map, without number and steps
 	steps  map[string]map[string]target
+	// stepLines counts every step line, also those that say a step again.
+	stepLines int
 }
 
 type target struct {
@@ -121,6 +123,7 @@ func (g *graph) addState(name, label string) error {
 // it (fill and stop once for each block that could have been chosen), so the same
 // step may come again, but only with the same end.
 func (g *graph) addStep(from, to, label string, number int) error {
+	g.stepLines++
 	step, err := stepName(label)
 	if err != nil {
 		return err

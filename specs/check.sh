@@ -17,7 +17,7 @@ java=$(java -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1/p') || java=
 [ "${java:-0}" -ge 21 ] || { echo "Java 21 or newer is needed. On a Mac: export PATH=/opt/homebrew/opt/openjdk/bin:\$PATH" >&2; exit 2; }
 [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --silent
 out=$(mktemp -d)
-trap 'rm -rf "$out" _apalache-out' EXIT
+trap 'rm -rf "$out" _apalache-out "$MAP.new"' EXIT
 port=$((20000 + $$ % 20000)) # the checker talks to a helper on this port; two runs must not share one
 echo '{"maxHeap": "-Xmx1G"}' >"$out/tlc.json" # quint's own default is 8 GB, too much for a small machine
 
@@ -58,7 +58,8 @@ make_map() {
   # -deadlock: a state without a next step is not an error here. One worker, so that every run does the same.
   (cd "$out" && java -Xmx1G -cp "$dist/apalache/lib/apalache.jar" tlc2.TLC -deadlock -workers 1 \
     -dump dot,actionlabels map intact >log 2>&1) || { cat "$out/log" >&2; return 1; }
-  go run ../internal/tools/storymap "$SPEC.qnt" "$out/map.dot" >"$1"
+  # With TLC's log: storymap counts the dump against what TLC says it did.
+  go run ../internal/tools/storymap "$SPEC.qnt" "$out/map.dot" "$out/log" >"$1"
 }
 
 # The first line of the map names the model it was made from. The rest is compared by making the map again.
@@ -85,8 +86,9 @@ expect() {
 }
 
 if [ "${1:-}" = --write-map ]; then
-  make_map "$out/new.map" || exit 2
-  mv "$out/new.map" "$MAP"
+  # Beside the map, so that mv replaces it in one step: the temporary folder can be on another disk.
+  make_map "$MAP.new" || exit 2
+  mv "$MAP.new" "$MAP"
   echo "wrote specs/$MAP"
   exit 0
 fi
