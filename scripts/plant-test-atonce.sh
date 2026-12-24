@@ -154,5 +154,7 @@ stopped HUP 129 -
 plant w4 'file: word.txt' 'old: right' 'new: wrong4' "run: trap '' TERM; $waiting" 'says: x'
 stopped TERM 143 ''
 # A second Ctrl-C while the script still waits for that command.
+# There is no plant for this: when the first signal comes at a certain instant, bash passes
+# over the second by itself, and the clean-up ends well with the mistake in it too.
 stopped INT 130 - again
 fi
