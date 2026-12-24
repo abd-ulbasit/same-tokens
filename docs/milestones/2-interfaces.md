@@ -117,7 +117,7 @@ type Answer struct {
 
 type Run struct {
 	SHA256      string   `json:"sha256"`       // of the model file that was loaded
-	Threads     int      `json:"threads"`      // most threads that worked at once, counted
+	Threads     int      `json:"threads"`      // the number of threads Step was given
 	LargestStep int      `json:"largest_step"` // most rows in one Step, counted
 	Load        float64  `json:"load"`         // 1-minute load average, read just before the first question
 	Answers     []Answer `json:"answers"`
@@ -273,12 +273,15 @@ another way. If a runner goes over a limit, that is a finding: stop and look for
 | A block is cleared only the first time | `Take`, `Give`, `Take` | 4 |
 | The key at position 0 is turned (every position one too high) | the stored key at position 0 is bit for bit the `key` part, in every layer; at position 1 it is not. In `engine`, because the mistake is there | 6 |
 | Wrong base; wrong divisor; wrong key for a query; square weights read transposed; looking ahead; adding to the normalized row; 0.000001 in each of the three normalizes, one plant each | layer values, tiny model, end of the question | 6 |
-| Position one too high after the question | tiny tokens, and layer values at the last position read | 7 |
+| Position one too high after the question | tiny tokens only: a position never written holds NaN, so the engine refuses before any layer value is compared | 7 |
 | Fingerprint of the first half of the scores; highest byte first; the sign of zero lost | `Fingerprint([1, -0, 2.5, -3])` is `858aadf5f0978ed9`, made by Python | 7 |
 | Each sum split between the threads, partial totals added at the end | random groups: 2,987 of 3,117 rows (probe) | J7 |
 | The eight totals joined as `((0+1)+(2+3)) + ((4+5)+(6+7))` for two or more rows | random groups: 3,114 of 3,117 rows (probe) | J7 |
 | Scores handed out in the order asked, not by row | random groups: 1,193 of 1,532 rows (probe) | J7 |
-| A request starts again at position 1 | random groups: not a number (probe) | J7 |
+| A block given back goes on the free list twice, so it gets two owners | random groups. Instead of "a request starts again at position 1": the engine has no code that starts a request again yet, so that plant changed the test itself and showed only that reading a number never written fails | J7 |
+| A row takes the keys of an earlier row with the same token, position and token before | random groups | J7 |
+| The model remembers scores by token and position | random groups | J7 |
+| Scores are made for 32 rows that ask at most | random groups | J7 |
 | The last three additions of `Dot` in another order | the committed fingerprint | J8 |
 
 ## Tasks
@@ -302,7 +305,7 @@ everything merged in earlier waves and the types above, nothing else.
 | 3 | **5** Load | `internal/engine/load.go`, `sizes.go` | Wrong shape, missing and extra tensor, NaN in a weight |
 | 4 | **6** Step | `internal/engine/step.go` | Tiny layer values at the end of the question |
 | 5 | **7** Answer | `internal/answer` | Tiny tokens; layer values at the last position read; the fingerprint above; too few blocks |
-| 6 | **J7** Random groups | `internal/engine/random_test.go`, package `engine_test` | Its four plants |
+| 6 | **J7** Random groups | `internal/engine/random_test.go` and `random_requests_test.go`, package `engine_test` | Its plants |
 | 6 | **J8** One fingerprint | `internal/answer/fingerprint_test.go` | Its plant, on this Mac and on `ubuntu-latest` |
 | 6 | **J9** Verdict on speed | `internal/verdict/speed.go`, `cmd/verdict` | Every limit, just inside and just outside: 10 and load 4, two runs, a slow run in an earlier try. Mutants |
 | 6 | **8** Command | `cmd/engine` | The tiny questions through the program; wrong `-sizes` |
@@ -323,7 +326,7 @@ Notes for single tasks:
   | `b*sin` in `a*cos - b*sin`, in `Rotate` | `FMSUBS`: the plant for subtraction | none. Go has no joined subtraction for amd64 |
   | the first line of `Dot` | `FMADDS`: the plant for addition | none |
 
-- **J7.** Tiny model. 2 to 6 requests of 5 to 44 random tokens. Each step takes 0 to 8 tokens of each, requests in random order, with 1 to 8 threads. Each row asks for scores with a chance of one half. One time in eight a request gives its blocks back and starts again. Blocks of 1, 3 and 16. Every fingerprint must equal that of the same request alone, token by token. It prints its seed and takes one. It fails if nothing was thrown away, no step had two requests, or no step mixed rows that ask with rows that do not. It imports `answer`, which imports `engine`: that only works from the outside package `engine_test`.
+- **J7.** Tiny model. 2 to 6 requests of 5 to 44 random tokens. Each step takes 0 to 8 tokens of each, requests in random order, with 1 to 8 threads. Each row asks for scores with a chance of one half, and in a quarter of the steps, and in half of the first steps of a round, every row asks. The first step of a round takes 8 tokens of each request. Every second request is instead an earlier one with one of its first five tokens changed, because random tokens seldom give two rows of a step the same token, position and token before, and a mistake that copies between such rows passed most seeds. A request alone uses a freshly loaded model, so that nothing kept from the group reaches it. One time in eight a request gives its blocks back and starts again. Blocks of 1, 3 and 16. Every fingerprint must equal that of the same request alone, token by token. It prints its seed and takes one. It fails if nothing was thrown away, no step had two requests, no step mixed rows that ask with rows that do not, or fewer than 30 rows a round were compared in steps with two requests or more and two threads or more. It imports `answer`, which imports `engine`: that only works from the outside package `engine_test`.
 - **J8.** The pull request's own run on `ubuntu-latest` is the first real Intel or AMD chip. If the fingerprint differs there: stop and look for the cause, as for the library. Whether to keep one per type of processor is a decision for afterwards, and it goes into the PRD. The test never accepts two.
 - **J10.** `make engine` finds the model that `make reference` put into `.cache/hf`, writes the ask file, runs the engine whole on 1 thread and in pieces of 7 on 4 threads, and calls `verdict runs`. `make engine-speed` makes three runs, one after the other, adds them to `docs/evidence/engine-speed/`, and calls `verdict speed`. It never deletes or overwrites a run. The runs are not under `results/` because `make gate` of milestone 1 lets no other folder in there than its own three.
 - **9.** Reports the speed of every answer and what else was running. Also the average, the speed after the first token and the speed with 4 threads. Those decide nothing.

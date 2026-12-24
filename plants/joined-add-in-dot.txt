@@ -1,0 +1,6 @@
+# The first total of the one main sum is added to in one step.
+file: internal/sums/dot.go
+old: s0 += float32(x[0] * y[0])
+new: s0 += x[0] * y[0]
+run: scripts/check-joined.sh
+says: arm64: FMADDS in internal/sums at internal/sums/dot.go

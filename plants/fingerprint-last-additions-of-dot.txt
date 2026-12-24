@@ -1,0 +1,7 @@
+# The four pairs of totals are joined as (first + third) + (second + fourth).
+# No token changes by it; the last bits of the scores do.
+file: internal/sums/dot.go
+old: return ((s0 + s4) + (s1 + s5)) + ((s2 + s6) + (s3 + s7))
+new: return ((s0 + s4) + (s2 + s6)) + ((s1 + s5) + (s3 + s7))
+run: go test ./internal/answer -run '^TestFingerprintOfTiny$'
+says: --- FAIL: TestFingerprintOfTiny

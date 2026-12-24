@@ -7,15 +7,19 @@ export UV_PYTHON_PREFERENCE := only-managed
 UV := uv run --project reference --locked
 TOOL := $(UV) --only-group check
 
-.PHONY: help check check-go mutants check-shell check-affected check-python check-text check-tokens specs reference reference-write gate
+.PHONY: help check check-go check-joined mutants check-shell check-affected check-python check-text check-tokens specs reference reference-write gate
 
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-go check-shell check-affected check-tables check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
+check: check-go check-joined check-shell check-affected check-tables check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
+
+check-joined: ## the compiler joined no multiplication and addition in the engine, and the check can fail
+	scripts/check-joined-test.sh
+	scripts/check-joined.sh
 
 mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time (PACKAGE=folder for one)
 	scripts/check-go-test.sh

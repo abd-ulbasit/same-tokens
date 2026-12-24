@@ -1,0 +1,6 @@
+# The sine is added to the cosine in one step. Only this turn joins on amd64 too.
+file: internal/sums/parts.go
+old: float32(a*sin[i])
+new: a*sin[i]
+run: scripts/check-joined.sh
+says: amd64 v3: VFMADD231SS in internal/sums at internal/sums/parts.go

@@ -1,0 +1,21 @@
+# A row with the same token, position and token before it as an earlier row of the
+# step takes that row's keys. Their longer history is not asked.
+file: internal/engine/step.go
+old: // 5. Look back, then multiply once more and add to x.
+new:
+|for r, row := range rows {
+|		for o, other := range rows[:r] {
+|			if row.Position == 0 || other.Position != row.Position || other.Token != row.Token {
+|				continue
+|			}
+|			// Layer 0's key of a position depends on its token alone.
+|			mine, _ := row.at(0, row.Position-1)
+|			theirs, _ := other.at(0, row.Position-1)
+|			if fmt.Sprint(mine) == fmt.Sprint(theirs) {
+|				copy(w.keys[r], w.keys[o])
+|				break
+|			}
+|		}
+|	}
+run: go test ./internal/engine -run '^TestRandomGroups$'
+says: --- FAIL: TestRandomGroups

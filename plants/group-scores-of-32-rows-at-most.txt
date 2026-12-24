@@ -1,0 +1,6 @@
+# The scores are made for 32 rows that ask; the rows after them get zeros.
+file: internal/engine/step.go
+old: sums.Multiply(m.tokens, in, out, threads)
+new: sums.Multiply(m.tokens, in[:min(len(in), 32)], out[:min(len(out), 32)], threads)
+run: go test ./internal/engine -run '^TestRandomGroups$'
+says: --- FAIL: TestRandomGroups

@@ -1,0 +1,6 @@
+# A block given back goes on the free list twice, so the next two Takes share it.
+file: internal/memory/memory.go
+old: p.free = append(p.free, b.numbers)
+new: p.free = append(p.free, b.numbers, b.numbers)
+run: go test ./internal/engine -run '^TestRandomGroups$'
+says: --- FAIL: TestRandomGroups
