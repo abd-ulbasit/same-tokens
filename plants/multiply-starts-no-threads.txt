@@ -1,0 +1,6 @@
+# All the work is done by the caller: the same bits, only slower.
+file: internal/sums/multiply.go
+old: for range threads - 1 {
+new: for range 0 {
+run: go test ./internal/sums -run '^TestMultiplyStartsThreads$'
+says: --- FAIL: TestMultiplyStartsThreads

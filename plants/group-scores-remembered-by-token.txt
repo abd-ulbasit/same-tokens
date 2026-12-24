@@ -1,0 +1,52 @@
+# The model remembers the scores of a token at a position, and hands them to any
+# later row with both, whatever that row has read.
+file: internal/engine/step.go
+old:
+|// score normalizes every row once more and, for the rows that ask, takes the Dot
+|// with the stored numbers of each token.
+|func (m *Model) score(rows []Row, w *work, threads int) ([][]float32, error) {
+|	for r := range rows {
+|		sums.Normalize(w.x[r], m.last, m.sizes.Small, w.normed[r])
+|	}
+|	watch(rows, "normalize 3", -1, w.normed)
+|
+|	scores := make([][]float32, len(rows))
+|	var in, out [][]float32 // only the rows that ask
+|	for r, row := range rows {
+|		if row.WantScores {
+|			scores[r] = make([]float32, m.sizes.Vocabulary)
+|			in, out = append(in, w.normed[r]), append(out, scores[r])
+|		}
+|	}
+|	sums.Multiply(m.tokens, in, out, threads)
+new:
+|var remembered = map[[2]any][]float32{}
+|
+|func (m *Model) score(rows []Row, w *work, threads int) ([][]float32, error) {
+|	for r := range rows {
+|		sums.Normalize(w.x[r], m.last, m.sizes.Small, w.normed[r])
+|	}
+|	watch(rows, "normalize 3", -1, w.normed)
+|
+|	scores := make([][]float32, len(rows))
+|	var in, out [][]float32 // only the rows that ask
+|	for r, row := range rows {
+|		if row.WantScores {
+|			scores[r] = make([]float32, m.sizes.Vocabulary)
+|			in, out = append(in, w.normed[r]), append(out, scores[r])
+|		}
+|	}
+|	sums.Multiply(m.tokens, in, out, threads)
+|	for r, row := range rows {
+|		if scores[r] == nil {
+|			continue
+|		}
+|		key := [2]any{m, [2]int{row.Token, row.Position}}
+|		if old, ok := remembered[key]; ok {
+|			scores[r] = old
+|		} else {
+|			remembered[key] = scores[r]
+|		}
+|	}
+run: go test ./internal/engine -run '^TestRandomGroups$'
+says: --- FAIL: TestRandomGroups
