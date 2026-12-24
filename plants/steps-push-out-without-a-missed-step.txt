@@ -1,0 +1,6 @@
+# A question may be pushed out although it had a row in the step just before.
+file: internal/verdict/steps_walk.go
+old: q.last == step-1 {
+new: q.last == step {
+run: go test ./internal/verdict -run '^TestStepsRefusesAPushOutWithoutAMissedStep$'
+says: --- FAIL: TestStepsRefusesAPushOutWithoutAMissedStep

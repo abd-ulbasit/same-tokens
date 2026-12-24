@@ -1,8 +1,0 @@
-# A block lost in a push-out is still counted for itself.
-file: internal/verdict/steps_walk.go
-old:
-|from = 0
-|		clear(q.held)
-new: from = 0
-run: go test ./internal/verdict -run '^TestStepsCountsByBeginningAfterAPushOut$'
-says: --- FAIL: TestStepsCountsByBeginningAfterAPushOut

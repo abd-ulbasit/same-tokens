@@ -50,15 +50,14 @@ func TestStepsCountsByBeginningAfterAMissedStep(t *testing.T) {
 	refuses(t, "missed a step, one block fewer", h, "read at least 3")
 }
 
-// The same after a push-out that shows while the question never missed a step.
-// The rules allow such a log; it must not count the lost block for itself.
-func TestStepsCountsByBeginningAfterAPushOut(t *testing.T) {
-	// In step 2 question 2 goes back from position 3 to 2: it lost [1 2], which
-	// it had filled itself, and now reads the one of question 1.
-	h := byHand(2, 2, 3, [][]int{{1, 2, 3, 4}, {1, 2, 3, 5}}, [][]int{{7}, {9}},
-		step([3]int{2, 0, 2}), step([3]int{1, 0, 2}, [3]int{2, 2, 1}),
-		step([3]int{1, 2, 1}, [3]int{2, 2, 1}), step([3]int{1, 3, 1}, [3]int{2, 3, 1}))
-	refuses(t, "after a push-out", h)
+// Nobody shares, and every block is filled in two parts: it is still its own.
+func TestStepsCountsABlockFilledInTwoParts(t *testing.T) {
+	h := byHand(2, 2, 4, [][]int{{1, 2, 3}, {1, 2, 4}}, [][]int{{7, 8}, {9, 6}},
+		step([3]int{1, 0, 1}), step([3]int{1, 1, 1}, [3]int{2, 0, 1}), step([3]int{1, 2, 1}, [3]int{2, 1, 1}),
+		step([3]int{1, 3, 1}, [3]int{2, 2, 1}), step([3]int{2, 3, 1}))
+	refuses(t, "enough blocks", h)
+	h.run.Blocks = 3
+	refuses(t, "one too few", h, "step 3: questions [1 2] read at least 4")
 }
 
 // Three questions read a finished block that none of them has to count for
@@ -98,4 +97,14 @@ func TestStepsCountsNothingBesideAFullRowBlock(t *testing.T) {
 	h := byHand(2, 2, 2, [][]int{{1, 2}, {1, 2}, {1, 2, 3}}, [][]int{{7}, {7}, {9}},
 		step([3]int{1, 0, 2}), step([3]int{2, 0, 2}, [3]int{3, 2, 1}))
 	refuses(t, "beside a full row block", h)
+}
+
+// A row block one row short of full has no beginning yet: the shared block with
+// the tokens it will have is another one.
+func TestStepsCountsABlockBesideARowBlockOneRowShort(t *testing.T) {
+	h := byHand(2, 2, 3, [][]int{{1, 2}, {1, 2}, {1, 2, 3}}, [][]int{{7}, {7}, {9}},
+		step([3]int{1, 0, 2}), step([3]int{2, 0, 1}, [3]int{3, 2, 1}), step([3]int{2, 1, 1}))
+	refuses(t, "enough blocks", h)
+	h.run.Blocks = 2
+	refuses(t, "one too few", h, "read at least 3")
 }

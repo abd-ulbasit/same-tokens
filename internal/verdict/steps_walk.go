@@ -15,9 +15,9 @@ type asking struct {
 	asked, end int          // tokens of the question; rows it needs, question + length - 1
 	next       int          // the position after its last row: where it goes on
 	high       int          // the position after the highest row it ever had
+	last       int          // the step of its last row
 	calculated map[int]bool // positions it had a row at
-	filled     map[int]bool // blocks it ever calculated to their last row
-	held       map[int]bool // of those, the ones it still has as far as the log shows
+	held       map[int]bool // blocks it filled and, as far as the log shows, still has
 }
 
 // walk goes through the log in order.
@@ -38,7 +38,7 @@ func newWalk(asked Asked, run report.Run) *walk {
 		w.questions = append(w.questions, &asking{
 			tokens: append(append([]int{}, question...), run.Answers[i].Tokens...),
 			asked:  len(question), end: len(question) + asked.Lengths[i] - 1,
-			calculated: map[int]bool{}, filled: map[int]bool{}, held: map[int]bool{},
+			calculated: map[int]bool{}, held: map[int]bool{},
 		})
 	}
 	return w
@@ -68,10 +68,9 @@ func (w *walk) step(step int, parts [][3]int) error {
 		if err := w.nextPart(step, part[0], position, rows); err != nil {
 			return err
 		}
-		w.rows(q, position, rows)
+		w.rows(q, step, position, rows)
 		if after := position + rows; after%w.asked.Positions == 0 {
-			block := position / w.asked.Positions
-			q.filled[block], q.held[block] = true, true
+			q.held[position/w.asked.Positions] = true
 			full = append(full, q.beginning(after))
 		}
 	}
@@ -135,9 +134,10 @@ func (w *walk) when(step, question int) error {
 // out.
 func (w *walk) nextPart(step, question, position, rows int) error {
 	q, size := w.questions[question-1], w.asked.Positions
-	if last := q.known(); position+rows > last {
-		return fmt.Errorf("step %d: question %d: rows up to position %d, want at most %d, the last token it knows",
-			step, question, position+rows-1, last-1)
+	// Not position+rows > known: a huge position would overflow.
+	if known := q.known(); position > known-rows {
+		return fmt.Errorf("step %d: question %d: %d rows from position %d, want none after position %d, the last token it knows",
+			step, question, rows, position, known-1)
 	}
 	if position == q.next {
 		return nil
@@ -148,9 +148,17 @@ func (w *walk) nextPart(step, question, position, rows int) error {
 	}
 	from := q.next
 	if position < q.next || q.next%size != 0 {
-		// It lost its blocks: it starts again at 0 and shares up to here.
+		// It lost its blocks: it starts again at 0 and shares up to here. It cannot
+		// have had a row in the step just before. A push-out frees at most the
+		// blocks its victim held, and who pushed takes one, so the victim cannot
+		// start again in the same step, and that step has a row for somebody. No
+		// empty step can stand between: none is allowed while a question is not
+		// finished. So forgetWhoMissed has forgotten its blocks already.
+		if q.last == step-1 {
+			return fmt.Errorf("step %d: question %d goes on at position %d, not %d, so it was pushed out: want no row in step %d",
+				step, question, position, q.next, step-1)
+		}
 		from = 0
-		clear(q.held)
 		w.seen.Pushed++
 		if q.high >= q.asked {
 			w.seen.PushedInAnswer++
@@ -169,7 +177,8 @@ func (w *walk) jumpOver(step, question, from, to int) error {
 				"want them calculated in an earlier step by a question with the same tokens from 0 to %d",
 				step, question, end-size, end-1, end-1)
 		}
-		if q.filled[end/size-1] {
+		// A row at its last position: it calculated that block to its end.
+		if q.calculated[end-1] {
 			w.seen.Found++
 		} else {
 			w.seen.Shared++
@@ -179,7 +188,8 @@ func (w *walk) jumpOver(step, question, from, to int) error {
 }
 
 // rows moves the question on and counts what it calculated before.
-func (w *walk) rows(q *asking, position, rows int) {
+func (w *walk) rows(q *asking, step, position, rows int) {
+	q.last = step
 	w.seen.Rows += rows
 	for p := position; p < position+rows; p++ {
 		if q.calculated[p] {

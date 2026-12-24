@@ -1,0 +1,6 @@
+# The rows are added to the position before it is compared, which overflows.
+file: internal/verdict/steps_walk.go
+old: position > known-rows {
+new: position+rows > known {
+run: go test ./internal/verdict -run '^TestStepsOfAHugePosition$'
+says: --- FAIL: TestStepsOfAHugePosition

@@ -1,6 +1,7 @@
 package verdict
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -136,8 +137,8 @@ func TestStepsOfAStep(t *testing.T) {
 	})
 }
 
-// late is two() in which the second question arrives at step 1, after an empty
-// step at the start while nobody had arrived.
+// late is two() after an empty step at the start, while nobody had arrived: the
+// first question arrives at step 1, the second at step 2.
 func late() handLog {
 	h := two()
 	h.asked.Arrives = []int{1, 2}
@@ -186,7 +187,7 @@ func TestStepsOfARunAlone(t *testing.T) {
 			[]string{"step 0: 2 questions in a run alone"}},
 		{"an empty step", func(h *handLog) { h.run.Steps = append(h.run.Steps, nil) },
 			[]string{"step 6: 0 questions in a run alone"}},
-		{"the second before the first", func(h *handLog) { slices.Reverse(h.run.Steps[:1]); h.run.Steps[0] = step([3]int{2, 0, 2}) },
+		{"the second before the first", func(h *handLog) { h.run.Steps[0] = step([3]int{2, 0, 2}) },
 			[]string{"step 0: question 2 in a run alone, want question 1 finished first"}},
 		{"in between", func(h *handLog) { h.run.Steps[2], h.run.Steps[3] = h.run.Steps[3], h.run.Steps[2] },
 			[]string{"step 2: question 2 in a run alone"}},
@@ -203,13 +204,13 @@ func TestStepsOfWhereAPartStarts(t *testing.T) {
 	changes(t, one, []change{
 		{"as it is", func(*handLog) {}, nil},
 		{"a row of a token not chosen yet", func(h *handLog) { h.run.Steps[0][0][2] = 2; h.count() },
-			[]string{"step 0: question 1: rows up to position 1, want at most 0"}},
+			[]string{"step 0: question 1: 2 rows from position 0", "want none after position 0"}},
 		{"one token further on", func(h *handLog) { h.run.Steps[1][0][2] = 2; h.count() },
-			[]string{"step 1: question 1: rows up to position 2, want at most 1"}},
+			[]string{"step 1: question 1: 2 rows from position 1", "want none after position 1"}},
 		{"a jump into a block", func(h *handLog) { h.run.Steps[2][0][1] = 1 },
 			[]string{"step 2: question 1 goes on at position 1, want 2", "block of 3"}},
 		{"nobody had the block", func(h *handLog) { h.run.Steps = h.run.Steps[3:]; h.count() },
-			[]string{"rows up to position 3, want at most 0"}},
+			[]string{"1 rows from position 3", "want none after position 0"}},
 	})
 }
 
@@ -242,27 +243,29 @@ func TestStepsOfWhatIsJumpedOver(t *testing.T) {
 }
 
 // back is a log with blocks of 2 in which one question loses its blocks after
-// its first token and finds the first of them again.
+// its first token and finds the first of them again. In step 3 it has no row:
+// the other question, of one row, has it.
 func back(resume [3]int, more ...[][3]int) handLog {
-	steps := [][][3]int{step([3]int{1, 0, 2}), step([3]int{1, 2, 1}), step([3]int{1, 3, 1}), step(resume)}
-	return byHand(2, 1, 8, [][]int{{1, 2, 3}}, [][]int{{7, 8, 9}}, append(steps, more...)...)
+	steps := [][][3]int{step([3]int{1, 0, 2}), step([3]int{1, 2, 1}), step([3]int{1, 3, 1}), step([3]int{2, 0, 1}), step(resume)}
+	return byHand(2, 2, 8, [][]int{{1, 2, 3}, {9}}, [][]int{{7, 8, 9}, {1}}, append(steps, more...)...)
 }
 
 func TestStepsOfAPushOut(t *testing.T) {
 	// Back to 0: nothing is jumped over, all four rows are calculated again.
 	seen := refuses(t, "back to 0", back([3]int{1, 0, 2}, step([3]int{1, 2, 2}), step([3]int{1, 4, 1})))
-	if want := (Seen{Steps: 6, Rows: 9, PerStep: 1, Pushed: 1, PushedInAnswer: 1, Again: 4}); seen != want {
+	if want := (Seen{Steps: 7, Rows: 10, PerStep: 1, Pushed: 1, PushedInAnswer: 1, Again: 4}); seen != want {
 		t.Errorf("back to 0: seen %+v, want %+v", seen, want)
 	}
 	// Back to 2: it finds its first block, which it filled itself.
 	seen = refuses(t, "back to 2", back([3]int{1, 2, 2}, step([3]int{1, 4, 1})))
-	if want := (Seen{Steps: 5, Rows: 7, PerStep: 1, Found: 1, Pushed: 1, PushedInAnswer: 1, Again: 2}); seen != want {
+	if want := (Seen{Steps: 6, Rows: 8, PerStep: 1, Found: 1, Pushed: 1, PushedInAnswer: 1, Again: 2}); seen != want {
 		t.Errorf("back to 2: seen %+v, want %+v", seen, want)
 	}
 	// The first token is known from the row at the question's last token on: a
 	// push-out right after that row is one in the answer.
-	seen = refuses(t, "right after the first token", byHand(2, 1, 8, [][]int{{1, 2, 3}}, [][]int{{7, 8, 9}},
-		step([3]int{1, 0, 2}), step([3]int{1, 2, 1}), step([3]int{1, 0, 2}), step([3]int{1, 2, 2}), step([3]int{1, 4, 1})))
+	seen = refuses(t, "right after the first token", byHand(2, 2, 8, [][]int{{1, 2, 3}, {9}}, [][]int{{7, 8, 9}, {1}},
+		step([3]int{1, 0, 2}), step([3]int{1, 2, 1}), step([3]int{2, 0, 1}),
+		step([3]int{1, 0, 2}), step([3]int{1, 2, 2}), step([3]int{1, 4, 1})))
 	if seen.PushedInAnswer != 1 {
 		t.Errorf("right after the first token: seen %+v, want 1 push-out in an answer", seen)
 	}
@@ -274,8 +277,24 @@ func TestStepsOfAPushOut(t *testing.T) {
 		t.Errorf("from mid-block: seen %+v, want %+v", seen, want)
 	}
 	// From the middle of a block, what lies before must still be there.
-	ahead.run.Steps = ahead.run.Steps[:2]
-	ahead.run.Steps = append(ahead.run.Steps, step([3]int{2, 4, 1}))
+	ahead.run.Steps = append(ahead.run.Steps[:2], step([3]int{2, 4, 1}))
 	ahead.count()
 	refuses(t, "to a block nobody calculated", ahead, "jumps over positions 2 to 3")
+}
+
+// A question that had a row in the step just before cannot have been pushed out.
+// Without this rule a made-up push-out passes: an answer that only calculates its
+// block again, with blocks enough for everybody.
+func TestStepsRefusesAPushOutWithoutAMissedStep(t *testing.T) {
+	h := back([3]int{1, 2, 1}, step([3]int{1, 3, 1}), step([3]int{1, 4, 1}))
+	h.run.Steps = slices.Delete(h.run.Steps, 3, 4)
+	h.run.Steps = append(h.run.Steps, step([3]int{2, 0, 1}))
+	h.count()
+	refuses(t, "made up", h, "step 3: question 1", "no row in step 2")
+}
+
+// Positions near the largest int must be refused, not overflow.
+func TestStepsOfAHugePosition(t *testing.T) {
+	h := byHand(16, 1, 4, [][]int{{5}}, [][]int{{6}}, step([3]int{1, math.MaxInt - 15, 16}))
+	refuses(t, "huge", h, "step 0: question 1: 16 rows from position")
 }
