@@ -1,0 +1,6 @@
+# A check removes its old files first.
+file: scripts/engine.sh
+old: rm -rf "${work:?}" || stop
+new: true || stop
+run: scripts/engine-test.sh runs
+says: FAIL    old files are removed first, so a second call passes too

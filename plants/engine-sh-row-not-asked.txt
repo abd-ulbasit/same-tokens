@@ -1,0 +1,6 @@
+# Three runs in a row have no stopped start between them.
+file: scripts/engine-speed.sh
+old: ((times == 1)) || {
+new: true || {
+run: scripts/engine-speed-test.sh stopped
+says: FAIL    the next call does not pass with that three

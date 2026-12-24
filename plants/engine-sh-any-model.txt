@@ -1,0 +1,6 @@
+# The model is known by its sha256.
+file: scripts/engine.sh
+old: == "$want" ]]; then
+new: != "" ]]; then
+run: scripts/engine-test.sh start
+says: FAIL    a model with another sha256 is not taken

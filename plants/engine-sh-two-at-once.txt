@@ -1,0 +1,6 @@
+# Two at once would mix their runs.
+file: scripts/engine.sh
+old: mkdir "$lock"
+new: mkdir -p "$lock"
+run: scripts/engine-speed-test.sh held
+says: FAIL    a second call while one runs is turned away

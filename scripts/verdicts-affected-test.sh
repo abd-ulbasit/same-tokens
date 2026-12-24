@@ -36,7 +36,8 @@ gives yes a/new/folder/file.go
 gives yes docs/PRD.md internal/judge/table.go README.md
 gives yes "docs"
 gives no docs/PRD.md README.md cmd/sametokens/main.go internal/fake/core.go results/mac/q8_0-one.txt
-gives no .github/workflows/models.yml
+gives no .github/workflows/models.yml .github/workflows/engine.yml scripts/engine.sh scripts/engine-test.sh
+gives no scripts/engine-test-lib.sh scripts/engine-speed.sh scripts/engine-speed-test.sh
 gives no internal/sums/dot.go internal/engine/step.go plants/shift-by-15.txt scripts/plant.sh
 [ "$(scripts/verdicts-affected.sh </dev/null)" = yes ] || { echo "verdicts-affected-test: no file at all must give yes" >&2; failed=1; }
 

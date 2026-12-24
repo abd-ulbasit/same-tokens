@@ -17,8 +17,10 @@ while IFS= read -r file; do
     cmd/* | internal/fake/* | internal/llama/* | internal/server/* | internal/situations/*) ;;
     internal/weights/* | internal/sums/* | internal/memory/* | internal/engine/* | internal/answer/*) ;;
     plants/* | scripts/plant.sh | scripts/plant-test.sh) ;;
-    scripts/llama-tables.sh | scripts/llama-tables-test.sh) ;;
+    scripts/llama-tables.sh | scripts/llama-tables-test.sh | scripts/engine.sh | scripts/engine-test.sh) ;;
+    scripts/engine-test-lib.sh | scripts/engine-speed.sh | scripts/engine-speed-test.sh) ;;
     .github/workflows/models.yml | .github/workflows/reference.yml | .github/workflows/runner-table.yml) ;;
+    .github/workflows/engine.yml) ;;
     *) affected=yes ;;
   esac
 done

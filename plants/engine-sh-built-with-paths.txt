@@ -1,0 +1,8 @@
+# The sha256 of the program must not depend on where it was built.
+file: scripts/engine.sh
+old:
+|go build -trimpath 
+new:
+|go build 
+run: scripts/engine-test.sh runs
+says: FAIL    the programs are built without paths, so that their sha256 means something

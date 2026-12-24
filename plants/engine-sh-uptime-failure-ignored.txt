@@ -1,0 +1,9 @@
+# An uptime that fails stops the script.
+file: scripts/engine-speed.sh
+old:
+| ||
+|    stop "reading the load: uptime failed"
+new:
+| || now=1.0
+run: scripts/engine-speed-test.sh errors
+says: FAIL    an uptime that fails stops with 2

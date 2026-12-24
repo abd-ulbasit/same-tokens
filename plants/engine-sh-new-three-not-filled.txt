@@ -1,0 +1,6 @@
+# A three that was cut short is filled up.
+file: scripts/engine-speed.sh
+old: todo=$((3 - runs % 3))
+new: todo=3
+run: scripts/engine-speed-test.sh cut
+says: FAIL    a three that was cut short is filled up, not begun anew

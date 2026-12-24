@@ -1,0 +1,6 @@
+# The last start says which program began the three.
+file: scripts/engine-speed.sh
+old: begun=$(tail -n 1
+new: begun=$(head -n 1
+run: scripts/engine-speed-test.sh cut
+says: FAIL    the last start says which program began the three

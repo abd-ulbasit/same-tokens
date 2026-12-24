@@ -1,0 +1,6 @@
+# A stopped run must show.
+file: scripts/engine-speed.sh
+old: [[ -z $lines ]] || printf
+new: true || printf
+run: scripts/engine-speed-test.sh stopped
+says: FAIL    and prints the start that left no run

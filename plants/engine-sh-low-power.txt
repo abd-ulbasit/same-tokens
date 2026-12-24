@@ -1,0 +1,6 @@
+# Low Power Mode makes a run slow.
+file: scripts/engine-speed.sh
+old: [[ $mode == 0 ]] ||
+new: true ||
+run: scripts/engine-speed-test.sh machine
+says: FAIL    Low Power Mode is refused

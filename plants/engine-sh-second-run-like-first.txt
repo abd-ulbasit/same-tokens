@@ -1,0 +1,6 @@
+# The second run is in pieces on 4 threads.
+file: scripts/engine.sh
+old: answer "$work/pieces.json" 4 7
+new: answer "$work/pieces.json" 1 0
+run: scripts/engine-test.sh runs
+says: FAIL    whole on 1 thread, then pieces of 7 on 4

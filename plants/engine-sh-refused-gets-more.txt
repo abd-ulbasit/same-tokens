@@ -1,0 +1,6 @@
+# A refused folder stays refused.
+file: scripts/engine-speed.sh
+old: ((status < 2)) || stop
+new: true || stop
+run: scripts/engine-speed-test.sh refused
+says: FAIL    nothing is added to a folder that is refused

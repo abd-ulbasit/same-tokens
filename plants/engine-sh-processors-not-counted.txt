@@ -1,0 +1,6 @@
+# Too few processors are said at the start.
+file: scripts/engine.sh
+old: ((processors >= 4)) ||
+new: true ||
+run: scripts/engine-test.sh start
+says: FAIL    a machine with too few processors is told at the start

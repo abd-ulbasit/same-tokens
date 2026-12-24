@@ -1,0 +1,6 @@
+# What the judge says is the answer.
+file: scripts/engine.sh
+old: "$work/pieces.json" || status=$?
+new: "$work/pieces.json" || :
+run: scripts/engine-test.sh judged
+says: FAIL    one token changed in a run is not passed

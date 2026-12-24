@@ -1,0 +1,6 @@
+# A next start would join a line that was cut off.
+file: scripts/engine-speed.sh
+old: [[ -z $(tail -c 1 "$starts") ]] ||
+new: true ||
+run: scripts/engine-speed-test.sh starts
+says: FAIL    a whole last line with no newline is refused too

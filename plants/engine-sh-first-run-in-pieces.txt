@@ -1,0 +1,6 @@
+# The first run is whole on 1 thread.
+file: scripts/engine.sh
+old: answer "$work/whole.json" 1 0
+new: answer "$work/whole.json" 1 7
+run: scripts/engine-test.sh runs
+says: FAIL    whole on 1 thread, then pieces of 7 on 4

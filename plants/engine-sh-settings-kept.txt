@@ -1,0 +1,6 @@
+# Settings from outside change the program or its speed.
+file: scripts/engine.sh
+old: unset GOMAXPROCS GOGC GOMEMLIMIT GODEBUG GOFLAGS GOOS GOARCH GOAMD64 GOARM64 GOEXPERIMENT
+new: :
+run: scripts/engine-test.sh runs
+says: FAIL    settings from outside reach neither the build nor the engine

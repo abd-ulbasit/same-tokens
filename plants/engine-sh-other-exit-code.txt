@@ -1,0 +1,6 @@
+# A judge that crashes has not judged.
+file: scripts/engine.sh
+old: ((status <= 2)) || status=2
+new: :
+run: scripts/engine-test.sh judged
+says: FAIL    a judge that ends with another code gives 2

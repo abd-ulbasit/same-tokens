@@ -12,7 +12,7 @@ TOOL := $(UV) --only-group check
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-go check-joined check-shell check-affected check-tables check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
+check: check-go check-joined check-shell check-affected check-tables check-engine check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -38,6 +38,10 @@ check-affected: ## the list of files that cannot change what the mutation jobs f
 
 check-tables: ## scripts/llama-tables.sh removes old files first and keeps its exit codes (no model)
 	scripts/llama-tables-test.sh
+
+check-engine: ## scripts/engine.sh passes only what the judge passes, and never replaces a speed run (no download)
+	scripts/engine-test.sh
+	scripts/engine-speed-test.sh
 
 check-python: ## format and lint the Python file
 	$(TOOL) ruff format --no-cache --check reference
@@ -67,6 +71,15 @@ reference: ## check questions/48.json with the tokenizer, answer 16 questions ag
 
 reference-write: ## on purpose only: replace reference/tokens.json, values.json and tiny/ (not the weights)
 	$(UV) python reference/reference.py write
+
+# Our engine with the real model: scripts/engine.sh.
+.PHONY: check-engine engine engine-speed
+
+engine: ## our engine answers the 16 questions two ways, then the judge (needs make reference)
+	scripts/engine.sh check
+
+engine-speed: ## three more speed runs, kept for good, then the PRD's rule; leave the machine alone
+	scripts/engine.sh speed
 
 # The real runs. Each removes the files it makes before it starts: see the script.
 .PHONY: check-tables models tables speed larger
