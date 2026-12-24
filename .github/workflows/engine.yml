@@ -1,4 +1,5 @@
-# make engine: does our engine give the reference's tokens with the real model, on another processor too?
+# make engine: does our engine give the reference's tokens with the real model, on another processor too? It also
+# prints whether its fingerprints are those kept from the Mac; here other ones do not fail the job.
 # Not make engine-speed: the PRD's speed rule is about one machine.
 name: engine
 
@@ -19,6 +20,7 @@ on:
       - "!**/*_test.go"
       - reference/tokens.json
       - reference/values.json
+      - reference/fingerprints.json
       - go.mod
       - Makefile
       - scripts/engine.sh

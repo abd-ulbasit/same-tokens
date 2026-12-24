@@ -1,0 +1,6 @@
+# A run with a line more cannot be compared.
+file: internal/verdict/processors.go
+old: len(got) != len(kept)
+new: len(got) < len(kept)
+run: go test ./internal/verdict -run 'TestProcessorsRefuses$'
+says: --- FAIL: TestProcessorsRefuses

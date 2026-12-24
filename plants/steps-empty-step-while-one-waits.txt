@@ -1,0 +1,6 @@
+# A question that arrives in this very step may be left waiting.
+file: internal/verdict/steps_walk.go
+old: w.asked.Arrives[i] <= step &&
+new: w.asked.Arrives[i] < step &&
+run: go test ./internal/verdict -run '^TestStepsOfWhenAQuestionIsThere$'
+says: --- FAIL: TestStepsOfWhenAQuestionIsThere

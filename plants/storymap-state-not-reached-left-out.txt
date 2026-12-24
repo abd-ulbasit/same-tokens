@@ -1,0 +1,6 @@
+# States that no walk from the start meets are missing from the map.
+file: internal/tools/storymap/walk.go
+old: if len(queue) != len(g.states) {
+new: if len(queue) > len(g.states) {
+run: go test ./internal/tools/storymap -run '^TestRefused$'
+says: --- FAIL: TestRefused

@@ -1,0 +1,6 @@
+# A row block one row short of full counts as full.
+file: internal/verdict/steps_blocks.go
+old: if end <= position+rows {
+new: if end <= position+rows+1 {
+run: go test ./internal/verdict -run '^TestStepsCountsABlockBesideARowBlockOneRowShort$'
+says: --- FAIL: TestStepsCountsABlockBesideARowBlockOneRowShort

@@ -1,0 +1,6 @@
+# largest_step is taken as the run says it, if it is not too small.
+file: internal/verdict/steps.go
+old: run.LargestStep != largest
+new: run.LargestStep < largest
+run: go test ./internal/verdict -run '^TestStepsOfAStep$'
+says: --- FAIL: TestStepsOfAStep

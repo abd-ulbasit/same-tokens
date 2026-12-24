@@ -1,0 +1,6 @@
+# One block more than there are may be read.
+file: internal/verdict/steps_blocks.go
+old: counted > w.run.Blocks {
+new: counted > w.run.Blocks+1 {
+run: go test ./internal/verdict -run '^TestStepsCountsBlocks$'
+says: --- FAIL: TestStepsCountsBlocks

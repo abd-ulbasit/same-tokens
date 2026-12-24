@@ -7,7 +7,7 @@ export UV_PYTHON_PREFERENCE := only-managed
 UV := uv run --project reference --locked
 TOOL := $(UV) --only-group check
 
-.PHONY: help check check-go check-joined mutants check-shell check-affected check-python check-text check-tokens specs reference reference-write gate
+.PHONY: help check check-go check-joined mutants check-shell check-affected check-python check-text check-tokens specs specs-write reference reference-write gate
 
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
@@ -63,8 +63,11 @@ gate: ## are the results of milestone 1 complete, and the ones it asks for
 	go run ./cmd/gate tables results || failed=1; \
 	exit $$failed
 
-specs: ## check the model in specs/ (needs Java and Node)
+specs: ## check the model in specs/ and its map (needs Java and Node)
 	specs/check.sh
+
+specs-write: ## on purpose only: replace specs/blocks.map after a change of the model
+	specs/check.sh --write-map
 
 reference: ## check questions/48.json with the tokenizer, answer 16 questions again, compare with the committed tokens and layer values
 	$(UV) python reference/reference.py compare
@@ -75,7 +78,7 @@ reference-write: ## on purpose only: replace reference/tokens.json, values.json 
 # Our engine with the real model: scripts/engine.sh.
 .PHONY: check-engine engine engine-speed
 
-engine: ## our engine answers the 16 questions two ways, then the judge (needs make reference)
+engine: ## our engine answers the 16 questions two ways, the judge, then the kept fingerprints (needs make reference)
 	scripts/engine.sh check
 
 engine-speed: ## three more speed runs, kept for good, then the PRD's rule; leave the machine alone

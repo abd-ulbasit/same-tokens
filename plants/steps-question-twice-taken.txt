@@ -1,0 +1,6 @@
+# A question may have two parts in one step.
+file: internal/verdict/steps.go
+old: if seen[question] {
+new: if seen[question] && rows < 0 {
+run: go test ./internal/verdict -run '^TestStepsOfAStep$'
+says: --- FAIL: TestStepsOfAStep

@@ -1,0 +1,6 @@
+# The kept fingerprints are looked at.
+file: scripts/engine.sh
+old: judged processors reference/fingerprints.json "$work/whole.json" || kept=$?
+new: :
+run: scripts/engine-test.sh kept
+says: FAIL    the kept fingerprints are compared after the runs

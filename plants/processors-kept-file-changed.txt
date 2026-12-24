@@ -1,0 +1,6 @@
+# The kept file is what the engine of milestone 2 gave.
+file: reference/fingerprints.json
+old: c07ec7d245c8a149
+new: 0000000000000000
+run: go test ./cmd/verdict -run TestKeptFingerprints
+says: --- FAIL: TestKeptFingerprints

@@ -1,20 +1,23 @@
 #!/usr/bin/env bash
 # Check the model: the promise holds, every planted break is caught, and the interesting case is reachable.
-# Usage: specs/check.sh          all of it
-#        specs/check.sh NAME     one break, and print the shortest story that goes wrong
-# Needs: Java 21 or newer and Node 20 or newer. The first run downloads the checker (about 240 MB).
+# Also: blocks.map, every state and step of the model as text, is what the model gives. See README.md.
+# Usage: specs/check.sh               all of it
+#        specs/check.sh NAME          one break, and print the shortest story that goes wrong
+#        specs/check.sh --write-map   on purpose only: replace blocks.map
+# Needs: Java 21 or newer and Node 20 or newer, and Go for the map. The first run downloads the checker (about 240 MB).
 set -euo pipefail
 cd "$(dirname "$0")"
 
 SPEC=blocks PROMISE=readsOwnPrefix REACHABLE=neverSharedAndReused
 BREAKS=(still_free too_early keeps_label)
+MAP=blocks.map
 
 # The checker is compiled for Java 21. An older one fails with an error that looks like a broken model.
 java=$(java -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1/p') || java=
 [ "${java:-0}" -ge 21 ] || { echo "Java 21 or newer is needed. On a Mac: export PATH=/opt/homebrew/opt/openjdk/bin:\$PATH" >&2; exit 2; }
 [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --silent
 out=$(mktemp -d)
-trap 'rm -rf "$out" _apalache-out' EXIT
+trap 'rm -rf "$out" _apalache-out "$MAP.new"' EXIT
 port=$((20000 + $$ % 20000)) # the checker talks to a helper on this port; two runs must not share one
 echo '{"maxHeap": "-Xmx1G"}' >"$out/tlc.json" # quint's own default is 8 GB, too much for a small machine
 
@@ -44,12 +47,51 @@ story() {
     /^\/\\/ { name = $2; if (n > 1 && was[name] != $0) print "      " substr($0, 4); was[name] = $0 }'
 }
 
+# make_map FILE: writes the map of the unbroken model to FILE. Quint turns the model into the language of TLC,
+# a second checker that comes in the same jar and can write down every step it took. storymap turns that into text.
+make_map() {
+  command -v go >/dev/null || { echo "Go is needed to make $MAP." >&2; return 1; }
+  JVM_ARGS=-Xmx2G npx --no-install quint compile "$SPEC.qnt" --main=intact --target=tlaplus --invariant="$PROMISE" \
+    --server-endpoint="localhost:$port" >"$out/compiled" 2>"$out/log" || { cat "$out/compiled" "$out/log" >&2; return 1; }
+  sed -n '/ MODULE /,$p' "$out/compiled" >"$out/intact.tla" # quint prints other lines before the module
+  printf 'INIT q_init\nNEXT q_step\nINVARIANT q_inv\n' >"$out/intact.cfg"
+  # -deadlock: a state without a next step is not an error here. One worker, so that every run does the same.
+  (cd "$out" && java -Xmx1G -cp "$dist/apalache/lib/apalache.jar" tlc2.TLC -deadlock -workers 1 \
+    -dump dot,actionlabels map intact >log 2>&1) || { cat "$out/log" >&2; return 1; }
+  # With TLC's log: storymap counts the dump against what TLC says it did.
+  go run ../internal/tools/storymap "$SPEC.qnt" "$out/map.dot" "$out/log" >"$1"
+}
+
+# The first line of the map names the model it was made from. The rest is compared by making the map again.
+check_map() {
+  local sum
+  sum=$(shasum -a 256 "$SPEC.qnt" | cut -d' ' -f1) || return 1
+  if [ "$(head -n 1 "$MAP")" != "$SPEC.qnt $sum" ]; then
+    echo "WRONG   $MAP was not made from this $SPEC.qnt. To keep the change of the model, run: make specs-write"
+    return 1
+  fi
+  make_map "$out/new.map" || { echo "WRONG   $MAP could not be made again"; return 1; }
+  if ! cmp -s "$out/new.map" "$MAP"; then
+    echo "WRONG   $MAP is not what the model gives: changed by hand, or made by another storymap. Run: make specs-write"
+    return 1
+  fi
+  echo "ok      $MAP   is what the model gives"
+}
+
 # expect WANTED MODULE INVARIANT MEANING
 expect() {
   local got; got=$(verify "$2" "$3")
   printf '%-7s %-12s %s (%s)\n' "$([ "$got" = "$1" ] && echo ok || echo WRONG)" "$2" "$4" "$got"
   [ "$got" = "$1" ]
 }
+
+if [ "${1:-}" = --write-map ]; then
+  # Beside the map, so that mv replaces it in one step: the temporary folder can be on another disk.
+  make_map "$MAP.new" || exit 2
+  mv "$MAP.new" "$MAP"
+  echo "wrote specs/$MAP"
+  exit 0
+fi
 
 if [ $# -gt 0 ]; then
   got=$(verify "$1" "$PROMISE") || exit 2 # a misspelled name is an error, not a pass
@@ -64,4 +106,5 @@ expect holds intact "$PROMISE" "nothing removed: the promise holds" || failed=1
 grep -oE '[0-9]+ distinct states' "$out/log" | tail -1 | sed 's/^/        checked every reachable state: /'
 expect broken intact "$REACHABLE" "the interesting case is reachable" || failed=1
 for b in "${BREAKS[@]}"; do expect broken "$b" "$PROMISE" "planted break is caught" || failed=1; done
+check_map || failed=1
 exit $failed

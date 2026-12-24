@@ -1,0 +1,6 @@
+# A block is only its own when one part filled all of it.
+file: internal/verdict/steps_walk.go
+old: q.held[position/w.asked.Positions] = true
+new: q.held[position/w.asked.Positions] = rows == w.asked.Positions
+run: go test ./internal/verdict -run '^TestStepsCountsABlockFilledInTwoParts$'
+says: --- FAIL: TestStepsCountsABlockFilledInTwoParts

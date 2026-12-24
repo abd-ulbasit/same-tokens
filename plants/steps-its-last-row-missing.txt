@@ -1,0 +1,6 @@
+# A question may end one row early.
+file: internal/verdict/steps_walk.go
+old: if q.next != q.end {
+new: if q.next < q.end-1 {
+run: go test ./internal/verdict -run '^TestStepsOfWhenAQuestionIsThere$'
+says: --- FAIL: TestStepsOfWhenAQuestionIsThere

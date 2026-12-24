@@ -1,0 +1,6 @@
+# One question more than may run together is taken.
+file: internal/verdict/steps.go
+old: len(parts) > together {
+new: len(parts) > together+1 {
+run: go test ./internal/verdict -run '^TestStepsOfAStep$'
+says: --- FAIL: TestStepsOfAStep

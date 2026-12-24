@@ -1,0 +1,6 @@
+# All blocks with equal beginnings count once, so an engine that never shares passes.
+file: internal/verdict/steps_blocks.go
+old: block < last && !q.held[block]
+new: block < last
+run: go test ./internal/verdict -run '^TestStepsCountsBlocks$'
+says: --- FAIL: TestStepsCountsBlocks

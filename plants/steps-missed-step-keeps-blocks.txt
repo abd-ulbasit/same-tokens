@@ -1,0 +1,10 @@
+# Who missed a step still counts its blocks for itself.
+file: internal/verdict/steps_walk.go
+old:
+|clear(q.held)
+|		}
+new:
+|_ = q
+|		}
+run: go test ./internal/verdict -run '^TestStepsCountsByBeginningAfterAMissedStep$'
+says: --- FAIL: TestStepsCountsByBeginningAfterAMissedStep
