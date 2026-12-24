@@ -1,0 +1,6 @@
+# Of several requests that are filling a block only the first is written.
+file: internal/tools/storymap/value.go
+old: if p == "TRUE" {
+new: if p == "TRUE" && who.Len() == 0 {
+run: go test ./internal/tools/storymap -run '^TestMap$'
+says: --- FAIL: TestMap

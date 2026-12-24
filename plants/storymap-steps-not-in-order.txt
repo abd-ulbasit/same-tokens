@@ -1,0 +1,6 @@
+# The steps of a state come in the order of Go's map, which changes from run to run.
+file: internal/tools/storymap/walk.go
+old: slices.Sorted(maps.Keys(g.steps[name]))
+new: slices.Collect(maps.Keys(g.steps[name]))
+run: go test ./internal/tools/storymap -run '^TestMap$'
+says: --- FAIL: TestMap

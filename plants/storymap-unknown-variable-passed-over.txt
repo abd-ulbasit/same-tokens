@@ -1,0 +1,6 @@
+# A variable that the map has no column for is left out.
+file: internal/tools/storymap/value.go
+old: return "", fmt.Errorf("an unknown variable: %s", part)
+new: continue
+run: go test ./internal/tools/storymap -run '^TestRefused$'
+says: --- FAIL: TestRefused

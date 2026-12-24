@@ -1,0 +1,6 @@
+# On the Mac other bits do not pass.
+file: scripts/engine.sh
+old: $machine != "Darwin arm64"
+new: -n x
+run: scripts/engine-test.sh kept
+says: FAIL    on a Mac with an Apple chip other bits do not pass

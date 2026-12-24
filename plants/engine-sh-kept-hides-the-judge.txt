@@ -1,0 +1,6 @@
+# Equal fingerprints do not make a failed run pass.
+file: scripts/engine.sh
+old: exit $((status > kept ? status : kept))
+new: exit "$kept"
+run: scripts/engine-test.sh kept
+says: FAIL    elsewhere a run that did not pass still ends with 1

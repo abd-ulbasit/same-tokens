@@ -1,0 +1,6 @@
+# Other bits inside the model are named.
+file: internal/verdict/processors.go
+old: first = name(k) + ": " + err.Error()
+new: _ = k
+run: go test ./internal/verdict -run TestProcessorsNames
+says: --- FAIL: TestProcessorsNamesTheFirstLayerValue

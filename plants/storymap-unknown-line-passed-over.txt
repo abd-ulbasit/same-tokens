@@ -1,0 +1,6 @@
+# A line that storymap does not know is left out, and nobody hears of it.
+file: internal/tools/storymap/dump.go
+old: if !rankLine.MatchString(line) {
+new: if !rankLine.MatchString(line) && line == "" {
+run: go test ./internal/tools/storymap -run '^TestRefused$'
+says: --- FAIL: TestRefused

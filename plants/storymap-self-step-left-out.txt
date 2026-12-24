@@ -1,0 +1,10 @@
+# A step that leads back to its own state is not in the map.
+file: internal/tools/storymap/dump.go
+old: 	g.stepLines++
+new:
+|	g.stepLines++
+|	if from == to {
+|		return nil
+|	}
+run: go test ./internal/tools/storymap -run '^TestMap$'
+says: --- FAIL: TestMap

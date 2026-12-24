@@ -1,0 +1,6 @@
+# Bits that differ must not end with 0.
+file: cmd/verdict/processors.go
+old: code, mark = notPassed, "differ"
+new: mark = "differ"
+run: go test ./cmd/verdict -run 'TestProcessors$'
+says: --- FAIL: TestProcessors

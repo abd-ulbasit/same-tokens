@@ -1,0 +1,6 @@
+# Both the system and the chip make the type of processor.
+file: scripts/engine.sh
+old: $machine != "Darwin arm64"
+new: $machine != *arm64
+run: scripts/engine-test.sh kept
+says: FAIL    and do not fail

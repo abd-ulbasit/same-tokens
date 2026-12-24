@@ -1,0 +1,6 @@
+# A step that the dump gives two ends keeps the later one.
+file: internal/tools/storymap/dump.go
+old: ok && old.to != to {
+new: ok && old.to == "" {
+run: go test ./internal/tools/storymap -run '^TestRefused$'
+says: --- FAIL: TestRefused
