@@ -12,7 +12,7 @@ TOOL := $(UV) --only-group check
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-go check-shell check-affected check-python check-text check-tokens ## all the cheap checks (no model, no cluster)
+check: check-go check-shell check-affected check-tables check-python check-text check-tokens ## all the cheap checks (no model, no cluster)
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -26,6 +26,9 @@ check-shell: ## shellcheck every shell script
 
 check-affected: ## the list of files that cannot change what the mutation jobs find
 	scripts/verdicts-affected-test.sh
+
+check-tables: ## scripts/llama-tables.sh removes old files first and keeps its exit codes (no model)
+	scripts/llama-tables-test.sh
 
 check-python: ## format and lint the Python file
 	$(TOOL) ruff format --no-cache --check reference
@@ -55,3 +58,15 @@ reference: ## check questions/48.json with the tokenizer, answer 16 questions ag
 
 reference-write: ## on purpose only: replace reference/tokens.json
 	$(UV) python reference/reference.py write
+
+# The real runs. Each removes the files it makes before it starts: see the script.
+.PHONY: check-tables models tables speed
+
+models: ## fetch llama.cpp and the two model files into .cache, about 2 GB with Python
+	scripts/get-llama.sh
+
+tables: ## make the four tables with llama.cpp, in results/mac or results/runner (needs make models)
+	scripts/llama-tables.sh tables
+
+speed: ## measure the price of one token per step; run nothing else (needs make models)
+	scripts/llama-tables.sh speed
