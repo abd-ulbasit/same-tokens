@@ -172,7 +172,9 @@ is "the source is as it was" diff -r "$repo" "$tmp/before"
 is "and so is what its links lead to" test "$(cat "$tmp/outside/far.txt")" = right
 
 # Times and the names of temporary folders differ from run to run. All else must not.
-same() { sed -E 's/[0-9]+\.[0-9]+s/Ns/g; s/plant\.[A-Za-z0-9]{6}/plant.X/g; s#/w[0-9]+/#/wN/#g' "$1"; }
+# The bash of Linux warns about the zero byte of one plant by itself, at once and so not
+# in the order of the plants. What plant.sh says about that plant is compared.
+same() { sed -E '/warning: command substitution: ignored null byte/d; s/[0-9]+\.[0-9]+s/Ns/g; s/plant\.[A-Za-z0-9]{6}/plant.X/g; s#/w[0-9]+/#/wN/#g' "$1"; }
 GOFLAGS="${GOFLAGS:-} -p=1" PLANTS_AT_ONCE=4 run
 is "four at once end as one at a time does" test "$status" = 1
 differs=0
