@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Makes the real tables of milestone 1 with llama.cpp and the two model files of get-llama.sh.
+# Makes the real tables of milestone 1 with llama.cpp and the model files of get-llama.sh.
 # Usage: llama-tables.sh tables|speed [q8_0|f16 ...]. Results go to results/mac or results/runner.
+#        llama-tables.sh larger. One table of the larger model, on either system, into results/larger.
 # TRY=1 is a short trial into .cache/try, to see in minutes that everything works.
 #
 # Why: the results are long to make and public, so they are made the same way everywhere, by one script.
@@ -18,18 +19,26 @@ stop() {
 }
 
 what=${1:-}
-[[ $what == tables || $what == speed ]] || stop "usage: llama-tables.sh tables|speed [q8_0|f16 ...]"
+usage="usage: llama-tables.sh tables|speed [q8_0|f16 ...], or llama-tables.sh larger"
+[[ $what == tables || $what == speed || $what == larger ]] || stop "$usage"
 shift
 formats=("$@")
+get="make models"
+if [[ $what == larger ]]; then
+  (($# == 0)) || stop "$usage"
+  formats=(q8_0) get="make larger" # the gate wants this format of the larger model and no other
+fi
 ((${#formats[@]})) || formats=(q8_0 f16)
+# model FORMAT: the file the server loads. The larger model has a name of its own, which the gate asks for.
+model() { if [[ $what == larger ]]; then echo .cache/gguf/large.gguf; else echo ".cache/gguf/$1.gguf"; fi; }
 
 server=.cache/llama/bin/llama-b13647/llama-server
 # Without this, "make gate" after a run that never began looks like the gate of an own run.
 none="Nothing was run: any files in results/ are not from this run, maybe not from this machine."
-[[ -f $server ]] || stop "$server is not there: run 'make models'. $none"
+[[ -f $server ]] || stop "$server is not there: run '$get'. $none"
 for format in "${formats[@]}"; do
   [[ $format == q8_0 || $format == f16 ]] || stop "there is no format '$format', only q8_0 and f16"
-  [[ -f .cache/gguf/$format.gguf ]] || stop ".cache/gguf/$format.gguf is not there: run 'make models'. $none"
+  [[ -f $(model "$format") ]] || stop "$(model "$format") is not there: run '$get'. $none"
 done
 
 case $(uname -s) in
@@ -37,7 +46,9 @@ case $(uname -s) in
   Linux) out=results/runner ;;
   *) stop "no results folder for $(uname -s): only macOS and Linux" ;;
 esac
-length=128 cuts=32,64,96
+length=128 cuts=32,64,96 logs_of=''
+# Its table has a folder and logs of its own: q8_0-normal is also the name of a run of the small model.
+[[ $what != larger ]] || out=results/larger cuts=64 logs_of=larger-
 case ${TRY:-} in
   "") ;;
   1)
@@ -55,7 +66,9 @@ fi
 
 mine=()
 for format in "${formats[@]}"; do
-  if [[ $what == tables ]]; then
+  if [[ $what == larger ]]; then
+    mine+=("$out/$format-normal".{json,txt})
+  elif [[ $what == tables ]]; then
     mine+=("$out/$format-normal".{json,txt} "$out/$format-one".{json,txt})
   else
     # The one-token table holds the price, so an old one goes too.
@@ -97,7 +110,9 @@ keep() {
   done
   pid=''
   if [[ -n $halted ]] || ((status > 1)); then
-    rm -f "$file"
+    # From here the run is over. A further signal must not end "rm" and leave half a table.
+    trap '' INT TERM HUP
+    rm -f "$file" || stop "$name: the tool ended with $status, and removing $file failed"
     unhalted
     stop "$name: the tool ended with $status. Stopped here."
   fi
@@ -111,7 +126,7 @@ keep() {
 measure() {
   local format=$1 name=$1-$2 verb=$3
   shift 3
-  local logs=.cache/logs/$name table=$out/$name.txt
+  local logs=.cache/logs/$logs_of$name table=$out/$name.txt
   # The results folders hold no speed.txt: the price goes under the one-token table. The gate knows the list.
   [[ $verb == run ]] || table=$logs/price.txt
   # Only the servers' logs: after a full disk the tool may have left a result in this folder.
@@ -120,7 +135,7 @@ measure() {
   mkdir -p "$logs" || stop "making $logs failed"
   echo "== $name, $(date +%H:%M:%S), load average: $(uptime | sed 's/.*averages*: //')"
   keep "$name" "$table" "$tool" "$verb" -o "$out/$name.json" -logs "$logs" -memory 4096 -length "$length" "$@" -- \
-    "$server" -lv 4 -m ".cache/gguf/$format.gguf" --device none -ngl 0 -t 4 -np 8 -kvu -ub '{limit}' \
+    "$server" -lv 4 -m "$(model "$format")" --device none -ngl 0 -t 4 -np 8 -kvu -ub '{limit}' \
     --metrics --port '{port}' -c '{memory}'
 }
 
@@ -129,6 +144,7 @@ for format in "${formats[@]}"; do
     measure "$format" speed speed -limit 512
   else
     measure "$format" normal run -limit 512 -low-memory 768 -cuts "$cuts"
+    [[ $what != larger ]] || continue # one token per step is not asked of the larger model
     measure "$format" one run -limit 1 -low-memory 768 -cuts "$cuts"
     shasum -a 256 "$out/$format-one.json" >"$made/$out/$format-one" || stop "noting what was made failed"
   fi

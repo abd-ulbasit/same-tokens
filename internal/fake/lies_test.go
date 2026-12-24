@@ -45,6 +45,8 @@ var differs = map[string][]string{
 	"wrong-first":  wrongToken,
 	"wrong-middle": wrongToken,
 	"wrong-last":   wrongToken,
+	// Each server here is asked together once, see TestWrongSecondTime.
+	"wrong-second-time": nil,
 	// The second server is the second start.
 	"wrong-again": {"little memory changed"},
 	"beside-alone": join(each("n_decode_total", "alone", "continued"),

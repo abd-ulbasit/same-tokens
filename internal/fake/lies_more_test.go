@@ -3,6 +3,7 @@ package fake
 // What the comparison in lies_test.go cannot see.
 
 import (
+	"fmt"
 	"io"
 	"slices"
 	"strings"
@@ -28,6 +29,33 @@ func TestSameStartMark(t *testing.T) {
 	if want := []string{"1", "2", "2", "2", "5"}; !slices.Equal(marks, want) {
 		t.Errorf("start marks %v, want %v", marks, want)
 	}
+}
+
+// Asked together a second time, and only then, one question gets one wrong
+// token. So the two "together" runs of a tool differ, and a tool that writes
+// down the first as the second too shows 0 where 1 changed.
+func TestWrongSecondTime(t *testing.T) {
+	t.Parallel()
+	f := serveHeld(t, Options{Lie: "wrong-second-time"})
+	asked := questions(6, 5)
+	aloneRight := func() {
+		for _, q := range asked[:2] {
+			for range 2 {
+				count, _ := changed([][]int{q}, []event{ask(t, f, q, length)})
+				if count != "0" {
+					t.Errorf("asked alone: an answer changed")
+				}
+			}
+		}
+	}
+	aloneRight()
+	for run, want := range []string{"0 []", fmt.Sprintf("1 [%d]", length/2), "0 []"} {
+		count, at := changed(asked, askAll(t, f, asked, length))
+		if got := count + " " + at; got != want {
+			t.Errorf("together, time %d: %s, want %s", run+1, got, want)
+		}
+	}
+	aloneRight()
 }
 
 // The first token a request writes after it was pushed out is wrong, once. No
