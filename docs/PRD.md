@@ -76,9 +76,8 @@ them, only the summary.
 - Milestone 3: no single engine has all of it, but the four small ones above have most of it together.
 - Milestone 4: no. We found no small CPU engine that serves many requests and also finishes a killed answer.
 
-So the owner was asked before any engine code was written, and **the engine gets built**: way (a), by [decision 5](#decisions).
-There were three ways. (a) Make an exception and build the engine
-anyway, because the reason for it is to learn, as the next lines say. That is what Claude proposed. (b) Skip to the rescue and
+So the owner was asked before any code of the real engine was written, and **the engine gets built**: way (a), by
+[decision 5](#decisions). There were three ways. (a) Make an exception and build the engine anyway, because the reason for it is to learn, as the next lines say. That is what Claude proposed. (b) Skip to the rescue and
 build it on one of those engines. The Rust one and invariant have the MIT licence, distributed-llm-inference has Apache-2.0, and
 we found none for the Go one. In the Rust one a random number depends on the ones before it, so a rescue above temperature 0
 needs a change there. (c) Stop after milestone 1, which stands on its own.
@@ -193,7 +192,7 @@ Taken by the owner on 2026-12-23.
 
 Taken on 2026-12-24, when milestone 1 was finished.
 
-5. **We build our own engine, although similar ones exist.** That is way (a) [above](#what-exists-already), an exception to our own stop rule. The owner was shown the three ways, with (a) as Claude's proposal, and said to continue with everything, without naming one of them. Claude chose (a) on that basis. The owner can still change it: only code is written, and milestone 1 stands on its own. Every other stop rule stays as it is.
+5. **We build our own engine, although similar ones exist.** That is way (a) [above](#what-exists-already), an exception to our own stop rule. The owner was shown the three ways, with (a) as Claude's proposal, and said to continue with everything, without naming one of them. Claude chose (a) on that basis. The owner can still change it: only code would be lost, and milestone 1 stands on its own. The exception covers only the engines listed above. We still check again before each milestone, and every other stop rule stays as it is.
 
 ## Evidence
 
