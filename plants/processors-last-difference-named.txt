@@ -1,0 +1,6 @@
+# The first difference, not the last.
+file: internal/verdict/processors.go
+old: if c.Token == "" {
+new: if true {
+run: go test ./internal/verdict -run TestProcessorsCounts
+says: --- FAIL: TestProcessorsCounts

@@ -20,36 +20,60 @@ type Differ struct {
 	Fingerprints, OfFingerprints int
 }
 
-// Processors compares run with the kept one, bit for bit. first names the first
-// layer value with other bits; it is "" where all are the same, and where one of
-// the two runs holds no layer values, as the kept file of the real model.
-func Processors(kept, run report.Run) (differ Differ, first string, err error) {
-	if err := comparable(kept, run); err != nil {
-		return Differ{}, "", err
-	}
-	first, err = firstOtherBits(kept.Values, run.Values)
-	if err != nil {
-		return Differ{}, "", err
-	}
-	for q, a := range kept.Answers {
-		b := run.Answers[q]
-		differ.Of++
-		if !slices.Equal(a.Tokens, b.Tokens) {
-			differ.Answers++
-		}
-		for i, f := range a.Fingerprints {
-			differ.OfFingerprints++
-			if f != b.Fingerprints[i] {
-				differ.Fingerprints++
-			}
-		}
-	}
-	return differ, first, nil
+// Compared is what holding a run against the kept one gave.
+type Compared struct {
+	Differ
+	Token string // the first token or fingerprint that is not the same, "" without
+	Lines int    // lines of layer values compared; 0 when one of the two runs has none
+	Layer string // the first layer value with other bits, "" without
 }
 
-// comparable refuses what the counts could not be trusted for. All answers of a
+// Processors compares run with the kept one, bit for bit.
+func Processors(kept, run report.Run) (Compared, error) {
+	if err := sameShape(kept, run); err != nil {
+		return Compared{}, err
+	}
+	lines, layer, err := firstOtherBits(kept.Values, run.Values)
+	if err != nil {
+		return Compared{}, err
+	}
+	compared := Compared{Lines: lines, Layer: layer}
+	for q, a := range kept.Answers {
+		compared.add(q+1, a, run.Answers[q])
+	}
+	return compared, nil
+}
+
+// add counts one question. Questions come in order, so the first difference
+// that is noted is the first of the run. At one place the token comes before its
+// fingerprint: it is what a person sees.
+func (c *Compared) add(question int, kept, got report.Answer) {
+	c.Of++
+	if !slices.Equal(kept.Tokens, got.Tokens) {
+		c.Answers++
+	}
+	for i, f := range kept.Fingerprints {
+		c.OfFingerprints++
+		if got.Tokens[i] != kept.Tokens[i] {
+			c.note("question %d, token %d: the token is %d, the kept one %d", question, i+1, got.Tokens[i], kept.Tokens[i])
+		}
+		if f != got.Fingerprints[i] {
+			c.Fingerprints++
+			c.note("question %d, token %d: the fingerprint is %s, the kept one %s", question, i+1, got.Fingerprints[i], f)
+		}
+	}
+}
+
+// note keeps the first difference only.
+func (c *Compared) note(format string, args ...any) {
+	if c.Token == "" {
+		c.Token = fmt.Sprintf(format, args...)
+	}
+}
+
+// sameShape refuses what the counts could not be trusted for. All answers of a
 // run are asked for the same length, so the first kept one gives it.
-func comparable(kept, run report.Run) error {
+func sameShape(kept, run report.Run) error {
 	if kept.SHA256 != run.SHA256 {
 		return fmt.Errorf("the kept run is of the model %q, this one of %q", kept.SHA256, run.SHA256)
 	}
@@ -87,23 +111,22 @@ func full(a report.Answer, length int) error {
 
 // firstOtherBits looks at all lines, also after it has found one, so that
 // whether two runs are refused does not depend on where their bits differ.
-func firstOtherBits(kept, got []report.Values) (string, error) {
+func firstOtherBits(kept, got []report.Values) (lines int, first string, err error) {
 	if len(kept) == 0 || len(got) == 0 {
-		return "", nil
+		return 0, "", nil
 	}
 	if len(got) != len(kept) {
-		return "", fmt.Errorf("%d lines of layer values, the kept run has %d", len(got), len(kept))
+		return 0, "", fmt.Errorf("%d lines of layer values, the kept run has %d", len(got), len(kept))
 	}
-	first := ""
 	for i, k := range kept {
 		g := got[i]
 		if name(g) != name(k) || g.Every != k.Every || len(g.Numbers) != len(k.Numbers) {
-			return "", fmt.Errorf("layer values line %d: %s with %d numbers, every %d; the kept run has %s with %d, every %d",
+			return 0, "", fmt.Errorf("layer values line %d: %s with %d numbers, every %d; the kept run has %s with %d, every %d",
 				i+1, name(g), len(g.Numbers), g.Every, name(k), len(k.Numbers), k.Every)
 		}
 		if err := sameRow(k, g); err != nil && first == "" {
 			first = name(k) + ": " + err.Error()
 		}
 	}
-	return first, nil
+	return len(kept), first, nil
 }

@@ -19,11 +19,22 @@ func TestProcessors(t *testing.T) {
 	differs := save(t, filepath.Join(folder, "differs.json"), other)
 	cut := save(t, filepath.Join(folder, "cut.json"), runOf(want, 4, 7))
 	cutOff(t, cut)
+	// One other token, and the same fingerprints.
+	token := runOf(want, 4, 7)
+	token.Answers[1].Tokens = append([]int{token.Answers[1].Tokens[0] + 1}, token.Answers[1].Tokens[1:]...)
+	otherToken := save(t, filepath.Join(folder, "token.json"), token)
+	link := filepath.Join(folder, "link.json")
+	if err := os.Symlink(kept, link); err != nil {
+		t.Fatal(err)
+	}
 	short := runOf(want, 4, 7)
 	short.Answers = short.Answers[1:]
 	fewer := save(t, filepath.Join(folder, "fewer.json"), short)
 	withBits := withValues(want, runOf(want, 1, 1))
 	a := save(t, filepath.Join(folder, "a.json"), withBits)
+	bare := withBits
+	bare.Values = nil
+	noBits := save(t, filepath.Join(folder, "bare.json"), bare)
 	withBits.Values[0].Numbers = append([]float32{9}, withBits.Values[0].Numbers[1:]...)
 	b := save(t, filepath.Join(folder, "b.json"), withBits)
 
@@ -32,10 +43,15 @@ func TestProcessors(t *testing.T) {
 		code      int
 		out, errs string
 	}{
-		{kept, same, 0, "ok      verdict processors " + kept + " " + same + ": 0 of 6 answers and 0 of 144 fingerprints differ\n", ""},
-		{kept, differs, 1, "differ  verdict processors " + kept + " " + differs + ": 0 of 6 answers and 1 of 144 fingerprints differ\n", ""},
+		{kept, same, 0, "ok      verdict processors " + kept + " " + same + ": 0 of 6 answers and 0 of 144 fingerprints differ; no layer values compared: the kept run has none\n", ""},
+		{a, noBits, 0, "; no layer values compared: this run has none\n", ""},
+		{kept, differs, 1, "differ  verdict processors " + kept + " " + differs + ": 0 of 6 answers and 1 of 144 fingerprints differ; first difference: question 1, token 4: " +
+			"the fingerprint is ffffffffffffffff, the kept one 0123456789abcdef; no layer values compared: the kept run has none\n", ""},
+		{kept, otherToken, 1, ": 1 of 6 answers and 0 of 144 fingerprints differ; first difference: question 2, token 1: the token is ", ""},
 		// Only a layer value has other bits.
-		{a, b, 1, "0 of 144 fingerprints differ; first layer value with other bits: question 1, position ", ""},
+		{a, b, 1, "0 of 144 fingerprints differ; 228 lines of layer values compared; first layer value with other bits: question 1, position ", ""},
+		{a, a, 2, "", "are the same file"},
+		{kept, link, 2, "", "are the same file"},
 		{kept, fewer, 2, "", "comparing " + fewer + " with " + kept + ": 5 answers, the kept run has 6"},
 		{kept, cut, 2, "", "cut.json: reading the run file"},
 		{cut, same, 2, "", "cut.json: reading the run file"},

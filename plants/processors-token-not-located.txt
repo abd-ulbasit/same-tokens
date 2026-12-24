@@ -1,0 +1,6 @@
+# Another token is named.
+file: internal/verdict/processors.go
+old: if got.Tokens[i] != kept.Tokens[i] {
+new: if false {
+run: go test ./internal/verdict -run TestProcessorsCounts
+says: --- FAIL: TestProcessorsCounts

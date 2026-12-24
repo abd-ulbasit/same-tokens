@@ -3,6 +3,7 @@ package verdict
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/abd-ulbasit/same-tokens/internal/report"
@@ -20,21 +21,28 @@ func TestProcessorsCounts(t *testing.T) {
 		name  string
 		spoil func(*report.Run)
 		want  Differ
+		token string
 	}{
-		{"the same", func(*report.Run) {}, Differ{0, 2, 0, 6}},
-		{"one fingerprint", func(r *report.Run) { r.Answers[1].Fingerprints[2] = other }, Differ{0, 2, 1, 6}},
+		{"the same", func(*report.Run) {}, Differ{0, 2, 0, 6}, ""},
+		{"one fingerprint", func(r *report.Run) { r.Answers[1].Fingerprints[2] = other }, Differ{0, 2, 1, 6},
+			"question 2, token 3: the fingerprint is ffffffffffffffff, the kept one "},
 		{"each fingerprint counts", func(r *report.Run) {
 			r.Answers[0].Fingerprints[0], r.Answers[0].Fingerprints[1], r.Answers[1].Fingerprints[0] = other, other, other
-		}, Differ{0, 2, 3, 6}},
-		{"one token", func(r *report.Run) { r.Answers[1].Tokens[2]++ }, Differ{1, 2, 0, 6}},
-		{"an answer counts once", func(r *report.Run) { r.Answers[0].Tokens[0]++; r.Answers[0].Tokens[1]++ }, Differ{1, 2, 0, 6}},
-		{"both answers", func(r *report.Run) { r.Answers[0].Tokens[0]++; r.Answers[1].Tokens[0]++ }, Differ{2, 2, 0, 6}},
+		}, Differ{0, 2, 3, 6}, "question 1, token 1: the fingerprint is ffff"},
+		{"one token", func(r *report.Run) { r.Answers[1].Tokens[2]++ }, Differ{1, 2, 0, 6}, "question 2, token 3: the token is 7, the kept one 6"},
+		{"an answer counts once", func(r *report.Run) { r.Answers[0].Tokens[0]++; r.Answers[0].Tokens[1]++ }, Differ{1, 2, 0, 6}, "question 1, token 1: the token is 8, the kept one 7"},
+		{"both answers", func(r *report.Run) { r.Answers[0].Tokens[0]++; r.Answers[1].Tokens[0]++ }, Differ{2, 2, 0, 6}, "question 1, token 1: the token is 8, "},
+		{"a fingerprint before a token", func(r *report.Run) { r.Answers[0].Fingerprints[1] = other; r.Answers[0].Tokens[2]++ }, Differ{1, 2, 1, 6},
+			"question 1, token 2: the fingerprint is ffff"},
+		{"at one place the token is named", func(r *report.Run) { r.Answers[0].Fingerprints[1] = other; r.Answers[0].Tokens[1]++ }, Differ{1, 2, 1, 6},
+			"question 1, token 2: the token is 9, the kept one 8"},
 	} {
 		kept, run := two(t)
 		c.spoil(&run)
-		differ, first, err := Processors(kept, run)
-		if err != nil || first != "" || differ != c.want {
-			t.Errorf("%s: %+v, %q, %v, want %+v", c.name, differ, first, err, c.want)
+		got, err := Processors(kept, run)
+		if err != nil || got.Layer != "" || got.Lines != 76 || got.Differ != c.want ||
+			!strings.HasPrefix(got.Token, c.token) || (c.token == "") != (got.Token == "") {
+			t.Errorf("%s: %+v, %v, want %+v, %q", c.name, got, err, c.want, c.token)
 		}
 	}
 }
@@ -59,11 +67,11 @@ func TestProcessorsNamesTheFirstLayerValue(t *testing.T) {
 		kept, run := two(t)
 		kept.Values[0].Numbers[1], run.Values[0].Numbers[1] = 0, 0
 		c.spoil(&run)
-		differ, first, err := Processors(kept, run)
-		if err != nil || differ != (Differ{0, 2, 0, 6}) {
-			t.Errorf("%s: %+v, %v", c.name, differ, err)
+		got, err := Processors(kept, run)
+		if err != nil || got.Differ != (Differ{0, 2, 0, 6}) || got.Lines != 76 || got.Token != "" {
+			t.Errorf("%s: %+v, %v", c.name, got, err)
 		}
-		says(t, c.name, errorOf(first), c.want)
+		says(t, c.name, errorOf(got.Layer), c.want)
 	}
 }
 
@@ -81,19 +89,19 @@ func TestProcessorsWithoutLayerValues(t *testing.T) {
 		kept, run := two(t)
 		run.Values[0].Numbers[0] = 0
 		[]*report.Run{&kept, &run}[without].Values = nil
-		differ, first, err := Processors(kept, run)
-		if err != nil || first != "" || differ != (Differ{0, 2, 0, 6}) {
-			t.Errorf("without in %d: %+v, %q, %v", without, differ, first, err)
+		got, err := Processors(kept, run)
+		if err != nil || got != (Compared{Differ: Differ{0, 2, 0, 6}}) {
+			t.Errorf("without in %d: %+v, %v", without, got, err)
 		}
 	}
 }
 
 func refusedRun(t *testing.T, name string, kept, run report.Run, want ...string) {
 	t.Helper()
-	differ, first, err := Processors(kept, run)
+	got, err := Processors(kept, run)
 	says(t, name, err, want...)
-	if differ != (Differ{}) || first != "" {
-		t.Errorf("%s: refused, and still %+v, %q", name, differ, first)
+	if got != (Compared{}) {
+		t.Errorf("%s: refused, and still %+v", name, got)
 	}
 }
 
@@ -130,6 +138,7 @@ func TestProcessorsRefuses(t *testing.T) {
 		{"an answer less", "1 answers, the kept run has 2", func(_, r *report.Run) { r.Answers = r.Answers[:1] }},
 		{"an answer more", "3 answers, the kept run has 2", func(_, r *report.Run) { r.Answers = append(r.Answers, r.Answers[0]) }},
 		{"a line less", "75 lines of layer values, the kept run has 76", func(_, r *report.Run) { r.Values = r.Values[:75] }},
+		{"one line more", "77 lines of layer values, the kept run has 76", func(_, r *report.Run) { r.Values = append(r.Values, r.Values[0]) }},
 		{"another line", "layer values line 3: ", func(_, r *report.Run) { r.Values[2].Layer = 1 }},
 		{"another every", "layer values line 3: ", func(_, r *report.Run) { r.Values[2].Every = 2 }},
 		{"a shorter row", "layer values line 3: ", func(_, r *report.Run) { r.Values[2].Numbers = r.Values[2].Numbers[:1] }},
