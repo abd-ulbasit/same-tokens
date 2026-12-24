@@ -39,6 +39,31 @@ func wrongInCompany(s *server, at func(length int) int, also func(r *request, ri
 	})
 }
 
+// wrongSecondTime writes a wrong token in the middle of one answer, the second
+// time its question gets there beside others. A tool's two "together" runs go to
+// one server, so the count can live in the process and not in the state folder.
+func wrongSecondTime(s *server) {
+	var chosen []int
+	times := 0
+	s.core.write = func(c *core, r *request) int {
+		token := next(r.tokens)
+		if len(r.answer())+1 != middle(r.want) || len(c.running) < 2 {
+			return token
+		}
+		question := r.tokens[:r.question]
+		if chosen == nil {
+			chosen = slices.Clone(question)
+		}
+		if !slices.Equal(chosen, question) {
+			return token
+		}
+		if times++; times == 2 {
+			return wrong(token)
+		}
+		return token
+	}
+}
+
 // wrongOnce writes one wrong token in the life of the server.
 func wrongOnce(s *server, when func(*request) bool) {
 	done := false
