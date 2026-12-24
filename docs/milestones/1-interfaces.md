@@ -377,9 +377,19 @@ ending, all openings with the first ending first. An ending starts with one spac
 3. `Before we get to that, a few words about the weather. It rained on Monday, and by Wednesday the whole street smelled of wet leaves. Nobody minded much, since the bakery stayed open. With that settled, let us go back to the start and say that`
 
 1,670 tokens, the shortest question 1, the longest 74, counted by `reference/reference.py questions`. Keep the longest well
-under the tokens lost per push (92 and 97 in the [probes](../evidence/milestone-1-probes.txt)), or the low-memory row will be refused.
+under the tokens lost per push, or the low-memory row will be refused. It was 92 and 97 in the
+[probes](../evidence/milestone-1-probes.txt), with the questions of before 2026-12-24.
 
-**Replacing a question.** A question whose answer loses a token in a stream cannot be killed and counted. Before looking at any
-result, write down a few new openings in a fixed order. Take the first one that loses nothing with any of its three endings, in
-both formats and in the larger model, on every processor at hand. Never choose by how many answers change. Then make every table
-again, on every machine: they are compared, so they need the same questions.
+**Replacing a question.** A question whose answer loses a token in a stream cannot be killed and counted. That is the only
+reason to replace one. How many answers change is never a reason.
+
+1. Write new openings in a fixed order and commit the list before trying any of them.
+2. Ask all 48 questions and every new opening, each with its three endings, in both formats and in the larger model. Keep the
+   output for all of them and name the processors.
+3. Take the questions to replace in rising order. Each gets the next unused opening that lost nothing anywhere.
+4. Make every table again, on every machine. The tables are compared, so they need the same questions.
+
+On 2026-12-24 numbers 4 and 14 were replaced, with their endings also 20, 30, 36 and 46. The list was written before it was
+tried, but by then we had seen tables with the old questions, from a Mac and from GitHub. On the Mac 4, 14, 20 and 30 had never
+changed, 36 and 46 had. On GitHub's AMD processor 4 had changed too. So somebody can say that steady questions were taken out.
+The [evidence](../evidence/milestone-1-lost-token.txt) lists what each of the six had done.
