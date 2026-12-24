@@ -12,7 +12,8 @@
 //
 //	go test ./internal/answer -run '^TestFingerprintOfTiny$' -args -write-fingerprints
 //
-// That run writes the file, fails, and so cannot be taken for a comparison.
+// That run writes the file, fails, and so cannot be taken for a comparison. It
+// refuses on any other processor than the one the file was made on.
 //
 // If it were wrong, the same question could give other bits on another processor,
 // or after a change to the code, and no test would say so.
@@ -75,6 +76,9 @@ func TestFingerprintOfTiny(t *testing.T) {
 // write puts one question on a line, and ends the test as failed.
 func write(t *testing.T, got fingerprints) {
 	t.Helper()
+	if on := runtime.GOOS + "/" + runtime.GOARCH; on != "darwin/arm64" {
+		t.Fatalf("not writing %s on %s: it is made on darwin/arm64 only", fingerprintFile, on)
+	}
 	var lines []string
 	for _, list := range got.Questions {
 		line, err := json.Marshal(list)
