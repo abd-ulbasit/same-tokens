@@ -28,7 +28,9 @@ func whole(rd io.Reader) (json.RawMessage, error) {
 	err = json.Unmarshal(data, &all)
 	var syntax *json.SyntaxError
 	if errors.As(err, &syntax) {
-		return nil, fmt.Errorf("line %d: %w", bytes.Count(data[:max(syntax.Offset-1, 0)], []byte("\n"))+1, err)
+		newline := []byte("\n")
+		before := bytes.TrimSuffix(data[:syntax.Offset], newline)
+		return nil, fmt.Errorf("line %d: %w", bytes.Count(before, newline)+1, err)
 	}
 	return all, nil
 }
@@ -111,7 +113,7 @@ func (r *record) list(key string) []json.RawMessage {
 func toInt(raw json.RawMessage) (int, error) {
 	n, err := strconv.Atoi(string(raw))
 	if err != nil {
-		return 0, fmt.Errorf("%.30s is not a whole number that fits", raw)
+		return n, fmt.Errorf("%.30s is not a whole number that fits", raw)
 	}
 	return n, nil
 }
@@ -122,7 +124,7 @@ func toFloat(raw json.RawMessage, bits int) (float64, error) {
 	x, err := strconv.ParseFloat(text, bits)
 	digits, _, _ := strings.Cut(strings.ToLower(text), "e")
 	if err != nil || x == 0 && strings.ContainsAny(digits, "123456789") {
-		return 0, fmt.Errorf("%.30s is not a number that a float%d holds", text, bits)
+		return x, fmt.Errorf("%.30s is not a number that a float%d holds", text, bits)
 	}
 	return x, nil
 }

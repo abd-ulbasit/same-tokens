@@ -74,6 +74,25 @@ func TestScoresChooseTheToken(t *testing.T) {
 	}
 }
 
+func TestScoresEveryRowIsLookedAt(t *testing.T) {
+	want := example(t)
+	run := honest(want, 1, 7)
+	run.Answers[1].Fingerprints[2] = "ffffffffffffffff" // the last row of the last question
+	says(t, "the last row", scoresOfRun(want, run), "question 2, token 3: the fingerprint is ffffffffffffffff")
+}
+
+// Token 0 and token 1 score the same: token 0 is the one that is chosen.
+func TestScoresTieWithToken0(t *testing.T) {
+	want := example(t)
+	run := honest(want, 1, 7)
+	scores := run.Values[18].Numbers
+	scores[0], scores[1], scores[7] = 0.5, 0.5, -0.25
+	run.Answers[0].Tokens[0], run.Answers[0].Fingerprints[0] = 0, fingerprint(scores)
+	if err := scoresOfRun(want, run); err != nil {
+		t.Error(err)
+	}
+}
+
 func TestScoresRowsWithoutAToken(t *testing.T) {
 	want := example(t)
 	if err := scoresOfRun(want, honest(want, 1, 7)); err != nil {

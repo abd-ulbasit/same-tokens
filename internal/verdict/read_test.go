@@ -78,6 +78,9 @@ func TestReadRefusesTokens(t *testing.T) {
 		{"missing gaps", `, "gaps": [1, 2, 3]}`, `}`, `the key "gaps" is missing`},
 		{"empty prompt", `[5]`, `[]`, `question 1: prompt: an empty list`},
 		{"prompt is a number", `[5]`, `5`, `prompt: json`},
+		{"token -1", `[7, 8, 9]`, `[7, -1, 9]`, `answer: a negative token -1`},
+		{"smallest_gap too large", `"gap": 0.5`, `"gap": 1e999`, `gap: 1e999 is not a number that a float64 holds`},
+		{"a gap too large", `"gaps": [1, 2, 3]}`, `"gaps": [1e999]}`, `gaps: 1e999 is not a number that a float64 holds`},
 		{"negative token", `[7, 8, 9]`, `[7, -8, 9]`, `answer: a negative token -8`},
 		{"token with a point", `[5]`, `[5.0]`, `prompt: 5.0 is not a whole number`},
 		{"token too large", `[5]`, `[99999999999999999999]`, `not a whole number that fits`},
@@ -99,7 +102,8 @@ func TestReadRefusesValues(t *testing.T) {
 		{"not an object", valuesFile(), `7`, `not an object`},
 		{"missing tolerance", `"tolerance": 5e-06,`, ``, `the key "tolerance" is missing`},
 		{"a second value", "]\n}\n", "]\n}\n1", `invalid character`},
-		{"another model", sha, strings.Repeat("a", 64), `but the tokens are of "0123`},
+		{"another model", sha, strings.Repeat("a", 64), `sha256: "aaaaaaaa`},
+		{"another model, named", sha, strings.Repeat("a", 64), `but the tokens are of "0123`},
 		{"tolerance 0", `5e-06`, `0`, `tolerance: 0, want more than 0`},
 		{"tolerance too wide", `5e-06`, `2.1e-05`, `at most 2e-05`},
 		{"tolerance negative", `5e-06`, `-5e-06`, `tolerance: -5e-06`},
@@ -119,6 +123,8 @@ func TestReadRefusesValues(t *testing.T) {
 		{"text for layer", `"layer": -1`, `"layer": -1.0`, `layer: -1.0 is not`},
 		{"text for every", `"every": 1`, `"every": 1e0`, `every: 1e0 is not`},
 		{"number for part", `"embed"`, `1`, `part: json`},
+		{"tolerance too large for float64", `5e-06`, `1e999`, `tolerance: 1e999 is not a number that a float64 holds`},
+		{"largest too large for float32", `"largest": 0.5`, `"largest": 1e39`, `largest: 1e39 is not a number that a float32 holds`},
 		{"every 0", `"every": 1`, `"every": 0`, `every is 0`},
 		{"largest 0", `"largest": 0.5, "numbers": [0.5, -0.25]`, `"largest": 0, "numbers": [0, 0]`, `largest is 0`},
 		{"largest too small", `"largest": 0.5`, `"largest": 0.25`, `largest is 0.25, the largest number kept is 0.5`},
@@ -154,6 +160,7 @@ func TestReadRefusesQuestions(t *testing.T) {
 	if err := places(2); err != nil {
 		t.Errorf("one question of two, as for the real model: %v", err)
 	}
+	says(t, "one place of the second question", complete(Reference{Questions: want.Questions, Values: want.Values[:57]}), "57 lines, not two places of 19")
 	says(t, "twice", places(1, 1), "question 1 does not follow question 1 among 2")
 	says(t, "backwards", places(2, 1), "question 1 does not follow question 2")
 	says(t, "too high", places(12), "question 3 does not follow question 0 among 2")
@@ -162,6 +169,15 @@ func TestReadRefusesQuestions(t *testing.T) {
 	mixed := want
 	mixed.Values = append(append([]report.Values{}, want.Values[:19]...), want.Values[57:]...)
 	says(t, "second place of another question", complete(mixed), "values line 20 is question 2, position 4", "want question 1, position 2")
+}
+
+// A reference of one question, as a smaller one might be.
+func TestAskOfOneQuestion(t *testing.T) {
+	want := example(t)
+	want.Questions = want.Questions[:1]
+	if ask := Ask(want); ask.Length != 3 {
+		t.Errorf("length %d", ask.Length)
+	}
 }
 
 func TestFailingReader(t *testing.T) {

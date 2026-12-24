@@ -16,7 +16,7 @@ import (
 // written again here on purpose: the judge must not borrow the code it judges,
 // or a mistake there would agree with itself.
 func fingerprint(scores []float32) string {
-	raw := make([]byte, 0, 4*len(scores))
+	var raw []byte
 	for _, score := range scores {
 		raw = binary.LittleEndian.AppendUint32(raw, math.Float32bits(score))
 	}
@@ -39,8 +39,10 @@ func scoresOfRun(want Reference, run report.Run) error {
 }
 
 func chosen(want Reference, run report.Run, v report.Values) error {
-	question, step := v.Question-1, -1
+	question := v.Question - 1
+	// Without an answer there is no token at any step, so the check below fails.
 	var answer report.Answer
+	var step int
 	if question >= 0 && question < len(want.Questions) && question < len(run.Answers) {
 		answer = run.Answers[question]
 		// The scores at the end of the question choose the first token.

@@ -50,7 +50,7 @@ func readLine(raw json.RawMessage) (report.Values, error) {
 		Question: r.int("question"), Position: r.int("position"), Part: r.text("part"),
 		Layer: r.int("layer"), Every: r.int("every"), Largest: float32(r.float("largest", 32)),
 	}
-	kept := float32(0)
+	var kept float32
 	for _, entry := range r.list("numbers") {
 		x, err := toFloat(entry, 32)
 		r.keep("numbers", err)

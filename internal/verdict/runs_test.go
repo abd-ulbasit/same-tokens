@@ -70,6 +70,18 @@ func TestRunsRefusesOneRun(t *testing.T) {
 	}
 }
 
+// One wrong answer is enough to say which run is wrong.
+func TestRunsNamesTheFirstWrongAnswer(t *testing.T) {
+	want := example(t)
+	run := honest(want, 1, 7)
+	run.Answers[0].First, run.Answers[1].First = 0, 0
+	err := Runs(want, run, honest(want, 4, 3))
+	says(t, "two wrong answers", err, "question 1: first token after 0")
+	if err != nil && strings.Contains(err.Error(), "question 2") {
+		t.Errorf("goes on after the first: %v", err)
+	}
+}
+
 // One token, a time equal to another: still honest.
 func TestRunsAcceptsTheEdges(t *testing.T) {
 	want := example(t)

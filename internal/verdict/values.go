@@ -47,7 +47,7 @@ func line(want, got report.Values, tolerance float64) error {
 		return fmt.Errorf("%d numbers, every %d; want all of them, of which the reference keeps %d, every %d",
 			len(got.Numbers), got.Every, len(want.Numbers), want.Every)
 	}
-	largest := float32(0)
+	var largest float32
 	for i, x := range got.Numbers {
 		if math.IsNaN(float64(x)) || math.IsInf(float64(x), 0) {
 			return fmt.Errorf("number %d is %g", i, x)
