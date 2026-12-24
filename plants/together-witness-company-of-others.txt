@@ -1,0 +1,6 @@
+# A step of other questions is no company for question 1: the old rule took it for one.
+file: internal/verdict/together.go
+old: if mine && others && !found {
+new: if others && !found {
+run: go test ./internal/verdict -run '^TestTogetherRefusesAWitnessWithoutCompany$'
+says: --- FAIL: TestTogetherRefusesAWitnessWithoutCompany

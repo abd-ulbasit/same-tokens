@@ -1,6 +1,6 @@
 # With company from its first step there is nothing to hold against.
 file: internal/verdict/together.go
-old: if shared <= first {
-new: if shared < 0 {
+old: case before < 1:
+new: case before < 0:
 run: go test ./internal/verdict -run '^TestWitness$'
 says: --- FAIL: TestWitness

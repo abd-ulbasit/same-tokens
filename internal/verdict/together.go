@@ -163,7 +163,7 @@ func aloneBoth(alone, again report.Run) error {
 func aloneAgain(alone, again report.Run) error {
 	if c := differences(alone, again); c.Token != "" {
 		return fmt.Errorf("alone, again: %d of %d answers and %d of %d fingerprints are not those of alone, want none; first: %s",
-			c.Answers, c.Of, c.Fingerprints, c.OfFingerprints, FirstChange(alone, again))
+			c.Answers, c.Of, c.Fingerprints, c.OfFingerprints, c.Token)
 	}
 	return nil
 }
@@ -219,22 +219,15 @@ func twoUsers(seen Seen, blocks int) error {
 //   - one that also adds in another order for a single row: question 1 differs,
 //     but already in the fingerprints 1 and 2, when it had no company.
 func witness(alone, run report.Run) error {
-	first, shared, err := stepsOfTheWitness(run.Steps)
+	before, shared, err := companyOfTheWitness(run.Steps)
 	if err != nil {
 		return err
 	}
-	if shared <= first {
-		return fmt.Errorf("its first step is %d and the first with another question is %d (-1: none), want one after its first",
-			first, shared)
-	}
-	before := 0 // rows of question 1 before it had company: fingerprints 1 to before
-	for _, parts := range run.Steps[:shared] {
-		before += len(parts)
-	}
+	// Its k-th row gives fingerprint k, so the first before of them had no company.
 	want, got := alone.Answers[0].Fingerprints, run.Answers[0].Fingerprints
 	for i := range before {
 		if got[i] != want[i] {
-			return fmt.Errorf("fingerprint %d is not that of alone, though no other question had a part before step %d", i+1, shared)
+			return fmt.Errorf("fingerprint %d is not that of alone, though it shared no step before step %d", i+1, shared)
 		}
 	}
 	if slices.Equal(got[before:], want[before:]) {
@@ -244,36 +237,46 @@ func witness(alone, run report.Run) error {
 	return nil
 }
 
-// stepsOfTheWitness gives the first step with question 1 and the first with
-// another question, -1 without. It refuses a part of question 1 that is not one
-// row right after its last one: only then is its k-th part its k-th fingerprint.
-func stepsOfTheWitness(steps [][][3]int) (first, shared int, err error) {
-	first, shared = -1, -1
-	next := 0
+// companyOfTheWitness finds the first step that holds rows of question 1 and of
+// another question, and counts the rows question 1 had before it. A step without
+// question 1 is no company for it: nothing went through one loop with its row.
+// It refuses a part of question 1 that is not one row right after its last one,
+// because only then is its k-th part its k-th fingerprint.
+func companyOfTheWitness(steps [][][3]int) (before, shared int, err error) {
+	rows, found := 0, false
 	for step, parts := range steps {
+		mine, others := false, false
 		for _, part := range parts {
 			if part[0] != 1 {
-				if shared < 0 {
-					shared = step
-				}
+				others = true
 				continue
 			}
-			if part[1] != next || part[2] != 1 {
-				return 0, 0, fmt.Errorf("step %d: %d rows from position %d, want 1 row from position %d, without a jump",
-					step, part[2], part[1], next)
+			if part[1] != rows || part[2] != 1 {
+				err = fmt.Errorf("step %d: %d rows from position %d, want 1 row from position %d, without a jump",
+					step, part[2], part[1], rows)
+				return
 			}
-			next++
-			if first < 0 {
-				first = step
-			}
+			mine = true
+		}
+		if mine && others && !found {
+			before, shared, found = rows, step, true
+		}
+		if mine {
+			rows++
 		}
 	}
-	return first, shared, nil
+	switch {
+	case !found:
+		err = errors.New("it was never in a step with another question")
+	case before < 1:
+		err = fmt.Errorf("it had company in its first step, step %d, want at least 1 row alone before", shared)
+	}
+	return
 }
 
 // differences counts what of run is not as in alone. Both have all their answers.
 func differences(alone, run report.Run) Compared {
-	var c Compared
+	c := Compared{than: "alone"}
 	for q, a := range alone.Answers {
 		c.add(q+1, a, run.Answers[q])
 	}
@@ -283,17 +286,4 @@ func differences(alone, run report.Run) Compared {
 // FirstChange names the first question and token at which run is not alone, or
 // gives "" when there is none. Both runs must have passed Together's checks of
 // their answers.
-func FirstChange(alone, run report.Run) string {
-	for q, a := range alone.Answers {
-		b := run.Answers[q]
-		for i, f := range a.Fingerprints {
-			if b.Tokens[i] != a.Tokens[i] {
-				return fmt.Sprintf("question %d, token %d: the token is %d, alone %d", q+1, i+1, b.Tokens[i], a.Tokens[i])
-			}
-			if b.Fingerprints[i] != f {
-				return fmt.Sprintf("question %d, token %d: the fingerprint is %s, alone %s", q+1, i+1, b.Fingerprints[i], f)
-			}
-		}
-	}
-	return ""
-}
+func FirstChange(alone, run report.Run) string { return differences(alone, run).Token }

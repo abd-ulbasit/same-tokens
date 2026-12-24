@@ -144,11 +144,11 @@ func TestTogetherReference(t *testing.T) {
 		name, says string
 		spoil      func(*Reference)
 	}{
-		{"one question too few", "has 15", func(r *Reference) { r.Questions = r.Questions[:15] }},
-		{"one too many", "has 17", func(r *Reference) { r.Questions = append(r.Questions, r.Questions[0]) }},
-		{"a short answer", "question 3 of the reference has 63", func(r *Reference) { r.Questions[2].Answer = r.Questions[2].Answer[:63] }},
-		{"question 1 of 2 tokens", "they are 2 and 80", func(r *Reference) { r.Questions[0].Prompt = []int{1, 2} }},
-		{"a beginning too short", "they are 1 and 47", func(r *Reference) { r.Questions[15].Prompt = r.Questions[15].Prompt[:47] }},
+		{"one question too few", "together is asked with 16 reference questions, the reference has 15", func(r *Reference) { r.Questions = r.Questions[:15] }},
+		{"one too many", "together is asked with 16 reference questions, the reference has 17", func(r *Reference) { r.Questions = append(r.Questions, r.Questions[0]) }},
+		{"a short answer", "together is asked for answers of 64 tokens, question 3 of the reference has 63", func(r *Reference) { r.Questions[2].Answer = r.Questions[2].Answer[:63] }},
+		{"question 1 of 2 tokens", "together wants question 1 of the reference to be 1 token and question 16 at least 48: they are 2 and 80", func(r *Reference) { r.Questions[0].Prompt = []int{1, 2} }},
+		{"a beginning too short", "together wants question 1 of the reference to be 1 token and question 16 at least 48: they are 1 and 47", func(r *Reference) { r.Questions[15].Prompt = r.Questions[15].Prompt[:47] }},
 		{"a beginning just long enough", "", func(r *Reference) { r.Questions[15].Prompt = r.Questions[15].Prompt[:48] }},
 	} {
 		want := realReference(t)
@@ -199,6 +199,9 @@ func TestTogetherPassesAndDiffers(t *testing.T) {
 }
 
 func TestTogetherRefusesARun(t *testing.T) {
+	// Question 31 is the reference's question 16.
+	last := realReference(t).Questions[15].Answer[63]
+	outside := fmt.Sprintf("the outside: alone, question 31, token 64 is %d, the reference's question 16 has %d", last+1, last)
 	for _, c := range []struct {
 		name  string
 		says  []string
@@ -227,7 +230,7 @@ func TestTogetherRefusesARun(t *testing.T) {
 			func(c *compared) { otherPrint(&c.again, 32, 63) }},
 		{"one token again", []string{"alone, again: 1 of 32 answers", "question 2, token 1: the token is"},
 			func(c *compared) { c.again.Answers[1].Tokens[0]++ }},
-		{"the library says otherwise", []string{"the outside: alone, question 31, token 64"},
+		{"the library says otherwise", []string{outside},
 			func(c *compared) { c.alone.Answers[30].Tokens[63]++; c.again.Answers[30].Tokens[63]++ }},
 		{"a log that cannot be", []string{"the run together: step 0"}, func(c *compared) { c.run.Steps[0][0][1] = 1 }},
 	} {
@@ -238,6 +241,15 @@ func TestTogetherRefusesARun(t *testing.T) {
 		if seen != (Seen{}) || differ != (Differ{}) {
 			t.Errorf("%s: a refusal gave %+v %+v", c.name, seen, differ)
 		}
+	}
+}
+
+// One thread is a way to run like any other.
+func TestTogetherTakesOneThread(t *testing.T) {
+	c := safeRuns(t)
+	c.alone.Threads, c.run.Threads = 1, 1
+	if _, _, err := c.judge(); err != nil {
+		t.Error(err)
 	}
 }
 
@@ -282,6 +294,48 @@ func TestTogetherRefusesFalseRuns(t *testing.T) {
 		_, _, err = never.judge()
 		says(t, fmt.Sprintf("no two users, %d blocks, says 32", blocks), err, "read at least", "at most the 32 there are")
 	}
+}
+
+// byItself moves every row of question 1 into a step of its own, after the rows
+// the others had in that step. The log stays true, and question 1 never has
+// company.
+func byItself(run *report.Run) {
+	var steps [][][3]int
+	for _, parts := range run.Steps {
+		var one, others [][3]int
+		for _, part := range parts {
+			if part[0] == 1 {
+				one = append(one, part)
+			} else {
+				others = append(others, part)
+			}
+		}
+		for _, split := range [][][3]int{others, one} {
+			if len(split) > 0 {
+				steps = append(steps, split)
+			}
+		}
+	}
+	h := handLog{run: *run}
+	h.run.Steps = steps
+	h.count()
+	*run = h.run
+}
+
+// Question 1 in steps of its own, while the others run in other steps, is no
+// witness: no other request's rows were in its loop.
+func TestTogetherRefusesAWitnessWithoutCompany(t *testing.T) {
+	fast := fastRuns(t)
+	byItself(&fast.run)
+	_, _, err := fast.judge()
+	says(t, "a fast run", err, "the witness, question 1: it was never in a step with another question")
+	// The safe path, saying it broke the rule, with one late fingerprint changed.
+	lie := safeRuns(t)
+	lie.run.Broken = "rule 1"
+	otherPrint(&lie.run, 1, 63)
+	byItself(&lie.run)
+	_, _, err = lie.judge()
+	says(t, "a safe run that says rule 1", err, "the witness, question 1: it was never in a step with another question")
 }
 
 // Each limit of "something happened" and "a block with two users", on both sides.
@@ -342,8 +396,8 @@ func TestWitness(t *testing.T) {
 		{"company from its second step", 1, []int{1}, ""},
 		{"differs one before", 2, []int{1, 2}, "fingerprint 2 is not that of alone"},
 		{"never differs", 2, nil, "its 2 fingerprints from step 2 on are all those of alone"},
-		{"company from its first step", 0, []int{1}, "its first step is 0 and the first with another question is 0"},
-		{"never any company", 9, []int{1}, "another question is -1"},
+		{"company from its first step", 0, []int{1}, "it had company in its first step, step 0, want at least 1 row alone before"},
+		{"never any company", 9, []int{1}, "it was never in a step with another question"},
 	} {
 		err := witness(small(c.other, c.differ...))
 		if c.says == "" && err != nil {
@@ -361,8 +415,16 @@ func TestWitness(t *testing.T) {
 		spoil(&run)
 		says(t, name, witness(alone, run), "step 1: "+name, "want 1 row from position 1")
 	}
-	// Company before question 1 has had a row.
+	// Of two such parts the first is named.
 	alone, run := small(2, 2)
+	run.Steps[1][0][1], run.Steps[3][0][1] = 0, 0
+	says(t, "two jumps", witness(alone, run), "step 1: 1 rows from position 0, want 1 row from position 1")
+	// A step of another question alone is no company, wherever it stands. (In a
+	// whole log it cannot stand before question 1's first row: question 1 arrives
+	// at step 0, and no step is empty while it waits.)
+	alone, run = small(2, 2)
 	run.Steps = append([][][3]int{{{2, 0, 1}}}, run.Steps...)
-	says(t, "another first", witness(alone, run), "its first step is 1 and the first with another question is 0")
+	if err := witness(alone, run); err != nil {
+		t.Errorf("another first: %v", err)
+	}
 }

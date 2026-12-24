@@ -1,6 +1,6 @@
 # After a jump the k-th part of question 1 is not its k-th fingerprint.
 file: internal/verdict/together.go
-old: part[1] != next || part[2] != 1
+old: part[1] != rows || part[2] != 1
 new: part[2] != 1
 run: go test ./internal/verdict -run '^TestWitness$'
 says: --- FAIL: TestWitness

@@ -7,6 +7,7 @@
 package verdict
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -26,6 +27,7 @@ type Compared struct {
 	Token string // the first token or fingerprint that is not the same, "" without
 	Lines int    // lines of layer values compared; 0 when one of the two runs has none
 	Layer string // the first layer value with other bits, "" without
+	than  string // what Token calls the run compared with; "" is "the kept one"
 }
 
 // Processors compares run with the kept one, bit for bit.
@@ -49,6 +51,7 @@ func Processors(kept, run report.Run) (Compared, error) {
 // that is noted is the first of the run. At one place the token comes before its
 // fingerprint: it is what a person sees.
 func (c *Compared) add(question int, kept, got report.Answer) {
+	than := cmp.Or(c.than, "the kept one")
 	c.Of++
 	if !slices.Equal(kept.Tokens, got.Tokens) {
 		c.Answers++
@@ -56,11 +59,11 @@ func (c *Compared) add(question int, kept, got report.Answer) {
 	for i, f := range kept.Fingerprints {
 		c.OfFingerprints++
 		if got.Tokens[i] != kept.Tokens[i] {
-			c.note("question %d, token %d: the token is %d, the kept one %d", question, i+1, got.Tokens[i], kept.Tokens[i])
+			c.note("question %d, token %d: the token is %d, %s %d", question, i+1, got.Tokens[i], than, kept.Tokens[i])
 		}
 		if f != got.Fingerprints[i] {
 			c.Fingerprints++
-			c.note("question %d, token %d: the fingerprint is %s, the kept one %s", question, i+1, got.Fingerprints[i], f)
+			c.note("question %d, token %d: the fingerprint is %s, %s %s", question, i+1, got.Fingerprints[i], than, f)
 		}
 	}
 }
