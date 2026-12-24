@@ -1,0 +1,96 @@
+package verdict
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/abd-ulbasit/same-tokens/internal/report"
+)
+
+// Runs judges two runs of the engine that were made in different ways. It names
+// everything that is wrong, each at the first place in its run. A nil error says:
+// in these two runs, for this model, on the processor they ran on, the tokens
+// match, the layer values are near enough and the fingerprints are equal.
+func Runs(want Reference, first, second report.Run) error {
+	if len(want.Questions) == 0 {
+		return errors.New("the reference holds no questions")
+	}
+	return errors.Join(
+		oneRun(want, "first run", first),
+		oneRun(want, "second run", second),
+		twoWays(first, second),
+		sameFingerprints(first.Answers, second.Answers),
+	)
+}
+
+func oneRun(want Reference, which string, run report.Run) error {
+	var problems []error
+	add := func(format string, args ...any) {
+		problems = append(problems, fmt.Errorf("%s: "+format, append([]any{which}, args...)...))
+	}
+	if run.SHA256 != want.SHA256 {
+		add("it loaded the model %q, the reference is of %q", run.SHA256, want.SHA256)
+	}
+	if run.Threads < 1 || run.LargestStep < 1 || !(run.Load >= 0) {
+		add("%d threads, a largest step of %d and a load of %g cannot be", run.Threads, run.LargestStep, run.Load)
+	}
+	if len(run.Answers) != len(want.Questions) {
+		add("%d answers, want %d", len(run.Answers), len(want.Questions))
+	}
+	for i := range min(len(run.Answers), len(want.Questions)) {
+		if err := answer(want.Questions[i].Answer, run.Answers[i]); err != nil {
+			add("question %d: %w", i+1, err)
+			break
+		}
+	}
+	if err := Values(want.Values, run.Values, want.Tolerance); err != nil {
+		add("layer values: %w", err)
+	}
+	return errors.Join(problems...)
+}
+
+// answer counts tokens from 1, as the PRD does for the place of a change.
+func answer(want []int, got report.Answer) error {
+	if len(got.Tokens) != len(want) || len(got.Fingerprints) != len(want) {
+		return fmt.Errorf("%d tokens and %d fingerprints, want %d of each", len(got.Tokens), len(got.Fingerprints), len(want))
+	}
+	for i, token := range got.Tokens {
+		if token != want[i] {
+			return fmt.Errorf("token %d is %d, want %d", i+1, token, want[i])
+		}
+		// Two fingerprints that are both empty would count as equal.
+		if len(got.Fingerprints[i]) != 16 {
+			return fmt.Errorf("fingerprint %d is %q, not 16 hex digits", i+1, got.Fingerprints[i])
+		}
+	}
+	// The speed rule divides by Last.
+	if !(got.First > 0 && got.Last >= got.First) {
+		return fmt.Errorf("first token after %g seconds and last after %g cannot be", got.First, got.Last)
+	}
+	return nil
+}
+
+// twoWays refuses two runs that would not show that the way of running does not matter.
+func twoWays(first, second report.Run) error {
+	var problems []error
+	if first.LargestStep == second.LargestStep {
+		problems = append(problems, fmt.Errorf("both runs had a largest step of %d, they must differ", first.LargestStep))
+	}
+	if first.Threads == second.Threads {
+		problems = append(problems, fmt.Errorf("both runs had %d threads at most, they must differ", first.Threads))
+	}
+	return errors.Join(problems...)
+}
+
+// sameFingerprints looks at what both runs have; what one of them lacks, oneRun says.
+func sameFingerprints(first, second []report.Answer) error {
+	for q := range min(len(first), len(second)) {
+		a, b := first[q].Fingerprints, second[q].Fingerprints
+		for i := range min(len(a), len(b)) {
+			if a[i] != b[i] {
+				return fmt.Errorf("question %d, token %d: the fingerprints of the two runs differ, %s and %s", q+1, i+1, a[i], b[i])
+			}
+		}
+	}
+	return nil
+}
