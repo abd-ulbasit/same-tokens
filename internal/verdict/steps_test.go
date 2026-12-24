@@ -113,6 +113,13 @@ func TestStepsOfWhatWasAsked(t *testing.T) {
 	})
 }
 
+// The end of a block counts from its start, not from where the part starts.
+func TestStepsOfAPartOverTheEndFromInside(t *testing.T) {
+	refuses(t, "from inside", byHand(2, 1, 4, [][]int{{1, 2, 3, 4}}, [][]int{{7}},
+		step([3]int{1, 0, 1}), step([3]int{1, 1, 2}), step([3]int{1, 3, 1})),
+		"step 1: question 1: 2 rows from position 1", "one block of 2")
+}
+
 func TestStepsAtTheSmallestSizes(t *testing.T) {
 	refuses(t, "one position per block", byHand(1, 1, 2, [][]int{{1}}, [][]int{{7}}, step([3]int{1, 0, 1})))
 	refuses(t, "no steps at all", byHand(2, 1, 2, [][]int{{1}}, [][]int{{7}}), "the log ends after 0 steps")

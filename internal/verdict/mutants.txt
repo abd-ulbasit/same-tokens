@@ -1,2 +1,6 @@
 # A position equal to q.next has returned a few lines above, so < and <= are the same here.
 internal/verdict/steps_walk.go nextPart: < becomes <= in: if position < q.next || q.next%size != 0 {
+# Only the keys of others are read, never what stands at them.
+internal/verdict/steps_blocks.go blocks: true becomes false in: others[q.beginning(end)] = true
+# Marked too early changes nothing: only whole blocks in front of the one being read are ever asked about, and those had their last row by then, or were forgotten in the missed step that a push-out needs.
+internal/verdict/steps_walk.go step: condition always true in: if after := position + rows; after%w.asked.Positions == 0 {
