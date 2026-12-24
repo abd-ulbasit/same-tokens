@@ -22,3 +22,5 @@ the folder of the machine they run on. `runner` and `larger` were made by
 
 **The speed on the Mac.** The Mac was not idle: the load before the rounds was 4.1 to 6.0, with the server's own 4 threads
 in it. The one-token rounds varied more than the normal ones, so on a quiet Mac the price may be somewhat lower.
+A second measurement the same day, no quieter, gave [nearly the same](../docs/evidence/milestone-1-fresh-clone.txt): 3.80 for
+the 8-bit file and 2.82 for the 16-bit file.

@@ -13,4 +13,5 @@ answers had at least one different token; the lists show the first few as `[ques
 | `torch.txt` | PyTorch with Transformers: memory thrown away and rebuilt, in four number formats |
 | `milestone-1-probes.txt` | Throwaway tries on llama.cpp for the [design of milestone 1](../milestones/1.md): counters, a kill, tokens lost in a stream, the log, low memory. Other questions than the files above |
 | `early-go-engine.txt` | A throwaway Go engine for the design of milestone 2: tokens, speed, joined instructions, Go's math functions, distance to the library, many requests in one step |
+| `milestone-1-fresh-clone.txt` | Milestone 1 measured a second time, on a fresh clone: times, loads, the four tables, and which answers differ from `results/mac` |
 | `milestone-1-lost-token.txt` | Which question loses a token in a stream of llama.cpp, on several kinds of processor, four openings to replace it, and what the replaced questions had done before |
