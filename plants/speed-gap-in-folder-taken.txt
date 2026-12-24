@@ -1,0 +1,6 @@
+# Whatever is in the folder is judged, so a slow run can be taken out unseen.
+file: cmd/verdict/main.go
+old: if entry.Name() != verdict.SpeedFile(i) {
+new: if entry.Name() == "" {
+run: go test ./cmd/verdict -run '^TestSpeedRefuses$'
+says: --- FAIL: TestSpeedRefuses

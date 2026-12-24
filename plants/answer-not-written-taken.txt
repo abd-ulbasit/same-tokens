@@ -1,0 +1,6 @@
+# An answer that could not be written still ends with its exit code.
+file: cmd/verdict/main.go
+old: return couldNotRun, fmt.Errorf("writing the answer: %w", err)
+new: return code, nil
+run: go test ./cmd/verdict -run '^TestOutputCannotBeWritten$'
+says: --- FAIL: TestOutputCannotBeWritten

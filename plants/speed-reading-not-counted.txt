@@ -1,0 +1,6 @@
+# The time to read the question left out of the speed: it flatters the engine.
+file: internal/verdict/speed.go
+old: speedTokens / a.Last
+new: speedTokens / (a.Last - a.First)
+run: go test ./internal/verdict -run '^TestSpeed$'
+says: --- FAIL: TestSpeed

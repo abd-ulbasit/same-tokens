@@ -1,0 +1,10 @@
+# The second file cannot be read, and an empty run is judged instead of saying so.
+file: cmd/verdict/main.go
+old:
+|	second, err2 := readRun(secondPath)
+|	if err := errors.Join(err1, err2); err != nil {
+new:
+|	second, _ := readRun(secondPath)
+|	if err := errors.Join(err1); err != nil {
+run: go test ./cmd/verdict -run '^TestRunsCutOff$'
+says: --- FAIL: TestRunsCutOff
