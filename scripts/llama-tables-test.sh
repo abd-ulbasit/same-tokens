@@ -53,15 +53,17 @@ cat >"$tmp/bin/caffeinate" <<'AWAKE'
 #!/bin/sh
 [ -z "$AWAKE" ] || echo "$*" >"$AWAKE"
 AWAKE
-# With $RMHIT, a signal reaches the script and the "rm" of one file at once, as one sent to the group does.
+# With $RMHIT, that signal reaches the script and the "rm" of one file at once, as one sent to the group does.
+# With $RMFAIL, the "rm" of one file fails.
 cat >"$tmp/bin/rm" <<'RM'
 #!/bin/sh
-[ -z "$RMHIT" ] || [ $# != 2 ] || kill -TERM "$PPID" $$
+[ -z "$RMHIT" ] || [ $# != 2 ] || kill "-$RMHIT" "$PPID" $$
+[ -z "$RMFAIL" ] || [ $# != 2 ] || exit 1
 exec /bin/rm "$@"
 RM
 chmod +x "$tmp/bin"/*
 export PATH=$tmp/bin:$PATH TOOL=$tmp/tool CALLS=$tmp/calls CODES=$tmp/codes
-unset TRY OS AWAKE BASH_ENV AT SLOW RMHIT
+unset TRY OS AWAKE BASH_ENV AT SLOW RMHIT RMFAIL
 
 fresh() { # files from "git", no earlier calls, every command ends with 0
   rm -rf "$repo/.cache" "$repo/results" "$CODES" "$CALLS"
@@ -238,11 +240,15 @@ for signal in TERM INT HUP; do
   is "and leaves no table" test ! -e "$out/q8_0-normal.txt"
   LOST=2 signalled $signal group
   is "$signal again and again ends neither of them early" test "$status $alive $(cat "$CODES/got")" = "2 no ended"
+  fresh && echo 2 >"$CODES/q8_0-normal" && RMHIT=$signal run tables
+  is "$signal while a stopped run's table is removed: it is gone, and the exit code is 2" \
+    test "$status" = 2 -a ! -e "$out/q8_0-normal.txt"
 done
 LOST=2 signalled TERM
 is "TERM is sent again until the tool has gone" test "$status $alive $(cat "$CODES/got")" = "2 no ended"
-fresh && echo 2 >"$CODES/q8_0-normal" && RMHIT=1 run tables
-is "a signal while a stopped run's table is removed leaves the exit code 2" test "$status" = 2
+fresh && echo 2 >"$CODES/q8_0-normal" && RMFAIL=1 run tables
+is "a table that cannot be removed ends with 2, not with the 1 of a refused row" test "$status" = 2
+is "and the message names the file" grep -q "removing results/.*/q8_0-normal.txt failed" "$tmp/out"
 
 # Outside a run of the tool: the script sends itself TERM before the first command that matches $AT, by a
 # trap that bash reads from BASH_ENV, which also notes every start of the tool.
