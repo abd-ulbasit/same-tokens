@@ -17,7 +17,7 @@ set -euo pipefail
 CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 stop() {
-  echo "together: $*" >&2
+  echo "together: $*" >&2 || true # the code matters more than the words
   exit 2
 }
 # Standard output that cannot be written to means nothing was told: that is 2, not the 1 of a failed echo.
@@ -100,8 +100,8 @@ say "== judging the safe path: not one bit may differ from alone"
 safe=0
 judged together || safe=$?
 case $safe in
-  1) echo "together: the safe path did not pass" >&2 ;;
-  2) echo "together: the safe path could not be judged" >&2 ;;
+  1) echo "together: the safe path did not pass" >&2 || true ;;
+  2) echo "together: the safe path could not be judged" >&2 || true ;;
 esac
 
 # Also after a safe run that did not pass: both are asked in every call.
@@ -111,14 +111,14 @@ judged fast >"$work/fast.txt" || status=$?
 cat "$work/fast.txt" || stop "reading $work/fast.txt failed"
 fast=0
 if ((status == 2)); then
-  echo "together: the fast path could not be judged" >&2
+  echo "together: the fast path could not be judged" >&2 || true
   fast=2
 elif ! grep -qxF 'path: the one that breaks rule 1 on purpose' "$work/fast.txt"; then
   # The judge asks for its witness only of a run that says so.
-  echo "together: the fast path was not caught: the run file does not say that it broke rule 1" >&2
+  echo "together: the fast path was not caught: the run file does not say that it broke rule 1" >&2 || true
   fast=1
 elif ((status != 1)); then
-  echo "together: the fast path was not caught: the judge found no bit that differs" >&2
+  echo "together: the fast path was not caught: the judge found no bit that differs" >&2 || true
   fast=1
 fi
 

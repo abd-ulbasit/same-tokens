@@ -201,6 +201,10 @@ done
 tiny && status=0 && { "$repo/scripts/together.sh" >&- 2>"$tmp/out" || status=$?; }
 is "with standard output closed nothing is judged, and it ends with 2" ends 2 "writing to standard output failed"
 is "and gives up the lock" unlocked
+tiny && status=0 && { "$repo/scripts/together.sh" >&- 2>&- || status=$?; }
+is "with both outputs closed it still ends with 2" test "$status" = 2
+tiny && with code-1 2 && status=0 && { "$repo/scripts/together.sh" >"$tmp/out" 2>&- || status=$?; }
+is "and so does a refused run whose reason nobody can read" test "$status" = 2
 for signal in TERM INT HUP; do
   tiny && with "stop-$signal" 1 && run
   is "stopped with $signal: it ends with 2" test "$status" = 2

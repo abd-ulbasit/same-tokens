@@ -1,0 +1,6 @@
+# With its error output closed, a failed echo would end the script with 1: "not passed", though nothing was judged.
+file: scripts/together.sh
+old:   echo "together: $*" >&2 || true
+new:   echo "together: $*" >&2
+run: scripts/together-test.sh broken
+says: FAIL    with both outputs closed it still ends with 2
