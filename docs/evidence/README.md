@@ -16,6 +16,6 @@ answers had at least one different token; the lists show the first few as `[ques
 | `early-go-engine.txt` | A throwaway Go engine for the design of milestone 2: tokens, speed, joined instructions, Go's math functions, distance to the library, many requests in one step |
 | `milestone-1-fresh-clone.txt` | Milestone 1 measured a second time, on a fresh clone: times, loads, the four tables, and which answers differ from `results/mac` |
 | `milestone-1-lost-token.txt` | Which question loses a token in a stream of llama.cpp, on several kinds of processor, four openings to replace it, and what the replaced questions had done before |
-| `milestone-2-speed.txt` | The speed of our own engine: the three runs that decided, and three that did not. Those three are in `milestone-2-runs/` |
-| `engine-speed/`, `engine-speed-starts.txt` | Those three runs as the engine wrote them, and the list of starts. Only `make engine-speed` adds to them |
+| `milestone-2-speed.txt` | The speed of our own engine: the three runs that decided, three more on a fresh clone, and three that decide nothing. Those are in `milestone-2-runs/` |
+| `engine-speed/`, `engine-speed-starts.txt` | The six runs for speed as the engine wrote them, and the list of starts. Only `make engine-speed` adds to them |
 | `milestone-3-probes.txt` | Throwaway tries for the [design of milestone 3](../milestones/3.md): the map of the model, planted mistakes, the real model alone and together. **It gives the results away: fill in the [notebook](../NOTEBOOK.md) first** |

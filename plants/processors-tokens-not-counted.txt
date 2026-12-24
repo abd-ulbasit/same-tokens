@@ -1,0 +1,6 @@
+# An answer with other tokens is counted.
+file: internal/verdict/processors.go
+old: c.Answers++
+new: _ = got
+run: go test ./internal/verdict -run TestProcessorsCounts
+says: --- FAIL: TestProcessorsCounts

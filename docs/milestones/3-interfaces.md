@@ -127,14 +127,21 @@ type Seen struct {
 }
 
 type Differ struct {
-	Answers, Of                  int // answers that are not those of "alone", and how many there are
+	Answers, Of                  int // answers that are not those of the run compared with, and how many there are
 	Fingerprints, OfFingerprints int
 }
 
 func AskTogether(want Reference) report.Ask
 func Steps(asked Asked, run report.Run) (Seen, error)                             // error: the log cannot be true
 func Together(want Reference, alone, again, run report.Run) (Seen, Differ, error) // error: refused
-func Processors(kept, run report.Run) (differ Differ, first string, err error)    // first: the first layer value with other bits, "" without
+type Compared struct {
+	Differ
+	Token string // the first token or fingerprint that is not the same: "question 3, token 17: ...", "" without
+	Lines int    // lines of layer values compared; 0 when one of the two runs has none
+	Layer string // the first layer value with other bits, "" without
+}
+
+func Processors(kept, run report.Run) (Compared, error)
 ```
 
 What the names leave open:
@@ -213,7 +220,7 @@ fails unless it has seen 13,908 states, 64,713 steps and 243,375 refusals, and u
 | File | Made by | Holds |
 |---|---|---|
 | `specs/blocks.map` | `make specs-write`, J2 | the map. `make specs` makes it again and compares |
-| `reference/fingerprints.json` | J3, once, with the engine of milestone 2 | a `report.Run` of the 16 questions without layer values: 1,024 fingerprints. The pull request names the commit and the processor |
+| `reference/fingerprints.json` | J3, once, with the engine of milestone 2 | a `report.Run` of the 16 questions without layer values: 1,024 fingerprints. Where it is from: the note on J3 |
 | `docs/evidence/milestone-3-probes.txt` | exists | the raw output of the probes |
 | `.cache/together/*.json` | `make together` | the ask file and four runs. Not committed; GitHub keeps them with the run |
 | `docs/evidence/together/` | task 7 | for this Mac and for each runner: `lscpu` or the chip's name, and what the judge printed |
@@ -313,6 +320,11 @@ projects before each milestone; the last was on 2026-12-24.
 Notes for single tasks:
 
 - **J2.** Any change to `blocks.qnt`, also in a comment, needs `make specs-write`. `specs/README.md` must say so, because the owner's exercise changes the model: `make check` fails until it is put back.
+- **Where `reference/fingerprints.json` is from.** It is `docs/evidence/engine-speed/speed-001.json` without its layer values. That run was
+  made by the engine of commit 4ade963, program sha256 `002f57657b3e12a61080e970256a0e556757587cc7c4f1f6efa7a37e906cf801`, on an Apple M1 Pro. The command:
+
+      awk '/^"values":\[/ {print "\"values\":[]}"; exit} {print}' docs/evidence/engine-speed/speed-001.json > reference/fingerprints.json
+
 - **J3 comes before 4 and 6 on purpose.** These fingerprints are the last word of the old loop. Take them from a program whose commit is on `main`. **Replacing the file** later is allowed only when a sum is meant to change: in a pull request of its own that gives the reason, and only if the new engine passes the library's tokens and layer values.
 - **5.** Lines by hand, blocks of 2 positions, 8 at once, no limit of rows, all there from the start. The test compares the parts of every step, not only the answers.
 

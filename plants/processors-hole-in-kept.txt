@@ -1,0 +1,6 @@
+# Two empty fingerprints would count as equal.
+file: internal/verdict/processors.go
+old: if err := full(kept.Answers[q], length); err != nil {
+new: if err := error(nil); err != nil {
+run: go test ./internal/verdict -run TestProcessorsRefusesAHole
+says: --- FAIL: TestProcessorsRefusesAHole

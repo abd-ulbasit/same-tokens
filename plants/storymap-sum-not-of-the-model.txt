@@ -1,0 +1,6 @@
+# The first line of the map no longer depends on the model.
+file: internal/tools/storymap/main.go
+old: sha256.Sum256(model)
+new: sha256.Sum256(model[:0])
+run: go test ./internal/tools/storymap -run '^TestMapShowsChanges$'
+says: --- FAIL: TestMapShowsChanges

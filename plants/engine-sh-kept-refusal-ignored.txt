@@ -1,0 +1,6 @@
+# A comparison that could not judge fails everywhere.
+file: scripts/engine.sh
+old: $kept == 1 && $machine
+new: $kept != 0 && $machine
+run: scripts/engine-test.sh kept
+says: FAIL    no kept file ends with 2 on Linux x86_64

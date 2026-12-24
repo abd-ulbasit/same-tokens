@@ -25,9 +25,20 @@ if [[ \$second == 1 && -e \$CODES/token ]]; then
 fi
 TINY
 chmod +x "$tmp/tiny/engine"
+# The kept fingerprints of the tiny model: one run of its engine, cut as the committed file is.
+"$tmp/real-verdict" ask "$here/reference/tiny/tokens.json" "$here/reference/tiny/values.json" >"$tmp/ask.json"
+"$tmp/real-engine" -model "$here/reference/tiny/model.safetensors" -sizes tiny -ask "$tmp/ask.json" \
+  -out "$tmp/tiny-run.json" -threads 1 -piece 0 >/dev/null 2>&1
+awk '/^"values":\[/ {print "\"values\":[]}"; exit} {print}' "$tmp/tiny-run.json" >"$tmp/kept.json"
 tiny() {
   repo=$tmp/check STUB=$tmp/tiny
   copy "$repo" "$here/reference/tiny/tokens.json" "$here/reference/tiny/values.json" "$here/reference/tiny/model.safetensors"
+  cp "$tmp/kept.json" "$repo/reference/fingerprints.json"
+}
+# One kept fingerprint, the first of question 1, is another one.
+other_bits() {
+  sed '/"fingerprints":/{x;s/^/x/;x;};1,/"fingerprints":/s/"fingerprints":\["[0-9a-f]*"/"fingerprints":["ffffffffffffffff"/' \
+    "$tmp/kept.json" >"$repo/reference/fingerprints.json"
 }
 
 if part runs; then
@@ -81,5 +92,37 @@ tiny && : >"$CODES/go" && run check
 is "a build that fails ends with 2" ends 2 "building cmd/engine failed"
 tiny && : >"$CODES/crash" && run check
 is "a judge that ends with another code gives 2" test "$status" = 2
+fi
+if part kept; then
+differ="0 of 6 answers and 1 of 144 fingerprints differ"
+passes="other bits than the kept ones are a result, not a failure"
+tiny && run check
+is "the kept fingerprints are compared after the runs" \
+  ends 0 "ok      verdict processors reference/fingerprints.json .cache/engine/whole.json"
+tiny && other_bits && run check
+is "on a Mac with an Apple chip other bits do not pass" ends 1 "$differ"
+is "and the runs were judged before that" says "ok      verdict runs"
+for machine in "Linux x86_64" "Linux aarch64" "Darwin x86_64" "Linux arm64"; do
+  tiny && other_bits && MACHINE=$machine run check
+  is "on $machine other bits are printed" says "$differ"
+  is "and do not fail" ends 0 "engine: on $machine, not Darwin arm64: $passes"
+done
+tiny && MACHINE="Linux x86_64" run check
+is "equal bits elsewhere are not called a difference" test "$status$(grep -c "$passes" "$tmp/out")" = 00
+tiny && other_bits && : >"$CODES/token" && MACHINE="Linux x86_64" run check
+is "elsewhere a run that did not pass still ends with 1" ends 1 "second run: question 1: token 1 is 63"
+tiny && : >"$CODES/token" && run check
+is "and on the Mac too, where the kept bits are equal" ends 1 "second run: question 1: token 1 is 63"
+is "which the comparison says all the same" says "ok      verdict processors"
+for machine in "Darwin arm64" "Linux x86_64"; do
+  tiny && rm "${repo:?}/reference/fingerprints.json" && MACHINE=$machine run check
+  is "no kept file ends with 2 on $machine" ends 2 "reference/fingerprints.json: no such file"
+  tiny && sed 's/"sha256":"[0-9a-f]*"/"sha256":"'"$(printf '%064d' 0)"'"/' "$tmp/kept.json" >"$repo/reference/fingerprints.json" &&
+    MACHINE=$machine run check
+  is "kept fingerprints of another model end with 2 on $machine" ends 2 "the kept run is of the model"
+done
+tiny && MACHINE=fail run check
+is "a machine that cannot be named ends with 2" ends 2 "asking uname what kind of machine this is failed"
+is "and starts nothing" test "$(engines)" = 0
 fi
 finish

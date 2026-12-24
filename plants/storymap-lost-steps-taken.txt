@@ -1,0 +1,6 @@
+# A dump with fewer step lines than TLC made is taken.
+file: internal/tools/storymap/counts.go
+old: g.stepLines != generated-1 ||
+new: g.stepLines > generated-1 ||
+run: go test ./internal/tools/storymap -run '^TestCounts$'
+says: --- FAIL: TestCounts
