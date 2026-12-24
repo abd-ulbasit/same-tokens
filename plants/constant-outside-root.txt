@@ -1,0 +1,6 @@
+# The constant of the normalize is added after the root.
+file: internal/sums/parts.go
+old: float32(math.Sqrt(float64(mean + small)))
+new: float32(math.Sqrt(float64(mean))) + small
+run: go test ./internal/sums -run '^TestNormalize$'
+says: --- FAIL: TestNormalize
