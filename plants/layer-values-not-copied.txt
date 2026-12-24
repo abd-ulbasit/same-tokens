@@ -1,0 +1,6 @@
+# Watch keeps the slice, which is only its own during the call.
+file: internal/answer/request.go
+old: Numbers: slices.Clone(numbers), // numbers is only ours during this call
+new: Numbers: numbers,
+run: go test ./internal/answer -run '^TestLayerValues$'
+says: --- FAIL: TestLayerValues

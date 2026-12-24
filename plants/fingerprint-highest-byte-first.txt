@@ -1,0 +1,6 @@
+# The bits of a score are written highest byte first.
+file: internal/answer/scores.go
+old: binary.LittleEndian.PutUint32
+new: binary.BigEndian.PutUint32
+run: go test ./internal/answer -run '^TestFingerprint$'
+says: --- FAIL: TestFingerprint

@@ -1,0 +1,14 @@
+# Small is divided by 10 for one row after position 0: the tokens stay right.
+file: internal/engine/step.go
+old:
+|		sums.Normalize(w.x[r], m.last, m.sizes.Small, w.normed[r])
+|
+new:
+|		small := m.sizes.Small
+|		if len(rows) == 1 && rows[r].Position > 0 {
+|			small /= 10
+|		}
+|		sums.Normalize(w.x[r], m.last, small, w.normed[r])
+|
+run: go test ./internal/answer -run '^TestLayerValues$'
+says: position 23, layer -1, normalize 3
