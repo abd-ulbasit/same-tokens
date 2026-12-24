@@ -20,6 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 THREADS = 4
 VALUE_KEYS = ("question", "position", "part", "layer", "every")  # then "largest" and "numbers"
+IN_LAYER = ["normalize 1", "query", "key", "value", "attention", "normalize 2", "think", "layer"]
 
 # The library reads these when it is imported, so they are set before any caller can import it.
 os.environ["HF_HOME"] = str(ROOT / ".cache" / "hf")
@@ -106,6 +107,28 @@ def answer_with_values(model, prompt, steps):
         for handle in handles:
             handle.remove()
     return tokens, gaps, taken
+
+
+def row_widths(width, queries, keys, head_width, vocabulary):
+    """How many numbers a row of each part has. Queries, keys and values: all heads side by side."""
+    widths = dict.fromkeys(["embed", *IN_LAYER, "normalize 3"], width)
+    heads = {"query": queries * head_width, "key": keys * head_width, "value": keys * head_width}
+    return widths | heads | {"scores": vocabulary}
+
+
+def expected_lines(widths, layer_count, places, every, every_score):
+    """The lines a values.json must have, known without the library. places: [(question, position), ...].
+
+    One (question, position, part, layer, every, how many numbers) each.
+    """
+    rows = [("embed", -1)] + [(part, n) for n in range(layer_count) for part in IN_LAYER]
+    rows += [("normalize 3", -1), ("scores", -1)]
+    lines = []
+    for question, position in places:
+        for part, layer in rows:
+            n = every_score if part == "scores" else every
+            lines.append((question, position, part, layer, n, len(range(0, widths[part], n))))
+    return lines
 
 
 def value_lines(question, taken, every, every_score):
@@ -228,6 +251,15 @@ def pin_problems(text, pinned, constant):
     """For a committed file whose every byte is pinned in the code: a small edit can pass every other check."""
     got = hashlib.sha256(text.encode()).hexdigest()
     return [] if got == pinned else [f"the file's sha256 is {got}, {constant} says otherwise"]
+
+
+def report_values(model_name, committed, now):
+    """Stops with what is off first, or says how close the two are."""
+    wrong, worst = compare_values(committed["values"], now["values"], committed["tolerance"])
+    if wrong:
+        sys.exit(f"DIFFERENT. {model_name}, {wrong}")
+    print(f"same    {model_name}: all {len(committed['values'])} rows of layer values within {committed['tolerance']}")
+    print(f"        worst {worst[0]:.3g} at {worst[1]}")
 
 
 def answer_problems(questions, steps, vocabulary):

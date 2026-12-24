@@ -27,10 +27,7 @@ TOLERANCE = 0.000005
 # Six questions of random tokens. Python keeps this generator the same, so "form" knows them without the library.
 _draw = random.Random(SEED)
 PROMPTS = [[_draw.randrange(VOCABULARY) for _ in range(length)] for length in (1, 2, 5, 12, 23, 40)]
-# How many numbers a row of each part has. Queries, keys and values: all heads side by side.
-WIDTHS = dict.fromkeys(["embed", "normalize 1", "attention", "normalize 2", "think", "layer", "normalize 3"], WIDTH)
-WIDTHS |= {"query": QUERIES * HEAD_WIDTH, "key": KEYS * HEAD_WIDTH, "value": KEYS * HEAD_WIDTH, "scores": VOCABULARY}
-IN_LAYER = ["normalize 1", "query", "key", "value", "attention", "normalize 2", "think", "layer"]
+WIDTHS = layers.row_widths(WIDTH, QUERIES, KEYS, HEAD_WIDTH, VOCABULARY)
 
 
 def empty_model():
@@ -117,15 +114,13 @@ def produce():
 
 
 def expected_lines():
-    """The lines values.json must have, known without the library."""
-    rows = [("embed", -1)] + [(part, n) for n in range(LAYERS) for part in IN_LAYER]
-    rows += [("normalize 3", -1), ("scores", -1)]
-    return [
-        (number, position, part, layer, 1, WIDTHS[part])
+    """The lines values.json must have."""
+    places = [
+        (number, position)
         for number, prompt in enumerate(PROMPTS, 1)
         for position in (len(prompt) - 1, len(prompt) + STEPS - 2)  # the last answer token is never read
-        for part, layer in rows
     ]
+    return layers.expected_lines(WIDTHS, LAYERS, places, 1, 1)
 
 
 def tokens_problems(text):
@@ -181,11 +176,7 @@ def compare():
     if difference:
         sys.exit(f"DIFFERENT. tiny model, {difference}\ncommitted on {old['made_on']}, now on {new['made_on']}")
     print(f"same    tiny model: all {len(PROMPTS)} x {STEPS} answer tokens match ({new['made_on']})")
-    wrong, worst = layers.compare_values(committed["values"], now["values"], committed["tolerance"])
-    if wrong:
-        sys.exit(f"DIFFERENT. tiny model, {wrong}")
-    print(f"same    tiny model: all {len(committed['values'])} rows of layer values within {committed['tolerance']}")
-    print(f"        worst {worst[0]:.3g} at {worst[1]}")
+    layers.report_values("tiny model", committed, now)
 
 
 if __name__ == "__main__":
