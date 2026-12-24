@@ -1,0 +1,68 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154 # own, plants and jobs are plant.sh's
+# The workers of plant.sh, which reads this file: who takes which plant, how the lines
+# come out in order, and how a worker is stopped with all it started.
+# What would go wrong if it were wrong: a plant could be judged by nobody and nobody
+# would see it, or a command could go on running after Ctrl-C.
+
+workers=()
+
+# running: whether anything is left in the group of a worker.
+running() {
+  local pid
+  for pid in ${workers[@]+"${workers[@]}"}; do
+    ! kill -0 -- "-$pid" 2>/dev/null || return 0
+  done
+  return 1
+}
+
+# stop: ends the workers and all they started. TERM, so that a command can clean up;
+# what is still there after 5 seconds is killed.
+stop() {
+  local pid i
+  for pid in ${workers[@]+"${workers[@]}"}; do kill -TERM -- "-$pid" 2>/dev/null || :; done
+  for ((i = 0; i < 50; i++)); do
+    running || return 0
+    sleep 0.1
+  done
+  for pid in ${workers[@]+"${workers[@]}"}; do kill -KILL -- "-$pid" 2>/dev/null || :; done
+}
+
+# The jobs, each a list of places in plants[].
+jobs_of() {
+  awk 'BEGIN {
+    for (i = 1; i < ARGC; i++) {
+      key = ""
+      while ((getline line < ARGV[i]) > 0) if (line ~ /^run:/) key = line
+      close(ARGV[i])
+      if (!(key in last) || size[last[key]] == 8) last[key] = ++n
+      size[last[key]]++
+      job[last[key]] = job[last[key]] " " (i - 1)
+    }
+    for (j = 1; j <= n; j++) print job[j]
+  }' "$@"
+}
+
+# work NUMBER: a worker. Making the folder of a job takes it: only one can. A result
+# gets its name under results/ when it is whole.
+work() {
+  local mine="$own/w$1" j i
+  export TMPDIR="$mine/tmp"
+  mkdir "$mine" || die "making the folder $mine"
+  for ((j = 0; j < ${#jobs[@]}; j++)); do
+    mkdir "$own/job-$j" 2>/dev/null || continue
+    for i in ${jobs[j]}; do
+      report "${plants[i]}"
+      mv "$mine/lines" "$own/results/$i" || die "keeping the result of ${plants[i]}"
+    done
+  done
+}
+
+# show: prints the results that are next in the order of the plants.
+next=0
+show() {
+  while [ -f "$own/results/$next" ]; do
+    cat "$own/results/$next"
+    next=$((next + 1))
+  done
+}

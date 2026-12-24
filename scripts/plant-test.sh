@@ -1,18 +1,29 @@
 #!/usr/bin/env bash
 # Runs plant.sh on a small made-up module, and checks the line and the exit code of
 # every way a plant can end. No model, no network.
+# Usage: plant-test.sh [PART], all parts without it: a plant needs only the part that
+# catches it. "one" is here; the parts about several plants at once, which need no Go,
+# are in plant-test-atonce.sh.
 # What would go wrong if it were wrong: a plant that no test catches could pass for
 # caught, and the tests would look stronger than they are.
 # shellcheck disable=SC2016,SC2329 # plants keep their $NAMES for later; checks are passed to "is" by name
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
+only=${1:-}
+case $only in
+  '' | one | values | workers | results | signals) ;;
+  # A name that no part has must not pass.
+  *) echo "FAIL    there is no part '$only'" && exit 1 ;;
+esac
+part() { [[ -z $only || $only == "$1" ]]; }
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 repo=$tmp/repo failed=0 status=0
 mkdir -p "$repo/scripts" "$repo/a" "$repo/b" "$repo/c" "$repo/cmd/tool" "$repo/.cache" "$tmp/own" "$tmp/outside"
-cp "$here/plant.sh" "$repo/scripts/"
+cp "$here/plant.sh" "$here/plant-workers.sh" "$repo/scripts/"
 export TMPDIR=$tmp/own SEEN=$tmp/seen # plant.sh must leave the first empty; run commands write to the second
+unset PLANTS_AT_ONCE                  # one at a time, until a check says otherwise
 
 printf 'module sample\n\ngo 1.26\n' >"$repo/go.mod"
 printf 'package a\n\nfunc Over(n int) bool {\n\treturn n >= 5\n}\n\nfunc Sum(n int) int {\n\tn += 2\n\tn += 3\n\treturn n\n}\n\nfunc Unused() int { return 7 }\n' >"$repo/a/a.go"
@@ -49,7 +60,9 @@ is() { # is MEANING command...
 run() { status=0; "$repo/scripts/plant.sh" "$@" >"$tmp/out" 2>&1 || status=$?; }
 line() { grep -qxF -- "$1" "$tmp/out"; }
 empty() { [[ -z $(ls -A "$1") ]]; }
+plant() { printf '%s\n' "${@:2}" >"$repo/plants/$1.txt"; } # plant NAME LINE...
 
+if part one; then
 run
 is "no folder plants/: it says so and passes" test "$status $(cat "$tmp/out")" = \
   "0 NOTE    no plants in plants/ yet: nothing was planted"
@@ -58,7 +71,6 @@ run
 is "an empty folder plants/: the same" test "$status $(cat "$tmp/out")" = \
   "0 NOTE    no plants in plants/ yet: nothing was planted"
 
-plant() { printf '%s\n' "${@:2}" >"$repo/plants/$1.txt"; } # plant NAME LINE...
 names=() wants=()
 # case_of NAME WANT LINE...: a plant, and what its line must say after "plant NAME: ".
 case_of() {
@@ -139,6 +151,7 @@ case_of no-whole "plants/none.whole is not a file of the source" "$f" 'whole: pl
 
 cp -R "$repo" "$tmp/before"
 run
+cp "$tmp/out" "$tmp/one-at-a-time"
 is "a plant that is not caught ends the whole run with 1" test "$status" = 1
 for i in "${!names[@]}"; do
   want="FAIL    plant ${names[i]}: ${wants[i]}"
@@ -156,6 +169,12 @@ is "all build into one cache of their own" test "$(sort -u "$SEEN" | grep -c "^$
 is "which is removed at the end, with everything else" empty "$tmp/own"
 is "the source is as it was" diff -r "$repo" "$tmp/before"
 is "and so is what its links lead to" test "$(cat "$tmp/outside/far.txt")" = right
+
+# Times and the names of temporary folders differ from run to run. All else must not.
+same() { sed -E 's/[0-9]+\.[0-9]+s/Ns/g; s/plant\.[A-Za-z0-9]{6}/plant.X/g; s#/w[0-9]+/#/wN/#g' "$1"; }
+PLANTS_AT_ONCE=4 run
+is "four at once end as one at a time does" test "$status" = 1
+is "and print the same, line for line" diff <(same "$tmp/one-at-a-time") <(same "$tmp/out")
 
 run not-go # a plant without Go: a second cache would cost this test half a minute
 is "a name runs that plant alone, and ends with 0" test "$status $(cat "$tmp/out")" = "0 ok      plant not-go: caught"
@@ -191,6 +210,10 @@ for signal in INT:130 TERM:143 HUP:129; do
   is "$signal ends it with $want" test "$up $status" = "yes $want"
   is "$signal leaves no temporary folder" empty "$tmp/own"
 done
+fi
+
+# shellcheck source=scripts/plant-test-atonce.sh
+. "$here/plant-test-atonce.sh"
 
 [ "$failed" -eq 0 ] && echo "ok      plants are judged as they should be"
 exit "$failed"

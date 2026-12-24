@@ -7,6 +7,15 @@
 # caught, and the tests would look stronger than they are.
 # Usage: plant.sh [NAME], all plants without it. It ends with 0 when each was caught,
 # with 1 when one was not, and with 2 when it could not run.
+#
+# PLANTS_AT_ONCE, 1 to 16 and 1 without it, is how many workers run plants at once.
+# A worker has its own folder for the copy and temporary files; all share the source
+# and the build cache. Plants with the same run: line make a job, of at most 8, and a
+# free worker takes the next job. The lines are printed in the order of the names.
+# What would go wrong then: a plant of a worker that died could stay unjudged under a
+# green end, so there must be a result for each plant, or the end is 2. And commands
+# that share anything outside their copy, such as a fixed path or port, could disturb
+# each other.
 # What it cannot see: a test that fails now and then can pass for a catch.
 #
 # A plant is these lines, each once:
@@ -35,6 +44,11 @@ die() {
 }
 
 [ $# -le 1 ] || die "usage: plant.sh [NAME]"
+at_once=${PLANTS_AT_ONCE-1}
+case $at_once in
+  [1-9] | 1[0-6]) ;;
+  *) die "PLANTS_AT_ONCE is '$at_once': it must be a whole number from 1 to 16" ;;
+esac
 plants=()
 if [ $# -eq 1 ]; then
   [ -f "plants/$1.txt" ] || die "there is no plant '$1': no file plants/$1.txt"
@@ -55,10 +69,12 @@ if [ ${#plants[@]} -eq 0 ]; then
   exit 0
 fi
 
-# One folder for the copy, the temporary files and Go's build cache, which all plants
-# share. Removed at the end, also after a signal: a build cache is large.
+# One folder for the workers' folders and Go's build cache, which all plants share.
+# Removed at the end, also after a signal: a build cache is large.
 own=$(mktemp -d "${TMPDIR:-/tmp}/plant.XXXXXX")
-trap 'rm -rf "$own"' EXIT
+# shellcheck source=scripts/plant-workers.sh
+. scripts/plant-workers.sh
+trap 'stop; rm -rf "$own"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -71,18 +87,18 @@ git ls-files -z --cached --others --exclude-standard |
 
 # -count=1: a test may start a command. When only that command changes, the go command
 # would show the "ok" it kept. -timeout: a change can make a test run for ever.
-export GOCACHE="$own/cache" TMPDIR="$own/tmp" GOFLAGS="${GOFLAGS:-} -count=1 -timeout=60s"
+export GOCACHE="$own/cache" GOFLAGS="${GOFLAGS:-} -count=1 -timeout=60s"
 unset GOTMPDIR
 
 # A new copy and temporary folder each time, so no change and no file left by a command
 # reaches the next one.
 fresh_copy() {
-  { rm -rf "$own/src" "$own/tmp" && mkdir "$own/src" "$own/tmp" && tar -xf "$own/source.tar" -C "$own/src"; } ||
-    die "making a copy of the source in $own/src"
+  { rm -rf "$mine/src" "$mine/tmp" && mkdir "$mine/src" "$mine/tmp" && tar -xf "$own/source.tar" -C "$mine/src"; } ||
+    die "making a copy of the source in $mine/src"
 }
 
 # try COMMAND: runs it at the top of the copy and keeps what it prints.
-try() { (cd "$own/src" && bash -c "$1") >"$own/out" 2>&1 </dev/null; }
+try() { (cd "$mine/src" && bash -c "$1") >"$mine/out" 2>&1 </dev/null; }
 
 # parse PLANT: sets file, old, new, whole, run and says. On a mistake it sets why.
 parse() {
@@ -139,10 +155,10 @@ inside() {
   esac
   # A link, at the end or on the way, can lead out of the copy.
   while [ "$part" != . ]; do
-    [ ! -L "$own/src/$part" ] || { why="'$1' goes through a link" && return 1; }
+    [ ! -L "$mine/src/$part" ] || { why="'$1' goes through a link" && return 1; }
     part=$(dirname "$part")
   done
-  [ -f "$own/src/$1" ] || { why="$1 is not a file of the source" && return 1; }
+  [ -f "$mine/src/$1" ] || { why="$1 is not a file of the source" && return 1; }
 }
 
 # change: makes the one change of the plant in the copy.
@@ -151,20 +167,20 @@ change() {
   inside "$file" || return 1
   if [ -n "$whole" ]; then
     inside "$whole" || return 1
-    cp "$own/src/$whole" "$own/src/$file" || die "putting $whole in place of $file"
+    cp "$mine/src/$whole" "$mine/src/$file" || die "putting $whole in place of $file"
     return
   fi
   # The x keeps the newlines at the end, which $( ) would drop.
-  content=$(cat "$own/src/$file" && printf x) || die "reading $file"
+  content=$(cat "$mine/src/$file" && printf x) || die "reading $file"
   content=${content%x}
   # $( ) also drops zero bytes, and then more than the one place would change.
-  [ "${#content}" -eq "$(wc -c <"$own/src/$file")" ] ||
+  [ "${#content}" -eq "$(wc -c <"$mine/src/$file")" ] ||
     { why="$file holds a zero byte: a change would not keep it" && return 1; }
   first=${content%%"$old"*} # what is before the first place
   last=${content%"$old"*}   # what is before the last one
   [ "$first" != "$content" ] || { why="the old text is not in $file" && return 1; }
   [ "$first" = "$last" ] || { why="the old text is more than once in $file" && return 1; }
-  printf '%s' "$first$new${content:${#first}+${#old}}" >"$own/src/$file" || die "writing $file"
+  printf '%s' "$first$new${content:${#first}+${#old}}" >"$mine/src/$file" || die "writing $file"
 }
 
 # A command that fails without any change would count as a catch for every plant.
@@ -174,12 +190,12 @@ passes_unchanged() {
   local i result=0
   for ((i = 0; i < ${#tried[@]}; i++)); do
     [ "${tried[i]}" = "$run" ] || continue
-    cp "$own/unchanged-$i" "$own/out"
+    cp "$mine/unchanged-$i" "$mine/out"
     return "${results[i]}"
   done
   fresh_copy
   try "$run" || result=1
-  cp "$own/out" "$own/unchanged-${#tried[@]}"
+  cp "$mine/out" "$mine/unchanged-${#tried[@]}"
   tried+=("$run") results+=("$result")
   return "$result"
 }
@@ -193,9 +209,9 @@ caught() {
   text=$says
   [[ $says != *'FAIL: '* || ${says##*FAIL: } == *' '* ]] || text="$says ("
   passes_unchanged || { why="the command fails already without the change: $run" && return 1; }
-  ! grep -qF -e "$text" "$own/out" || { why="the output without the change already says: $says" && return 1; }
+  ! grep -qF -e "$text" "$mine/out" || { why="the output without the change already says: $says" && return 1; }
   fresh_copy
-  : >"$own/out"
+  : >"$mine/out"
   change || return 1
   # A change that does not compile would fail the command without any test seeing it.
   if [[ $file == *.go ]]; then
@@ -204,22 +220,60 @@ caught() {
       { why="go vet fails: the change does not compile, or vet objects to it" && return 1; }
   fi
   ! try "$run" || { why="the command passes with the change: the mistake was not caught" && return 1; }
-  grep -qF -e "$text" "$own/out" || { why="the command fails, but its output does not say: $says" && return 1; }
+  grep -qF -e "$text" "$mine/out" || { why="the command fails, but its output does not say: $says" && return 1; }
 }
 
-failed=0
-for plant in "${plants[@]}"; do
-  name=${plant#plants/}
+# report PLANT: judges it and prints its line, and what the command said if it failed.
+report() {
+  local name=${1#plants/} ok
   name=${name%.txt}
-  rm -f "$own/out"
-  if caught "$plant"; then
+  rm -f "$mine/out"
+  # Judged before the file is opened: a redirect of "if" holds for its condition too.
+  ok=yes
+  caught "$1" || ok=no
+  if [ $ok = yes ]; then
     echo "ok      plant $name: caught"
   else
-    echo "FAIL    plant $name: $why"
-    [ ! -s "$own/out" ] || tail -n 20 "$own/out" | sed 's/^/        /'
-    failed=$((failed + 1))
-  fi
+    echo "FAIL    plant $name: $why" &&
+      { [ ! -s "$mine/out" ] || tail -n 20 "$mine/out" | sed 's/^/        /'; }
+  fi >"$mine/lines" || die "writing the result of plant $name"
+}
+
+jobs=()
+while IFS= read -r job; do jobs+=("$job"); done < <(jobs_of "${plants[@]}")
+mkdir "$own/results" || die "making the folder $own/results"
+for ((k = 1; k <= at_once; k++)); do
+  # A group of its own for each worker, so that stop reaches all it started. Ctrl-C
+  # then reaches only this script, which stops them. set +m: the sleep below must
+  # stay in our group.
+  set -m
+  work "$k" </dev/null &
+  workers+=($!)
+  set +m
 done
+while [ -n "$(jobs -pr)" ]; do
+  show
+  sleep 0.2
+done
+broken=0
+for pid in "${workers[@]}"; do
+  wait "$pid" || broken=$?
+done
+
+# Count at the end: whatever happened to a worker, each plant has its result or not.
+failed=0 missing=0
+for i in "${!plants[@]}"; do
+  if [ ! -f "$own/results/$i" ]; then
+    echo "plant: no result for ${plants[i]}" >&2
+    missing=$((missing + 1))
+    continue
+  fi
+  [ "$i" -lt "$next" ] || cat "$own/results/$i"
+  read -r verdict _ <"$own/results/$i" || die "reading the result of ${plants[i]}"
+  [ "$verdict" = ok ] || failed=$((failed + 1))
+done
+[ "$missing" -eq 0 ] || die "$missing of ${#plants[@]} plants have no result"
+[ "$broken" -eq 0 ] || die "a worker ended with $broken"
 if [ "$failed" -ne 0 ]; then
   echo "plant: $failed of ${#plants[@]} plants were not caught" >&2
   exit 1
