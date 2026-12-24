@@ -1,0 +1,6 @@
+# Only the number of steps the engine counted is compared.
+file: internal/verdict/steps.go
+old: run.Counted != counted
+new: run.Counted.Steps != counted.Steps
+run: go test ./internal/verdict -run '^TestStepsOfAStep$'
+says: --- FAIL: TestStepsOfAStep

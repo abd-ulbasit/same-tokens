@@ -1,0 +1,10 @@
+# After a push-out only the blocks from the old position on are looked at.
+file: internal/verdict/steps_walk.go
+old:
+|from = 0
+|
+new:
+|from = q.next - q.next%size
+|
+run: go test ./internal/verdict -run '^TestStepsOfAPushOut$'
+says: --- FAIL: TestStepsOfAPushOut

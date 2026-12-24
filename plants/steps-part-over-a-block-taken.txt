@@ -1,0 +1,6 @@
+# A part may go on into the next block.
+file: internal/verdict/steps.go
+old: rows > asked.Positions-position%asked.Positions
+new: rows > 2*asked.Positions-position%asked.Positions
+run: go test ./internal/verdict -run '^TestStepsOfAStep$'
+says: --- FAIL: TestStepsOfAStep

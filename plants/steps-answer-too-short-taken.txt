@@ -1,0 +1,6 @@
+# An answer may have fewer fingerprints than were asked for.
+file: internal/verdict/steps.go
+old: len(answer.Fingerprints) != asked.Lengths[i]
+new: len(answer.Fingerprints) > asked.Lengths[i]
+run: go test ./internal/verdict -run '^TestStepsOfWhatWasAsked$'
+says: --- FAIL: TestStepsOfWhatWasAsked

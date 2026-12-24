@@ -1,0 +1,6 @@
+# The block a question shares is counted again beside the one its owner holds.
+file: internal/verdict/steps_blocks.go
+old: if !own[beginning] {
+new: if !own[beginning] || beginning != "" {
+run: go test ./internal/verdict -run '^TestStepsTakesRandomTrueLogs$' -args -logseed=1
+says: --- FAIL: TestStepsTakesRandomTrueLogs

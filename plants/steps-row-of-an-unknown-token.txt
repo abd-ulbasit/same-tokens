@@ -1,0 +1,6 @@
+# A row may be of a token that is not chosen yet.
+file: internal/verdict/steps_walk.go
+old: position > known-rows {
+new: position > known-rows+1 {
+run: go test ./internal/verdict -run '^TestStepsOfWhereAPartStarts$'
+says: --- FAIL: TestStepsOfWhereAPartStarts

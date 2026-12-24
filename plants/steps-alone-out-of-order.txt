@@ -1,0 +1,6 @@
+# Alone, the questions may be answered in any order.
+file: internal/verdict/steps_walk.go
+old: if earlier.next < earlier.end {
+new: if earlier.next < earlier.end && i < 0 {
+run: go test ./internal/verdict -run '^TestStepsOfARunAlone$'
+says: --- FAIL: TestStepsOfARunAlone
