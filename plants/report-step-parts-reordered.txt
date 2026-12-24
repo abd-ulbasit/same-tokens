@@ -1,0 +1,13 @@
+# The log says position where it means question, and the other way round.
+file: internal/report/file.go
+old:
+|		one, err := json.Marshal(step)
+|
+new:
+|		for j := range step {
+|			step[j][0], step[j][1] = step[j][1], step[j][0]
+|		}
+|		one, err := json.Marshal(step)
+|
+run: go test ./internal/report -run 'TestLayoutTogether$'
+says: --- FAIL: TestLayoutTogether

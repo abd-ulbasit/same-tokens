@@ -13,7 +13,8 @@
 //
 // Ranges and counts are NOT checked here: a last of 0 or below, a first after
 // last, a negative load, a question 0, a negative position or token, token and
-// fingerprint lists of different length, a wrong number of answers. For a run,
+// fingerprint lists of different length, a wrong number of answers, a log of
+// steps or a count that cannot be true, a wrong number of arrivals. For a run,
 // package verdict, which judges, must check them. For an ask, cmd/engine must.
 package report
 
@@ -51,6 +52,23 @@ type Run struct {
 	Load        float64  `json:"load"`         // 1-minute load average, read just before the first question
 	Answers     []Answer `json:"answers"`
 	Values      []Values `json:"values"` // of the watched positions; Every is 1
+
+	// The rest is about answering several requests at once. None of these keys
+	// is written when it is empty, so a file written before stays as it was.
+	Broken   string  `json:"broken,omitempty"`   // "rule 1" when the engine broke that rule on purpose, else ""
+	Together int     `json:"together,omitempty"` // most requests at once; 0: each question alone, with memory of its own
+	Blocks   int     `json:"blocks,omitempty"`   // how many blocks of memory the requests shared, when Together is not 0
+	Counted  Counted `json:"counted,omitzero"`   // what the engine counted itself
+	// Steps is the log: for each step, one entry per request that had rows in it,
+	// as question (from 1), first position (from 0) and number of rows. A step
+	// without entries is one in which nothing was calculated.
+	Steps [][][3]int `json:"steps,omitempty"`
+}
+
+// Counted is how much the engine calculated, by its own count.
+type Counted struct {
+	Steps int `json:"steps"`
+	Rows  int `json:"rows"`
 }
 
 // Ask is what the engine is told: the questions without their answers.
@@ -58,6 +76,9 @@ type Ask struct {
 	Length    int     `json:"length"` // tokens per answer
 	Questions [][]int `json:"questions"`
 	Watch     []Place `json:"watch"` // whose layer values are wanted
+	// Arrives has one entry per question: the step before which it joins the
+	// line of requests, from 0.
+	Arrives []int `json:"arrives,omitempty"`
 }
 
 // Place is one position of one question.
