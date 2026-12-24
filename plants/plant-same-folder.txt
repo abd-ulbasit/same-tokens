@@ -1,0 +1,12 @@
+# All workers write into one folder.
+file: scripts/plant-workers.sh
+old:
+|  local mine="$own/w$1" j i
+|  export TMPDIR="$mine/tmp"
+|  mkdir "$mine"
+new:
+|  local mine="$own/w" j i
+|  export TMPDIR="$mine/tmp"
+|  mkdir -p "$mine"
+run: scripts/plant-test.sh workers
+says: FAIL    each in a copy and a temporary folder of its own

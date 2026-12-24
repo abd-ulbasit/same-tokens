@@ -1,0 +1,6 @@
+# After a signal the folder stays.
+file: scripts/plant.sh
+old: trap 'stop; rm -rf "$own"' EXIT
+new: trap 'stop' EXIT
+run: scripts/plant-test.sh signals
+says: FAIL    INT -: no temporary folder is left

@@ -1,0 +1,6 @@
+# A command that does not heed TERM goes on.
+file: scripts/plant-workers.sh
+old: kill -KILL -- "-$pid"
+new: kill -0 -- "-$pid"
+run: scripts/plant-test.sh signals
+says: FAIL    TERM : nothing goes on running

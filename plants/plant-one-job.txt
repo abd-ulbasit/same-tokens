@@ -1,0 +1,6 @@
+# All plants of one command go to one worker.
+file: scripts/plant-workers.sh
+old: size[last[key]] == 8
+new: size[last[key]] == 80
+run: scripts/plant-test.sh workers
+says: FAIL    plants that share a command go to more than one worker

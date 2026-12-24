@@ -1,0 +1,6 @@
+# Every worker runs every job.
+file: scripts/plant-workers.sh
+old: 2>/dev/null || continue
+new: 2>/dev/null || :
+run: scripts/plant-test.sh workers
+says: FAIL    each plant is run once

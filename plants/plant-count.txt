@@ -1,0 +1,6 @@
+# Only one plant that was not caught is counted.
+file: scripts/plant.sh
+old: [ "$verdict" = ok ] || failed=$((failed + 1))
+new: [ "$verdict" = ok ] || failed=1
+run: scripts/plant-test.sh workers
+says: FAIL    those not caught are counted

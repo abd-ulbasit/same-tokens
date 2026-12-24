@@ -1,0 +1,6 @@
+# A plant that nobody judged does not end the run with 2.
+file: scripts/plant.sh
+old: [ "$missing" -eq 0 ] ||
+new: [ "$missing" -ge 0 ] ||
+run: scripts/plant-test.sh results
+says: FAIL    a plant that no worker takes ends with 2
