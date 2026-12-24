@@ -102,7 +102,7 @@ func TestAFailureThatIsNotATestsIsNotCaught(t *testing.T) {
 		"a full disk": "no space left on device",
 		// The compiler can fail for another reason than the change.
 		"a build that does not name the changed file": "./over_test.go:3:1: syntax error\nFAIL\tsample [build failed]",
-		// Without a line and a column it is not the compiler that speaks.
+		// Without a line it is not the compiler that speaks.
 		"a changed file that cannot be read": "open /tmp/$folder/over.go: no such file\nFAIL\tsample [build failed]",
 		"a compiler that crashed":            "panic: internal error\nFAIL\tsample [build failed]",
 	} {
