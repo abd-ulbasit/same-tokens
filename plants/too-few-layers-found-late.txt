@@ -1,0 +1,6 @@
+# Step: a block with too few layers is found only after writing.
+file: internal/engine/check.go
+old: b.At(m.sizes.Layers-1, 0)
+new: b.At(0, 0)
+run: go test ./internal/engine -run '^TestStepStopsBeforeWritingOnTooFewLayers$'
+says: --- FAIL: TestStepStopsBeforeWritingOnTooFewLayers

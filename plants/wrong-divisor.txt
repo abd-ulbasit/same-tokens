@@ -1,0 +1,6 @@
+# c is divided by the head width, not by its square root.
+file: internal/engine/load.go
+old: float32(math.Sqrt(float64(s.HeadWidth)))
+new: float32(math.Sqrt(float64(s.HeadWidth * s.HeadWidth)))
+run: go test ./internal/engine -run '^TestLayerValues$'
+says: --- FAIL: TestLayerValues

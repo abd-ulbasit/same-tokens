@@ -1,0 +1,6 @@
+# 0.000001 instead of 0.00001 in normalize 1.
+file: internal/engine/step.go
+old: sums.Normalize(w.x[r], l.first, m.sizes.Small,
+new: sums.Normalize(w.x[r], l.first, 1e-6,
+run: go test ./internal/engine -run '^TestLayerValues$'
+says: --- FAIL: TestLayerValues

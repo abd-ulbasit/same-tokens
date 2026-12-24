@@ -1,0 +1,15 @@
+# What attention adds goes to the normalized row, not to x.
+file: internal/engine/step.go
+old:
+|add(w.x, w.added)
+|
+|	// 6.
+new:
+|for r := range rows {
+|		copy(w.x[r], w.normed[r])
+|	}
+|	add(w.x, w.added)
+|
+|	// 6.
+run: go test ./internal/engine -run '^TestLayerValues$'
+says: --- FAIL: TestLayerValues

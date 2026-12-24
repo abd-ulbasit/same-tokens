@@ -1,0 +1,6 @@
+# Load: a file with a tensor nobody asks for is taken.
+file: internal/engine/load.go
+old: if len(found) > 0 {
+new: if len(found) > 1 {
+run: go test ./internal/engine -run '^TestLoadRefuses$'
+says: --- FAIL: TestLoadRefuses

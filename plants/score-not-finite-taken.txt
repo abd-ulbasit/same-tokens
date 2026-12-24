@@ -1,0 +1,6 @@
+# Step: a score that is not a number is handed out.
+file: internal/engine/step.go
+old: token >= 0 {
+new: token >= m.sizes.Vocabulary {
+run: go test ./internal/engine -run '^TestStepRefusesScoresThatAreNotFinite$'
+says: --- FAIL: TestStepRefusesScoresThatAreNotFinite

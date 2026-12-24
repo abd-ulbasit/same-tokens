@@ -1,0 +1,6 @@
+# The queries take the keys in turn, not in groups.
+file: internal/engine/parts.go
+old: k := q / (m.sizes.Queries / m.sizes.Keys)
+new: k := q % m.sizes.Keys
+run: go test ./internal/engine -run '^TestLayerValues$'
+says: --- FAIL: TestLayerValues
