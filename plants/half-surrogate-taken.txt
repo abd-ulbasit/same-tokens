@@ -1,0 +1,5 @@
+file: internal/weights/parts.go
+old: ok && strings.ContainsRune(text, utf8.RuneError) {
+new: ok && strings.ContainsRune(text, utf8.RuneError) && false {
+run: go test ./internal/weights -run '^TestRefused$'
+says: --- FAIL: TestRefused
