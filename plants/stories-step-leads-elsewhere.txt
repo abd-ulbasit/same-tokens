@@ -1,0 +1,6 @@
+# A step the model allows could lead anywhere.
+file: internal/memory/stories_test.go
+old: got != want {
+new: got != want && false {
+run: go test ./internal/memory -run '^TestStoriesRefusesABadMap$'
+says: a step to another state: <nil>

@@ -12,7 +12,9 @@
 // about more of any of these, about the order in which a server picks the steps,
 // or about sums. The longer ways to a state are not walked: two ways that look
 // alike in the columns of the map are taken to leave the same pool behind. The
-// numbers of a block that has no label are not compared.
+// numbers of a block that has no label are not compared. In the model no second
+// block ever has several users, so sharing a second block is not walked here.
+// TestRandomOrders (random_test.go) does that.
 package memory
 
 import (
@@ -169,6 +171,7 @@ func specFiles(t *testing.T) (text string, model []byte) {
 }
 
 func TestStories(t *testing.T) {
+	t.Parallel()
 	text, model := specFiles(t)
 	seen, err := replay(text, model)
 	if err != nil {

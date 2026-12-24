@@ -24,7 +24,7 @@ make specs-write
 ```
 
 Run it after **any** change to `blocks.qnt`, also in a comment, when the change is meant to stay. Until then
-`make specs` fails, and `make check` will fail too once a Go test reads the map. If you only tried something, as in
+`make specs` fails, and so does `make check`, where a Go test reads the map. If you only tried something, as in
 the exercise below, put the model back instead.
 
 ## How to read `blocks.qnt`
