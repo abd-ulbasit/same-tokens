@@ -1,0 +1,26 @@
+The speed of our own engine, 2026-12-24, Apple M1 Pro, SmolLM2-135M in 32-bit, the 16 reference questions, 64 tokens each.
+Engine program sha256 002f57657b3e12a61080e970256a0e556757587cc7c4f1f6efa7a37e906cf801, built from the code of commit 4ade963.
+Tokens a second. An answer: its 64 tokens / the time from the question to the last token. "After the first token": 63 / the rest.
+Numbers are cut off after two places, not rounded up.
+
+run                      threads   load   slowest answer         average   after the first token: average, slowest
+speed-001.json                 1   8.17   12.53 (question 16)      22.27   26.60   22.02
+speed-002.json                 1   9.86   15.98 (question 16)      24.07   29.26   24.83
+speed-003.json                 1   9.53   15.55 (question 16)      25.82   31.13   29.28
+4 threads, whole               4  14.41   12.71 (question 8)       20.83   22.95   13.21
+make engine, whole             1   9.74    8.87 (question 12)      20.54   24.63   11.55
+make engine, pieces of 7       4  11.16   13.87 (question 16)      34.61   40.63   20.31
+
+All 1,024 fingerprints are the same in these six runs.
+
+The first three are the runs of the PRD's speed rule, made by "make engine-speed" one after the other. They are in
+engine-speed/, their starts in engine-speed-starts.txt. What the judge said:
+
+fast enough: decided by speed-001.json, question 16 at 12.53 tokens a second under load 8.17 (limits: 10 tokens a second, load 4);
+all runs: speed-001.json load 8.17, slowest question 16 at 12.53 tokens a second; speed-002.json load 9.86, slowest question 16 at
+15.98 tokens a second; speed-003.json load 9.53, slowest question 16 at 15.55 tokens a second
+
+The other three decide nothing. They are in milestone-2-runs/. "make engine" was not run for speed, and other programs were busy: one
+answer was under 10. The run on 4 threads was made alone under the lock that the owner's projects share, but its load was still 14.41.
+The load of the first three was high too: we waited 15 minutes for a quiet machine and did not get one. A busy machine can only make
+an answer slower, so the rule takes a run that is fast enough at any load.
