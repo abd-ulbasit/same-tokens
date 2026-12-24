@@ -1,0 +1,14 @@
+# The average of the answers decides, so one slow answer is hidden by 15 fast ones.
+file: internal/verdict/speed.go
+old:
+|	for i, a := range run.Answers {
+|		if s := speedTokens / a.Last; question == 0 || s < speed {
+|			question, speed = i+1, s
+|		}
+|	}
+new:
+|	for _, a := range run.Answers {
+|		speed += speedTokens / a.Last / float64(len(run.Answers))
+|	}
+run: go test ./internal/verdict -run '^TestSpeed$'
+says: --- FAIL: TestSpeed

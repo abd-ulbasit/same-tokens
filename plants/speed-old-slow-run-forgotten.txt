@@ -1,0 +1,10 @@
+# Only the last three can stop: a slow run goes away by running again.
+file: internal/verdict/speed.go
+old:
+|	for _, run := range runs {
+|		if _, speed
+new:
+|	for _, run := range runs[len(runs)-runsPerTry:] {
+|		if _, speed
+run: go test ./internal/verdict -run '^TestSpeed$'
+says: --- FAIL: TestSpeed

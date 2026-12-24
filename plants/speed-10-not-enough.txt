@@ -1,0 +1,6 @@
+# Exactly 10 tokens a second reaches the limit: an answer under 10 is slow.
+file: internal/verdict/speed.go
+old: speed < SpeedFloor && run.Load
+new: speed <= SpeedFloor && run.Load
+run: go test ./internal/verdict -run '^TestSpeed$'
+says: --- FAIL: TestSpeed
