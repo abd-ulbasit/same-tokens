@@ -80,16 +80,16 @@ func TestSurvivorsAndTheList(t *testing.T) {
 	}
 }
 
-// fakeGo puts a go command first on the path that fails, as a full disk would,
-// whenever its arguments match the shell pattern.
-func fakeGo(t *testing.T, pattern string) {
+// fakeGo puts a go command first on the path that runs the shell command do
+// whenever its arguments match the shell pattern, and then the real go command.
+func fakeGo(t *testing.T, pattern, do string) {
 	t.Helper()
 	real, err := exec.LookPath("go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	script := "#!/bin/sh\ncase \" $* \" in " + pattern + ") echo 'no space left on device'; exit 1;; esac\n" +
+	script := "#!/bin/sh\ncase \" $* \" in " + pattern + ") " + do + ";; esac\n" +
 		"exec '" + real + "' \"$@\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "go"), []byte(script), 0o700); err != nil {
 		t.Fatal(err)
@@ -98,16 +98,43 @@ func fakeGo(t *testing.T, pattern string) {
 }
 
 func TestAFailureThatIsNotATestsIsNotCaught(t *testing.T) {
-	cases := map[string]struct{ pattern, want string }{
-		"test run": {`*-count=1*-overlay=*`, "no test failed or panicked under \"" + survivor},
-		"compile":  {`*-overlay=*" -c "*`, "does not name the changed file, under \"" + survivor},
-	}
-	for name, c := range cases {
+	for name, printed := range map[string]string{
+		"a full disk": "no space left on device",
+		// The compiler can fail for another reason than the change.
+		"a build that does not name the changed file": "./over_test.go:3:1: syntax error\nFAIL\tsample [build failed]",
+		// Without a line and a column it is not the compiler that speaks.
+		"a changed file that cannot be read": "open /tmp/$folder/over.go: no such file\nFAIL\tsample [build failed]",
+	} {
 		t.Run(name, func(t *testing.T) {
 			sample(t, over, weakTest, "")
-			fakeGo(t, c.pattern)
-			expect(t, c.want)
+			fakeGo(t, "*-overlay=*", `folder=$(printf %s "$*" | sed 's|.*/\(mutate-[0-9]*\)/overlay.json.*|\1|'); printf '%b\n' "`+
+				strings.ReplaceAll(printed, "\n", `\n`)+`"; exit 1`)
+			expect(t, "no test failed or panicked, and the compiler does not point at the change, under \""+survivor)
 		})
+	}
+}
+
+// Each change costs one build and stops at the test that catches it. Two builds and
+// every test for each made the judge's own run too long to finish.
+func TestEachChangeIsRunOnceAndStopsAtTheFirstFailure(t *testing.T) {
+	later := "\nfunc TestLater(t *testing.T) {\n\tif os.Getenv(\"LATER\") != \"\" {\n\t\tos.WriteFile(os.Getenv(\"LATER\"), nil, 0o600)\n\t}\n}\n"
+	strong := strings.Replace(weakTest, "over(1, 5)", "over(1, 5) || !over(5, 5)", 1)
+	strong = strings.Replace(strong, `"testing"`, "(\n\t\"os\"\n\t\"testing\"\n)", 1)
+	sample(t, over, strong+later, "")
+	calls, ran := filepath.Join(t.TempDir(), "calls"), filepath.Join(t.TempDir(), "ran")
+	// LATER is set only for changed code, all of which the test before it catches.
+	fakeGo(t, "*-overlay=*", `echo call >>'`+calls+`'; export LATER='`+ran+`'`)
+	expect(t, "")
+	all, err := packageMutations(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(calls)
+	if n := strings.Count(string(got), "call"); err != nil || n != len(all) {
+		t.Errorf("%d go commands for %d changes, %v", n, len(all), err)
+	}
+	if _, err := os.Stat(ran); !os.IsNotExist(err) {
+		t.Errorf("a test ran after the one that failed (%v)", err)
 	}
 }
 

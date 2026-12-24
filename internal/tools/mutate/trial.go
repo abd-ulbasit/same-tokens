@@ -77,20 +77,9 @@ func try(dir string, m mutation) (verdict, error) {
 	if err := errors.Join(os.WriteFile(changed, m.source, 0o600), os.WriteFile(overlay, replace, 0o600)); err != nil {
 		return noVerdict, fmt.Errorf("writing the change %q: %w", m.key, err)
 	}
-	// Compile first, to tell a change that does not build from one that is caught.
-	output, ok, err := goCommand("test", "-overlay="+overlay, "-vet=off", "-c", "-o", os.DevNull, "./"+filepath.ToSlash(dir))
-	if err != nil {
-		return noVerdict, err
-	}
-	if !ok {
-		// The folder's name is unlike any other, so this is the compiler
-		// pointing at the changed copy.
-		if strings.Contains(output, filepath.Base(temp)+string(filepath.Separator)+filepath.Base(m.path)+":") {
-			return notCompiled, nil
-		}
-		return noVerdict, fmt.Errorf("compiling failed, and the compiler does not name the changed file, under %q:\n%s", m.key, output)
-	}
-	output, ok, err = goCommand(testArgs(dir, "-overlay="+overlay)...)
+	// One build and one run for each change, up to the first test that fails: that
+	// one has caught it.
+	output, ok, err := goCommand(testArgs(dir, "-overlay="+overlay, "-failfast")...)
 	switch {
 	case err != nil:
 		return noVerdict, err
@@ -100,8 +89,18 @@ func try(dir string, m mutation) (verdict, error) {
 		return timedOut, nil
 	case testFailed.MatchString(output):
 		return caught, nil
+	case compilerPointsAt(changed).MatchString(output):
+		return notCompiled, nil
 	}
-	return noVerdict, fmt.Errorf("the tests did not pass, but no test failed or panicked under %q:\n%s", m.key, output)
+	return noVerdict, fmt.Errorf("the tests did not pass, but no test failed or panicked, and the compiler does not point at the change, under %q:\n%s", m.key, output)
+}
+
+// compilerPointsAt finds a line and a column in the changed copy. Its folder's name
+// is unlike any other, so only the compiler can mean it. A file that cannot be read
+// is named without them, and says nothing about the change.
+func compilerPointsAt(changed string) *regexp.Regexp {
+	name := filepath.Join(filepath.Base(filepath.Dir(changed)), filepath.Base(changed))
+	return regexp.MustCompile(regexp.QuoteMeta(name) + `:\d+:\d+: `)
 }
 
 // goCommand runs the go command. An error means that it could not be run at all.
