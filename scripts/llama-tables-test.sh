@@ -20,9 +20,11 @@ cat >"$tmp/tool" <<'TOOL'
 echo "$*" >>"$CALLS"
 if [[ -e $CODES/wait ]]; then # says it is up, waits to be told to end, takes a while; more TERMs change nothing
   lost=${LOST:-0} # so many TERMs are lost before
+  # Ignored before the fork: a sleeper that had to ignore them itself could be hit before it had.
+  trap '' TERM HUP
+  sleep 20 >/dev/null 2>&1 &
   trap '((lost-- > 0)) || { trap "" TERM; kill -9 $!; sleep 1; echo ended >>"$CODES/got"; exit 2; }' TERM
   trap : HUP # as the real tool, it outlives a signal to everything, and so does what it started
-  (trap '' TERM HUP && exec sleep 20) >/dev/null 2>&1 &
   echo $$ >"$CODES/up"
   while kill -0 $! 2>/dev/null; do wait $!; done
   exit 0
@@ -51,9 +53,17 @@ cat >"$tmp/bin/caffeinate" <<'AWAKE'
 #!/bin/sh
 [ -z "$AWAKE" ] || echo "$*" >"$AWAKE"
 AWAKE
+# With $RMHIT, that signal reaches the script and the "rm" of one file at once, as one sent to the group does.
+# With $RMFAIL, the "rm" of one file fails.
+cat >"$tmp/bin/rm" <<'RM'
+#!/bin/sh
+[ -z "$RMHIT" ] || [ $# != 2 ] || kill "-$RMHIT" "$PPID" $$
+[ -z "$RMFAIL" ] || [ $# != 2 ] || exit 1
+exec /bin/rm "$@"
+RM
 chmod +x "$tmp/bin"/*
 export PATH=$tmp/bin:$PATH TOOL=$tmp/tool CALLS=$tmp/calls CODES=$tmp/codes
-unset TRY OS AWAKE BASH_ENV AT SLOW
+unset TRY OS AWAKE BASH_ENV AT SLOW RMHIT RMFAIL
 
 fresh() { # files from "git", no earlier calls, every command ends with 0
   rm -rf "$repo/.cache" "$repo/results" "$CODES" "$CALLS"
@@ -161,6 +171,37 @@ fresh && mkdir -p "$repo/.cache/bin" && cp "$TOOL" "$repo/.cache/bin/sametokens"
   chmod +x "$repo/.cache/bin/sametokens" && touch "$CODES/go" && run tables
 is "a failed build stops with 2, and no older build runs" test "$status $(grep -c . "$CALLS")" = "2 0"
 
+# The larger model: one run, into results/larger on every machine.
+big=$repo/results/larger
+with_larger() {
+  fresh && mkdir -p "$big" "$repo/.cache/logs/q8_0-normal" && touch "$repo/.cache/gguf/large.gguf" &&
+    echo old >"$big/q8_0-normal.json" && echo old >"$big/q8_0-normal.txt" &&
+    echo small >"$repo/.cache/logs/q8_0-normal/server-1.log"
+}
+with_larger && run larger
+is "larger ends with 0" test "$status" = 0
+is "larger is one run, the normal setting at cut 64" asked \
+  "run -o results/larger/q8_0-normal.json -logs $l/larger-q8_0-normal -memory 4096 -length 128 -limit 512 -low-memory 768 -cuts 64 $c/large.gguf $d"
+is "and writes over the old files of results/larger" none_old "$big"/*
+is "and leaves the small model's tables alone" says old "$out/q8_0-normal.txt"
+is "and the logs of its runs" says small "$repo/.cache/logs/q8_0-normal/server-1.log"
+with_larger && rm "$repo/.cache/gguf/large.gguf" && run larger
+is "without large.gguf nothing starts" test "$status $(grep -c . "$CALLS") $(cat "$big/q8_0-normal.txt")" = "2 0 old"
+is "and it says what to run" says "run 'make larger'" "$tmp/out"
+with_larger && rm "$repo/$server" && run larger
+is "without the server it says the same" says "run 'make larger'" "$tmp/out"
+with_larger && run larger f16
+is "larger takes no format" test "$status $(grep -c . "$CALLS") $(cat "$big/q8_0-normal.txt")" = "2 0 old"
+with_larger && echo 1 >"$CODES/q8_0-normal" && run larger
+is "a refused row of the larger model ends with 1" test "$status" = 1
+with_larger && echo 2 >"$CODES/q8_0-normal" && run larger
+is "a failed run of the larger model leaves no old file" test "$status" = 2 -a \
+  ! -e "$big/q8_0-normal.json" -a ! -e "$big/q8_0-normal.txt"
+with_larger && TRY=1 run larger
+is "a trial of the larger model is short" says "-length 16 -limit 512 -low-memory 768 -cuts 8 --" "$CALLS"
+is "and writes under .cache/try" test -f "$repo/.cache/try/larger/q8_0-normal.json"
+is "and touches nothing under results" says old "$big/q8_0-normal.txt"
+
 fresh && rm "$out/q8_0-one.txt" && mkdir "$out/q8_0-one.txt" && run tables
 is "a file that cannot be removed stops with 2" test "$status $(grep -c . "$CALLS")" = "2 0"
 fresh && rm -rf "$repo/.cache/bin" && touch "$repo/.cache/bin" && run tables
@@ -199,9 +240,15 @@ for signal in TERM INT HUP; do
   is "and leaves no table" test ! -e "$out/q8_0-normal.txt"
   LOST=2 signalled $signal group
   is "$signal again and again ends neither of them early" test "$status $alive $(cat "$CODES/got")" = "2 no ended"
+  fresh && echo 2 >"$CODES/q8_0-normal" && RMHIT=$signal run tables
+  is "$signal while a stopped run's table is removed: it is gone, and the exit code is 2" \
+    test "$status" = 2 -a ! -e "$out/q8_0-normal.txt"
 done
 LOST=2 signalled TERM
 is "TERM is sent again until the tool has gone" test "$status $alive $(cat "$CODES/got")" = "2 no ended"
+fresh && echo 2 >"$CODES/q8_0-normal" && RMFAIL=1 run tables
+is "a table that cannot be removed ends with 2, not with the 1 of a refused row" test "$status" = 2
+is "and the message names the file" grep -q "removing results/.*/q8_0-normal.txt failed" "$tmp/out"
 
 # Outside a run of the tool: the script sends itself TERM before the first command that matches $AT, by a
 # trap that bash reads from BASH_ENV, which also notes every start of the tool.
