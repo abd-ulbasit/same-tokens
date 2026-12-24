@@ -31,6 +31,9 @@ const (
 )
 
 func serveAs(kind string) error {
+	if kind == outliving { // its flags are the fake server's, not these
+		return startOutside(os.Args[1], os.Args[2:])
+	}
 	flags := flag.NewFlagSet(kind, flag.ContinueOnError)
 	port := flags.Int("port", 0, "")
 	state := flags.String("state", "", "")

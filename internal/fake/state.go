@@ -56,14 +56,24 @@ func repeatStartMark(folder, own string, afterKill bool) (string, error) {
 	return own, nil
 }
 
-// takeMark says whether a mark was left behind, and removes it.
-func takeMark(folder string) (bool, error) {
+// Answering says whether the server on this state folder is in the middle of an
+// answer, or ended there. cmd/fakeserver asks it for the lie survives.
+func Answering(folder string) (bool, error) {
 	_, err := os.Stat(filepath.Join(folder, markFile))
 	if errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("looking for the mark of an answer in progress: %w", err)
+	}
+	return true, nil
+}
+
+// takeMark says whether a mark was left behind, and removes it.
+func takeMark(folder string) (bool, error) {
+	answering, err := Answering(folder)
+	if err != nil || !answering {
+		return false, err
 	}
 	return true, setMark(folder, false)
 }

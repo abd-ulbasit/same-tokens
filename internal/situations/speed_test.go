@@ -227,9 +227,10 @@ func TestSpeedOfTheHonestFakeHasAPrice(t *testing.T) {
 }
 
 func TestSpeedSeesAHalfSpeedServer(t *testing.T) {
-	got := speedOf(t, "half-speed", 32)
-	for _, i := range []int{1, 2, 5, 6} {
-		atLeast(t, got, i, 2)
+	// Short answers: each call of this server takes 20 or 40 ms.
+	got := speedOf(t, "half-speed", 8)
+	for i, round := range got.Rounds {
+		atLeast(t, got, i, 10*(1+min(1, 512-round.Limit)))
 	}
 	price := priceByCalls(got, func(i int) int { return 1 + min(1, 512-got.Rounds[i].Limit) })
 	if price.Code != judge.Counts || price.Ratio < 1.5 || price.Ratio > 2.7 {
