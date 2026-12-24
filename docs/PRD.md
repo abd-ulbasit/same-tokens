@@ -76,13 +76,14 @@ them, only the summary.
 - Milestone 3: no single engine has all of it, but the four small ones above have most of it together.
 - Milestone 4: no. We found no small CPU engine that serves many requests and also finishes a killed answer.
 
-So **the owner decides before any engine code is written**. There are three ways. (a) Make an exception and build the engine
-anyway, because the reason for it is to learn, as the next lines say. That is what Claude proposes. (b) Skip to the rescue and
+So the owner was asked before any engine code was written, and **the engine gets built**: way (a), by [decision 5](#decisions).
+There were three ways. (a) Make an exception and build the engine
+anyway, because the reason for it is to learn, as the next lines say. That is what Claude proposed. (b) Skip to the rescue and
 build it on one of those engines. The Rust one and invariant have the MIT licence, distributed-llm-inference has Apache-2.0, and
 we found none for the Go one. In the Rust one a random number depends on the ones before it, so a rescue above temperature 0
 needs a change there. (c) Stop after milestone 1, which stands on its own.
 
-So be clear about why we would build this: it is the project where **you learn how a model server works inside**. As
+So be clear about why we build this: it is the project where **you learn how a model server works inside**. As
 something new for others it is the weakest of the three. What we have not found in one place is a single command that puts a
 server through all five situations, for each server whose API and counters it knows, and a readable CPU engine that
 passes all of them.
@@ -189,6 +190,10 @@ Taken by the owner on 2026-12-23.
 2. **The engine is written in Go.** The speed rule above can still change that in milestone 2.
 3. **Stopping after milestone 1 stays possible.** The tool must be worth having without the engine.
 4. **The repository is public from the start,** so that runs on GitHub are free.
+
+Taken on 2026-12-24, when milestone 1 was finished.
+
+5. **We build our own engine, although similar ones exist.** That is way (a) [above](#what-exists-already), an exception to our own stop rule. The owner was shown the three ways, with (a) as Claude's proposal, and said to continue with everything, without naming one of them. Claude chose (a) on that basis. The owner can still change it: only code is written, and milestone 1 stands on its own. Every other stop rule stays as it is.
 
 ## Evidence
 
