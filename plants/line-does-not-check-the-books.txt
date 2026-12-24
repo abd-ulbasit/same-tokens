@@ -1,0 +1,6 @@
+# Wrong books of the blocks are not noticed.
+file: internal/schedule/step.go
+old: if err := l.checkBooks(); err != nil {
+new: if err := error(nil); err != nil {
+run: go test ./internal/schedule -run '^TestErrors$'
+says: --- FAIL: TestErrors

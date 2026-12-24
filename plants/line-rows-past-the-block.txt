@@ -1,0 +1,6 @@
+# A request reads further than the end of its block.
+file: internal/schedule/plan.go
+old: n := min(len(r.known)-r.next, len(r.held.Blocks)*size-r.next)
+new: n := len(r.known) - r.next + 0*size
+run: go test ./internal/schedule -run '^TestExactlyTwoBlocksTwice$'
+says: --- FAIL: TestExactlyTwoBlocksTwice

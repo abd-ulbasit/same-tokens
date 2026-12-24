@@ -1,0 +1,6 @@
+# A request that can never fit is taken into the line.
+file: internal/schedule/line.go
+old: need > l.pool.Blocks()
+new: need > l.pool.Blocks()+1
+run: go test ./internal/schedule -run '^TestAddRefuses$'
+says: --- FAIL: TestAddRefuses

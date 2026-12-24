@@ -1,0 +1,10 @@
+# A part is not cut at the room that the step has left.
+file: internal/schedule/plan.go
+old:
+|n = min(n, left)
+|
+new:
+|n = max(n, 0)
+|
+run: go test ./internal/schedule -run '^TestRowLimit$'
+says: --- FAIL: TestRowLimit

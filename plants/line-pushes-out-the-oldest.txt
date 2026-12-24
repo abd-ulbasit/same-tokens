@@ -1,0 +1,6 @@
+# The oldest loses its blocks, not the last one that runs.
+file: internal/schedule/plan.go
+old: r := l.line[l.running]
+new: r := l.line[0]
+run: go test ./internal/schedule -run '^TestSecondPushesItselfOut$'
+says: --- FAIL: TestSecondPushesItselfOut
