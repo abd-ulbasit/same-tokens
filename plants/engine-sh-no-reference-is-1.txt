@@ -1,0 +1,9 @@
+# A reference that cannot be read is "could not run".
+file: scripts/engine.sh
+old:
+| ||
+|  stop "reading reference/tokens.json failed"
+new:
+|
+run: scripts/engine-test.sh start
+says: FAIL    no reference ends with 2, not 1

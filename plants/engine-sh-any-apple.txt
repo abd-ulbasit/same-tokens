@@ -1,0 +1,6 @@
+# The rule is about one processor.
+file: scripts/engine-speed.sh
+old: [[ $processor == "Apple M1 Pro" ]] ||
+new: [[ $processor == Apple* ]] ||
+run: scripts/engine-speed-test.sh machine
+says: FAIL    another processor is refused

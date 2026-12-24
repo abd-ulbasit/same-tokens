@@ -1,0 +1,6 @@
+# A three is of one program.
+file: scripts/engine-speed.sh
+old: [[ $begun == "$program" ]] ||
+new: true ||
+run: scripts/engine-speed-test.sh cut
+says: FAIL    another program does not finish the three

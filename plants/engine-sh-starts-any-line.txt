@@ -1,0 +1,6 @@
+# Two starts in one line count as one.
+file: scripts/engine-speed.sh
+old: [[ -z $bad ]] ||
+new: true ||
+run: scripts/engine-speed-test.sh starts
+says: FAIL    two starts in one line are refused

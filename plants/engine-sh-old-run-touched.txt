@@ -1,0 +1,6 @@
+# A run that is there never changes.
+file: scripts/engine-speed.sh
+old: mkdir -p "$folder" || stop "making $folder failed"
+new: mkdir -p "$folder"; [[ ! -f $folder/speed-001.json ]] || echo >>"$folder/speed-001.json"
+run: scripts/engine-speed-test.sh rule
+says: FAIL    and changes no run that was there

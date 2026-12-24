@@ -1,0 +1,6 @@
+# A run that was taken away is not made again.
+file: scripts/engine-speed.sh
+old: [[ -f $name ]] || stop
+new: true || stop
+run: scripts/engine-speed-test.sh folder
+says: FAIL    a run taken out of the middle is not filled in

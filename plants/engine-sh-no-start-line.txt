@@ -1,0 +1,6 @@
+# A run is noted before it starts.
+file: scripts/engine-speed.sh
+old: >>"$starts" ||
+new: >/dev/null ||
+run: scripts/engine-speed-test.sh rule
+says: FAIL    a line for each start, with time, number, load, processor and the program's sha256

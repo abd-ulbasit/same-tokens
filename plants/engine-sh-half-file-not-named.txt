@@ -1,0 +1,6 @@
+# A half-written file is said to be one.
+file: scripts/engine-speed.sh
+old: [[ ! -e $left ]] || stop
+new: true || stop
+run: scripts/engine-speed-test.sh folder
+says: FAIL    a half-written file is named for what it is

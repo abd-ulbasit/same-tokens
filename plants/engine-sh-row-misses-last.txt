@@ -1,0 +1,6 @@
+# The last run of a three counts too.
+file: scripts/engine-speed.sh
+old: for ((i = $1 - 2; i <= $1; i++)); do
+new: for ((i = $1 - 2; i < $1; i++)); do
+run: scripts/engine-speed-test.sh stopped
+says: FAIL    a stop in the last run of a three breaks the row too

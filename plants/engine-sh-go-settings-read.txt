@@ -1,0 +1,6 @@
+# Go reads no settings file and uses no C.
+file: scripts/engine.sh
+old: export GOENV=off CGO_ENABLED=0
+new: :
+run: scripts/engine-test.sh runs
+says: FAIL    go is told to read no settings file and to use no C

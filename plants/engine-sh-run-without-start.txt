@@ -1,0 +1,6 @@
+# Every run was started.
+file: scripts/engine-speed.sh
+old: grep -q " run $number " "$starts" 2>/dev/null ||
+new: true ||
+run: scripts/engine-speed-test.sh starts
+says: FAIL    a run whose start is lost is refused

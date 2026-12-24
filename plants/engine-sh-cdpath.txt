@@ -1,0 +1,6 @@
+# CDPATH can send cd to another folder.
+file: scripts/engine.sh
+old: CDPATH='' cd
+new: cd
+run: scripts/engine-test.sh runs
+says: FAIL    CDPATH does not lead it to another folder

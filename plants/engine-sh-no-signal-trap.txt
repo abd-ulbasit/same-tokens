@@ -1,0 +1,6 @@
+# A stopped run ends with 2.
+file: scripts/engine.sh
+old: trap 'exit 2' INT TERM HUP
+new: :
+run: scripts/engine-speed-test.sh held
+says: FAIL    a run that is stopped ends with 2
