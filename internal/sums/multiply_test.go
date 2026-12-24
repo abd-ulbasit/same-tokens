@@ -28,8 +28,8 @@ func TestMultiply(t *testing.T) {
 // Every output number is the Dot of one row of the weights and one row of the input,
 // to the bit, whatever the number of rows and of threads.
 //
-// It cannot tell whether the other threads ever started: if Multiply did all the
-// work in the caller, every number would be the same and only the speed would suffer.
+// It cannot tell whether the other threads ever started, as every number would be
+// the same without them. TestMultiplyStartsThreads does that.
 func TestMultiplySameBits(t *testing.T) {
 	r := random(t)
 	const width = 64

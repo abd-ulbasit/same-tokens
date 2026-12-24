@@ -46,7 +46,7 @@ type Answer struct {
 // Run is one run of the engine over all questions.
 type Run struct {
 	SHA256      string   `json:"sha256"`       // of the model file that was loaded
-	Threads     int      `json:"threads"`      // most threads that worked at once, counted
+	Threads     int      `json:"threads"`      // the number of threads Step was given
 	LargestStep int      `json:"largest_step"` // most rows in one Step, counted
 	Load        float64  `json:"load"`         // 1-minute load average, read just before the first question
 	Answers     []Answer `json:"answers"`

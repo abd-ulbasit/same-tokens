@@ -1,0 +1,6 @@
+# The sine is taken from the cosine in one step. Go joins this on arm64 alone.
+file: internal/sums/parts.go
+old: float32(b*sin[i])
+new: b*sin[i]
+run: scripts/check-joined.sh
+says: arm64: FMSUBS in internal/sums at internal/sums/parts.go

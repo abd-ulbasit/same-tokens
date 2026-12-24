@@ -1,0 +1,16 @@
+# With two rows or more in a step, the eight totals of a sum are joined as
+# neighbours. One row is calculated as before.
+file: internal/sums/multiply.go
+old: out[r][i] = Dot(row, in[r])
+new:
+|if len(in) == 1 {
+|						out[r][i] = Dot(row, in[r])
+|						continue
+|					}
+|					var s [8]float32
+|					for k, w := range row {
+|						s[k%8] += float32(w * in[r][k])
+|					}
+|					out[r][i] = ((s[0] + s[1]) + (s[2] + s[3])) + ((s[4] + s[5]) + (s[6] + s[7]))
+run: go test ./internal/engine -run '^TestRandomGroups$'
+says: --- FAIL: TestRandomGroups

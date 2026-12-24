@@ -1,0 +1,6 @@
+# The command: the load is read and dropped, and the file says 0.
+file: cmd/engine/run.go
+old: if r.Load, err = o.load()
+new: if _, err = o.load()
+run: go test ./cmd/engine -run '^TestLoadIsReadBeforeTheFirstQuestion$'
+says: --- FAIL: TestLoadIsReadBeforeTheFirstQuestion

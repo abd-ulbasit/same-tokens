@@ -1,0 +1,11 @@
+# The scores go out in the order of the rows that ask, not to the row that asked.
+file: internal/engine/step.go
+old:
+|scores[r] = make([]float32, m.sizes.Vocabulary)
+|			in, out = append(in, w.normed[r]), append(out, scores[r])
+new:
+|at := len(in)
+|			scores[at] = make([]float32, m.sizes.Vocabulary)
+|			in, out = append(in, w.normed[r]), append(out, scores[at])
+run: go test ./internal/engine -run '^TestRandomGroups$'
+says: --- FAIL: TestRandomGroups
