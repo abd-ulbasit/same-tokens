@@ -186,9 +186,13 @@ func (w *watcher) step() {
 }
 
 // whoRuns: no more run than are in the line or may run at once, one that does
-// not run holds nothing, and nobody is further than its blocks reach.
+// not run holds nothing, and nobody is further than its blocks reach. Also: the
+// step had no more rows than the limit.
 func (w *watcher) whoRuns() {
 	l := w.line
+	if limit := w.round.settings.Rows; limit > 0 && len(w.rows) > limit {
+		w.t.Fatalf("%s: %d rows in one step, want at most %d", w.where, len(w.rows), limit)
+	}
 	if l.running > len(l.line) || l.running > w.round.settings.Together {
 		w.t.Fatalf("%s: %d requests run, of %d in the line and %d at once",
 			w.where, l.running, len(l.line), w.round.settings.Together)
@@ -259,7 +263,7 @@ func (w *watcher) parts(b before, parts []Part) {
 		w.t.Fatalf("%s: the line says it calculated %v, the engine took %v", w.where, entry, rows)
 	}
 	for _, r := range w.line.line[:w.line.running] {
-		if !has[r.ID] && sum < w.round.settings.Rows {
+		if limit := w.round.settings.Rows; !has[r.ID] && (limit == 0 || sum < limit) {
 			w.got.waits++
 		}
 	}

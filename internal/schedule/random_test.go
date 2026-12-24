@@ -16,10 +16,16 @@ package schedule
 // What it does not show: anything about the real model, or about another type
 // of processor. It tries the orders it drew, not every order. The judge's counts
 // are compared, the judge itself is not tested here. It does not try requests
-// that are refused, or a step with no limit of rows (TestSomeRandomLines and the
-// lines by hand do).
+// that are refused: the lines by hand do.
+//
+// Both sides, alone and the line, calculate with engine.Step, the sums, the
+// memory blocks and answer's choice of token and fingerprint. A mistake in one
+// of those is on both sides and is not seen here. The engine is held against the
+// outside reference by TestLayerValues in internal/engine; the blocks and the
+// choice have the tests of internal/memory and internal/answer.
 
 import (
+	"flag"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -30,17 +36,22 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/verdict"
 )
 
+var seed = flag.Uint64("schedule-seed", 0, "the seed of the random lines, 0 for a new one")
+
 // The numbers of the note on J6 in docs/milestones/3-interfaces.md.
 const (
-	rounds       = 50
-	longestAsked = 64
-	longestReply = 20
-	lastArrival  = 29
-	mostTogether = 8
-	mostRows     = 40
-	mostThreads  = 4
-	earlyTokens  = 20 // the one changed token is among so many of the first
-	continued    = 4  // one question in so many goes on where another one's answer did
+	rounds          = 50
+	mostRounds      = 200
+	countRounds     = 5
+	mostCountRounds = 50
+	longestAsked    = 64
+	longestReply    = 20
+	lastArrival     = 29
+	mostTogether    = 8
+	mostRows        = 40
+	mostThreads     = 4
+	earlyTokens     = 20 // the one changed token is among so many of the first
+	continued       = 4  // one question in so many goes on where another one's answer did
 )
 
 type round struct {
@@ -58,7 +69,8 @@ func randomRound(t *testing.T, m *engine.Model, rng *rand.Rand) round {
 		common[i] = rng.IntN(engine.Tiny.Vocabulary)
 	}
 	largest, all := 0, 0
-	for id := 1; id <= 2+rng.IntN(7); id++ {
+	requests := 2 + rng.IntN(7) // drawn once: 2 to 8, each as often
+	for id := 1; id <= requests; id++ {
 		q := Request{ID: id, Question: randomQuestion(rng, common, r.positions), Length: 1 + rng.IntN(longestReply)}
 		if id > 1 && rng.IntN(continued) == 0 {
 			q.Question = goingOn(rng, r)
@@ -73,7 +85,7 @@ func randomRound(t *testing.T, m *engine.Model, rng *rand.Rand) round {
 	// with a draw that is even over the whole range, a run of all rounds could see
 	// no push-out in an answer, and fail though nothing is wrong.
 	r.blocks = largest + rng.IntN((all-largest)/(1+rng.IntN(4))+1)
-	r.settings = Settings{Together: 1 + rng.IntN(mostTogether), Rows: 1 + rng.IntN(mostRows),
+	r.settings = Settings{Together: 1 + rng.IntN(mostTogether), Rows: rng.IntN(mostRows + 1), // 0: no limit
 		Threads: 1 + rng.IntN(mostThreads)}
 	return r
 }
@@ -126,11 +138,19 @@ func seededRounds(t *testing.T) (*rand.Rand, uint64) {
 	return rand.New(rand.NewPCG(s, 0)), s
 }
 
+// A test that fails now and then without a mistake is a bug. A seed can draw
+// rounds in which something this test wants to see never happens, so after the
+// rounds of the design it goes on until it has seen all of it. Every round is
+// compared in full, so more rounds never hide a failure. With the draw of the
+// block limit above, the worst chance that 200 rounds still miss one thing was
+// worked out in review as 2e-25; 50 rounds of TestCountsAreTrue, for its one
+// thing, replace 5 that missed it about once in 1,100 runs.
 func TestRandomLine(t *testing.T) {
 	rng, s := seededRounds(t)
 	m := tiny(t)
 	var total happened
-	for n := range rounds {
+	n := 0
+	for ; n < rounds || (n < mostRounds && len(total.missing()) > 0); n++ {
 		r := randomRound(t, m, rng)
 		where := fmt.Sprintf("seed %d, round %d (%d blocks of %d, %+v)", s, n, r.blocks, r.positions, r.settings)
 		got := play(t, m, r, where)
@@ -138,19 +158,27 @@ func TestRandomLine(t *testing.T) {
 		judged(t, r, got, where)
 		total.add(got.happened)
 	}
-	t.Logf("%+v", total)
+	t.Logf("%d rounds: %+v", n, total)
+	for _, what := range total.missing() {
+		t.Errorf("seed %d: in %d rounds there was no %s: too little was tested", s, n, what)
+	}
+}
+
+// missing names what has to happen in a run of TestRandomLine and has not.
+func (h happened) missing() (out []string) {
 	for _, seen := range []struct {
 		times int
 		what  string
 	}{
-		{total.pushedInAnswer, "push-out in an answer"}, {total.shared, "shared block"},
-		{total.waits, "wait for a block that another fills"}, {total.cut, "part cut by the row limit"},
-		{total.sharedAfterPush, "block shared after a push-out"},
+		{h.pushedInAnswer, "push-out in an answer"}, {h.shared, "shared block"},
+		{h.waits, "wait for a block that another fills"}, {h.cut, "part cut by the row limit"},
+		{h.sharedAfterPush, "block shared after a push-out"},
 	} {
 		if seen.times == 0 {
-			t.Errorf("seed %d: in %d rounds there was no %s: too little was tested", s, rounds, seen.what)
+			out = append(out, seen.what)
 		}
 	}
+	return out
 }
 
 func sameAsAlone(t *testing.T, r round, got played, where string) {
@@ -201,7 +229,8 @@ func TestCountsAreTrue(t *testing.T) {
 	rng, s := seededRounds(t)
 	m := tiny(t)
 	several := 0
-	for n := range 5 {
+	// Also here more rounds until there was what the test is about.
+	for n := 0; n < countRounds || (n < mostCountRounds && several == 0); n++ {
 		where := fmt.Sprintf("seed %d, round %d", s, n)
 		got := play(t, m, randomRound(t, m, rng), where)
 		var want report.Counted
