@@ -43,6 +43,10 @@ func TestSpeed(t *testing.T) {
 		{"four runs", folder(t, 1, 6, 6, 6, 9), 1, []string{
 			"too slow: stop: decided by speed-004.json, question 16 at 7.11 tokens a second under load 1 (limits: 10 tokens a second, load 4); all runs: speed-001.json load 1, "}},
 		{"busy", folder(t, 4, 7, 6, 6), 1, []string{"too busy to say: take all three again: ", "load 4, slowest question 16 at 9.14 "}},
+		// Each run has a load of its own, and the line gives that of the one that
+		// decided, which is not the last.
+		{"mixed loads", loads(t, folder(t, 1, 6, 9, 6), 0.5, 2.5, 9), 1, []string{
+			"decided by speed-002.json, question 16 at 7.11 tokens a second under load 2.5 (", "speed-003.json load 9, "}},
 		// The old run stays and keeps deciding: deleting it is the way to cheat.
 		{"an old slow run", folder(t, 1, 7, 6, 6, 6, 6, 6), 1, []string{"too slow: stop: ", "speed-001.json load 1, slowest question 16 at 9.14 "}},
 	} {
@@ -56,6 +60,21 @@ func TestSpeed(t *testing.T) {
 			}
 		}
 	}
+}
+
+// loads gives the runs of a folder other loads, the oldest first.
+func loads(t *testing.T, dir string, each ...float64) string {
+	t.Helper()
+	for i, load := range each {
+		path := filepath.Join(dir, verdict.SpeedFile(i))
+		run, err := readRun(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run.Load = load
+		save(t, path, run)
+	}
+	return dir
 }
 
 // Every one of these folders holds only fast runs, or hides a slow one.

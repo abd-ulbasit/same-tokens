@@ -46,11 +46,12 @@ const (
 func SpeedFile(i int) string { return fmt.Sprintf("speed-%03d.json", i+1) }
 
 // Speed judges every run there is, the oldest first, so runs[i] is SpeedFile(i).
-// A slow answer on a quiet machine decides for good, however old: a busy machine
-// can only make an answer slower, and it does not wait for the runs to be whole
-// threes: a try that was cut short must not hide it. A pass needs whole threes
-// and looks at the last three alone. The reference is here so that a fast engine with wrong answers, or a run of
-// another model, is not "fast enough".
+// A slow answer on a quiet machine decides for good, however old the run is: a
+// busy machine can only make an answer slower. Such a run also decides when the
+// runs are no whole threes, so that a try that was cut short cannot hide it. A
+// pass needs whole threes and looks at the last three alone. The reference is
+// here so that a fast engine with wrong answers, or a run of another model, is
+// not "fast enough".
 func Speed(want Reference, runs []report.Run) (Decision, error) {
 	if err := speedReference(want); err != nil {
 		return "", err
