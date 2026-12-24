@@ -1,0 +1,6 @@
+# The first value with other bits, not the last one.
+file: internal/verdict/processors.go
+old: err != nil && first == ""
+new: err != nil
+run: go test ./internal/verdict -run TestProcessorsNames
+says: --- FAIL: TestProcessorsNamesTheFirstLayerValue

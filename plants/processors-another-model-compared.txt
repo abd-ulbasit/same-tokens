@@ -1,0 +1,6 @@
+# Kept bits of one model say nothing about another.
+file: internal/verdict/processors.go
+old: if kept.SHA256 != run.SHA256 {
+new: if false {
+run: go test ./internal/verdict -run TestProcessorsRefuses
+says: --- FAIL: TestProcessorsRefuses

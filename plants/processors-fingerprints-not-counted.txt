@@ -1,0 +1,6 @@
+# A changed sum that moves no token must still be seen.
+file: internal/verdict/processors.go
+old: differ.Fingerprints++
+new: _ = f
+run: go test ./internal/verdict -run TestProcessorsCounts
+says: --- FAIL: TestProcessorsCounts

@@ -78,7 +78,7 @@ reference-write: ## on purpose only: replace reference/tokens.json, values.json 
 # Our engine with the real model: scripts/engine.sh.
 .PHONY: check-engine engine engine-speed
 
-engine: ## our engine answers the 16 questions two ways, then the judge (needs make reference)
+engine: ## our engine answers the 16 questions two ways, the judge, then the kept fingerprints (needs make reference)
 	scripts/engine.sh check
 
 engine-speed: ## three more speed runs, kept for good, then the PRD's rule; leave the machine alone

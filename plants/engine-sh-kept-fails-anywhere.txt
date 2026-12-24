@@ -1,0 +1,6 @@
+# Elsewhere other bits are a result.
+file: scripts/engine.sh
+old: $machine != "Darwin arm64"
+new: -z x
+run: scripts/engine-test.sh kept
+says: FAIL    and do not fail

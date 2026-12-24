@@ -41,6 +41,11 @@ cat >"$tmp/bin/nproc" <<'NPROC'
 #!/bin/sh
 echo "${PROCESSORS:-8}"
 NPROC
+# A Mac with an Apple chip, unless $MACHINE says another or "fail".
+cat >"$tmp/bin/uname" <<'UNAME'
+#!/bin/sh
+[ "$*" = -sm ] && [ "${MACHINE-}" != fail ] && echo "${MACHINE-Darwin arm64}"
+UNAME
 cat >"$tmp/bin/sysctl" <<'SYSCTL'
 #!/bin/sh
 [ "$*" = "-n machdep.cpu.brand_string" ] && [ "${PROCESSOR-}" != fail ] && echo "${PROCESSOR-Apple M1 Pro}"
@@ -51,7 +56,7 @@ printf 'System-wide power settings:\n lowpowermode         %s\n sleep           
 PMSET
 chmod +x "$tmp/bin"/*
 export PATH=$tmp/bin:$PATH CALLS=$tmp/calls CODES=$tmp/codes STUB
-unset CDPATH PROCESSOR PROCESSORS LOWPOWER LAST
+unset CDPATH PROCESSOR PROCESSORS LOWPOWER LAST MACHINE
 
 # judge FOLDER: the real judge, which ends with 3 for a verdict when $CODES/crash is there.
 judge() {
