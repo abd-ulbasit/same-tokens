@@ -20,11 +20,12 @@ model, on an Apple M1 Pro. The numbers come from [these](results/mac/q8_0-normal
 | Cut off after 32, 64 or 96 tokens, the rest asked as a new request | **8, 8 and 3 of 48** | 0, 0 and 0 of 48 |
 | The server killed after 32, 64 or 96 tokens, the rest asked of a new server | **8, 8 and 3 of 48** | 0, 0 and 0 of 48 |
 
-- **The kill is not to blame.** The same answers change when nothing is killed. What matters is that the new request reads
-  the first part again in one go.
+- **The kill is not to blame.** The same answers change when nothing is killed. Read one token at a time, the same new
+  requests changed nothing. So what matters here is reading the first part again in one go.
 - **Safety has a price.** One token at a time changed nothing, but with eight people asking the normal setting was 3.79 times
   as fast (3.61 to 4.28, on a Mac that was [not idle](results/README.md)).
-- With a 16-bit file nothing changed in these situations. "0 of 48" does not mean "never".
+- With a 16-bit file nothing changed in these tables. In [early runs](docs/evidence/README.md) with other questions, 1 of 48
+  sometimes did. "0 of 48" does not mean "never".
 
 Another processor and a larger model have tables of their own in [results/](results/README.md). All of this is about these
 situations, these models and these types of processor.
@@ -37,7 +38,7 @@ says it works on eight requests but takes them one by one gets no result for "to
 ## Measure it yourself
 
 You need an Apple silicon Mac or x86-64 Linux, with `make`, `git`, `curl`, [Go](https://go.dev/dl/) 1.26 and
-[uv](https://docs.astral.sh/uv/). Run these from this folder, in this order:
+[uv](https://docs.astral.sh/uv/). On Linux also a C compiler, for Go's race detector. Run these from this folder, in this order:
 
 ```bash
 make check     # lint and tests, no model
@@ -49,7 +50,8 @@ make gate      # are the results complete, and the ones milestone 1 asks for?
 
 Your numbers replace those in `results/mac` or `results/runner`; `git diff --stat` shows the files, `git checkout results`
 brings ours back. A row that says `REFUSED` has its reason below it, and the command ends with an error. Leave the
-lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all on GitHub's machine.
+lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all
+on GitHub's machine.
 
 For another llama.cpp server, the command itself (`.cache/bin/sametokens`, built by `make tables`) takes the server's
 command after `--`:
@@ -59,8 +61,11 @@ command after `--`:
   llama-server -lv 4 -m model.gguf -np 8 -kvu --metrics --port '{port}' -c '{memory}' -ub '{limit}'
 ```
 
-It fills in the port, the memory and the largest step itself. The questions are token numbers of SmolLM2, so for another
-model give a file of its own with `-questions`.
+It fills in the words in braces. `-limit` is the most tokens calculated at once. `-memory` and `-low-memory` are in tokens;
+the low one must be too small for eight answers. llama.cpp must be from 2026-12-18 or later: older ones lack a counter,
+and rows are refused. This uses the graphics chip if there is one; add `--device none -ngl 0` for the processor alone.
+The questions are token numbers of SmolLM2. For another model, give a file in the form of `questions/48.json` with
+`-questions`.
 
 ## Everything else
 

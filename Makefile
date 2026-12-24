@@ -71,6 +71,6 @@ tables: ## make the four tables with llama.cpp, in results/mac or results/runner
 speed: ## measure the price of one token per step; run nothing else (needs make models)
 	scripts/llama-tables.sh speed
 
-larger: ## fetch SmolLM2-1.7B (3.4 GB) and make its table in results/larger, about 80 minutes on the runner
+larger: ## fetch SmolLM2-1.7B (3.4 GB) and make its table in results/larger, about 30 minutes on the runner
 	scripts/get-llama.sh larger
 	scripts/llama-tables.sh larger
