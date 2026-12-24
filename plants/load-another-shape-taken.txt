@@ -1,0 +1,6 @@
+# Load: only the number of dimensions of a shape is compared.
+file: internal/engine/load.go
+old: if !slices.Equal(got.Shape, want.shape) {
+new: if !slices.EqualFunc(got.Shape, want.shape, func(a, b int) bool { return true }) {
+run: go test ./internal/engine -run '^TestLoadRefuses$'
+says: --- FAIL: TestLoadRefuses

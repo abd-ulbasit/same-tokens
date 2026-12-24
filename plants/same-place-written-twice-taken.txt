@@ -1,0 +1,6 @@
+# Step: two rows that write the same place are taken.
+file: internal/engine/check.go
+old: if other, ok := taken[writes]; ok {
+new: if other, ok := taken[writes]; ok && other > r {
+run: go test ./internal/engine -run '^TestStepRefuses$'
+says: --- FAIL: TestStepRefuses

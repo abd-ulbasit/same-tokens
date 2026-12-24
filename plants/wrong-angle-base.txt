@@ -1,0 +1,6 @@
+# Queries and keys are turned by angles from base 10,000.
+file: internal/engine/load.go
+old: s.HeadWidth/2, s.AngleBase)
+new: s.HeadWidth/2, 10000)
+run: go test ./internal/engine -run '^TestLayerValues$'
+says: --- FAIL: TestLayerValues

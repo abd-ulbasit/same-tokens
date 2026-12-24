@@ -1,0 +1,6 @@
+# Every position one too high. Only the stored key at position 0 shows it.
+file: internal/engine/parts.go
+old: from, to := position*(head/2), (position+1)*(head/2)
+new: from, to := (position+1)*(head/2), (position+2)*(head/2)
+run: go test ./internal/engine -run '^TestKeyAtPositionZeroIsNotTurned$'
+says: --- FAIL: TestKeyAtPositionZeroIsNotTurned

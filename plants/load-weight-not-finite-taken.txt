@@ -1,0 +1,6 @@
+# Load: infinity is taken, only NaN is refused.
+file: internal/engine/load.go
+old: return x-x != 0 })
+new: return x != x })
+run: go test ./internal/engine -run '^TestLoadRefuses$'
+says: --- FAIL: TestLoadRefuses

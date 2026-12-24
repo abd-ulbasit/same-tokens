@@ -1,0 +1,6 @@
+# A query also reads the position after its own.
+file: internal/engine/parts.go
+old: shares := make([]float32, row.Position+1)
+new: shares := make([]float32, row.Position+2)
+run: go test ./internal/engine -run '^TestLayerValues$'
+says: --- FAIL: TestLayerValues

@@ -1,0 +1,6 @@
+# Step: a row that lists one block twice is taken.
+file: internal/engine/check.go
+old: first < i {
+new: first < 0 {
+run: go test ./internal/engine -run '^TestStepRefuses$'
+says: --- FAIL: TestStepRefuses
