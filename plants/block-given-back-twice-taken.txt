@@ -1,0 +1,5 @@
+file: internal/memory/memory.go
+old: case !b.out:
+new: case false:
+run: go test ./internal/memory -run '^TestGiveRefusesMistakes$'
+says: --- FAIL: TestGiveRefusesMistakes

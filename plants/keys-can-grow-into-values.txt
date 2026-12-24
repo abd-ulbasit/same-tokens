@@ -1,0 +1,5 @@
+file: internal/memory/memory.go
+old: b.numbers[start:middle:middle]
+new: b.numbers[start:middle]
+run: go test ./internal/memory -run '^TestAppendStaysOutOfTheNeighbour$'
+says: --- FAIL: TestAppendStaysOutOfTheNeighbour

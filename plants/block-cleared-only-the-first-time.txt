@@ -1,0 +1,13 @@
+# Old numbers in a block made a wrong engine right by luck.
+file: internal/memory/memory.go
+old:
+|	b.out = true
+|	// Also after Give has done it: somebody may have written to the block since.
+|	b.spoil()
+new:
+|	b.out = true
+|	if b.numbers[0] == 0 {
+|		b.spoil()
+|	}
+run: go test ./internal/memory -run '^TestTakeGivesOnlyNaNOnReuse$'
+says: --- FAIL: TestTakeGivesOnlyNaNOnReuse

@@ -1,0 +1,5 @@
+file: internal/memory/memory.go
+old: position%b.positions) * 2 * b.width
+new: position%b.positions) * b.width
+run: go test ./internal/memory -run '^TestEveryRowHasItsOwnPlace$'
+says: --- FAIL: TestEveryRowHasItsOwnPlace
