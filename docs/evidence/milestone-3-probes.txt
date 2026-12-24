@@ -1,0 +1,112 @@
+OWNER: write your prediction for milestone 3 into docs/NOTEBOOK.md before you read this.
+
+Throwaway tries for the design of milestone 3, 2026-12-24, M1 Pro, Go 1.26.2, GOMAXPROCS=2, load 11 to 45. Not results.
+Parts 1 to 6 come from the first design, where blocks were made when they were needed. Parts 7 to 10 came after the second
+designer's review, with all blocks made at the start. "shared" in parts 3 to 5 counts blocks that were found again too.
+
+1. THE MAP OF THE MODEL (quint 0.35.0, TLC from Apalache 0.62.4)
+quint run --mbt, 200 random stories of 40 steps: 5.3 s, 6.3 MB of ITF JSON
+quint compile to TLA+: 10 s.  TLC -dump dot,actionlabels: 138634 states generated, 13908 distinct, depth 19, 8 s, 26 MB
+as text, one state a line: 1.6 MB, 64713 steps. Made twice: the same bytes
+
+2. EVERY STORY AGAINST A THROWAWAY memory PACKAGE
+13908 states, 64713 stories, longest 18+1, 243375 refusals, 0 failures: 0.57 s, with -race 5.3 s
+planted mistake                                    stories                               random line, 120 or 300 rounds
+Share leaves it on the free list (still_free)      10632 failures                        caught by the books
+Share of a block being filled (too_early)          6066, all of them refusals            not seen (the scheduler waits by itself)
+Stop keeps the label (keeps_label)                 28701                                 not seen
+Take does not clear                                56844                                 not seen
+Take gives a label twice                           17442                                 not seen
+Stop frees a block that has users                  15960                                 caught by the books
+only the last block's tokens compared              48441                                 caught
+the scheduler does not wait                        not seen                              caught
+a label also when the last known token is in it    not seen                              caught
+a label for a block that is not full               not seen                              caught
+the oldest pushed out                              not seen                              caught
+a pushed request does not go back to 0             not seen                              caught
+one pushed itself out, the loop goes on            not seen                              caught
+nobody is pushed out                               not seen                              caught
+a finished request keeps its blocks                not seen                              caught by the books
+Fill before Step                                   not seen                              caught by the books
+start as soon as one block is free                 not seen                              not seen: slower, not wrong
+
+3. RANDOM LINE, tiny model, 1000 rounds each, 0 different
+seed 1  steps 56131 rows 150309 shared 16310 pushed 658 (300 in an answer) waits 3448   33 s
+seed 2  steps 58487 rows 149000 shared 17579 pushed 632 (317) waits 3883                28 s
+seed 3  steps 59970 rows 151359 shared 18264 pushed 673 (345) waits 3655                20 s
+100 rounds with -race: 40 s
+
+4. HOW MANY BLOCKS (tiny model, the 32 questions, 8 at once, 32 rows, one every second step)
+blocks  steps  rows  requests per step  shared  pushed out (in an answer)      started as soon as one block is free: pushed out
+16      719    3655  3.0                107     38 (32)
+20      545    3642  3.9                108     32 (29)                        267
+24      466    3542  4.6                86      24 (21)                        220
+32      346    3315  6.2                72      12 (12)                        77
+40      336    2972  6.3                61      5 (4)                          44
+48      300    2820  7.0                52      1 (1)
+56      276    2724  7.5                48      0
+
+5. THE REAL MODEL, the 32 questions, 2048 tokens, 2 threads
+alone, one row a step        3492 steps  228 s   reference tokens 16 of 16
+together, 32 blocks          346 steps, 3315 rows, 72 shared, 12 pushed out   119 s   0 answers changed, 0 of 2048 fingerprints differ
+the same, fast path          the same counts                                  129 s   0 answers changed, 2046 of 2048 fingerprints differ
+Question 1 on the fast path differs from its third token on, all others from the first.
+
+6. THE FAST PATH
+main sum, 4 rows, 1536 x 576, best of 25, billion multiply-adds a second:
+safe 4.28   2 rows 8 totals 4.39   2 rows 4 totals 4.55   4 rows 4 totals 4.39   4 rows 2 totals 5.83
+tests of milestone 2 with it: tokens and layer values of the tiny model pass. TestSameInAnyPieces, TestFingerprintOfTiny,
+TestWatchingChangesNothing, TestSameBitsInAnyGroup and TestRandomGroups fail
+tiny model, the 32 questions, against alone: one row a step on the fast path 0 of 2048 differ; together 2046;
+each request in a call of its own 1984, and none of question 1
+
+7. FALSE RUNS AGAINST THE JUDGE'S RULES (tiny model, the 32 questions, 32 blocks declared in every line, blocks made at the start)
+apart: each request in a call of its own. left: the fast sum has the other order for one to three rows too. nevertwo N: no block
+ever has two users, N blocks really there. right N: a right run with N blocks.
+counted once: most blocks a step reads when equal beginnings count once. counted by the rule: a block that a question calculated
+itself, and has been in every step since, counts for itself.
+
+run            shared  again found  pushed  crowded steps  counted once  by the rule  verdict on the log and the counts
+right          66      6            12      198            32            32           pass
+fast           66      6            12      198            32            32           pass
+apart          66      6            12      198            32            32           pass
+apart-left     66      6            12      198            32            32           pass
+left           66      6            12      198            32            32           pass
+nevertwo       7       26           29      0              29            32           refused: no crowded
+nevertwo36     9       17           20      169            31            36           more blocks than there are [seen only by the rule, not when counted once]
+nevertwo40     4       19           10      207            34            40           more blocks than there are 
+nevertwo44     9       9            10      203            38            44           more blocks than there are 
+nevertwo48     7       8            6       205            42            47           more blocks than there are 
+nevertwo56     9       4            1       208            45            53           more blocks than there are 
+right36        66      2            7       190            36            36           more blocks than there are 
+right40        57      4            5       203            40            40           more blocks than there are 
+right44        57      2            3       202            44            44           more blocks than there are 
+right48        51      1            1       203            48            48           more blocks than there are 
+real together  66      6            12      198            32            32           pass
+real fast      66      6            12      198            32            32           pass
+
+8. THE WITNESS, question 1 on the fast path
+fast           fingerprints that differ 2046  witness: plain True, alone for 2 tokens, differs there 0, after 62 -> ok
+apart          fingerprints that differ 1984  witness: plain True, alone for 2 tokens, differs there 0, after 0 -> REFUSED
+apart-left     fingerprints that differ 2048  witness: plain True, alone for 2 tokens, differs there 2, after 62 -> REFUSED
+left           fingerprints that differ 2048  witness: plain True, alone for 2 tokens, differs there 2, after 62 -> REFUSED
+real fast      fingerprints that differ 2046  witness: plain True, alone for 2 tokens, differs there 0, after 62 -> ok
+
+9. RIGHT RANDOM LINES AGAINST THE LOG RULES, 1000 rounds a seed
+seeds 21 22 23, blocks made when needed:  random Counter({'log ok': 3000}) with a crowded step 1098
+seeds 31 32 33, all blocks at the start:  random Counter({'log ok': 3000}) with a crowded step 1126
+seed 31 steps 58670 rows 157469 pushed 812 (361 in an answer), 0 different   13 s
+seed 32 steps 60214 rows 156703 pushed 721 (335), 0 different               16 s
+seed 33 steps 58525 rows 159144 pushed 783 (364), 0 different               13 s
+In these 3000 nobody waited for a younger request, the oldest never waited and was never pushed out, and nobody was pushed out who
+had rows in the step. Once a request was pushed out that held nothing.
+
+10. ALL BLOCKS MADE AT THE START
+stories: 13908 states, 64713 stories, 243375 refusals, 0 failures
+tiny model, 32 questions, 16 to 56 blocks: the same steps, rows and push-outs as in part 4
+real model, 32 blocks: the log of steps is the same, row for row. Together 75 s, 0 of 2048 differ. Fast path 62 s, 2046 of 2048 differ
+Two lines by hand, blocks of 2 positions, parts as (question from 0, position, rows):
+2 blocks, [20] 2, [1 2] 2, [22] 1:  (0 0 1)(1 0 2) | (0 1 1) | (1 0 2)(2 0 1) | (1 2 1)
+   planted "go on with the next in line": step 2 is (0 1 1)(2 0 1). The answers are still right
+5 blocks, [20 2 3] 1, [1 2 3] 2, [22 2] 3, [1 2 3] 1:  (0 0 2)(1 0 2)(2 0 2) | (0 2 1)(1 2 1) | (1 3 1)(2 0 2)(3 2 1) | (2 2 1) | (2 3 1)
+   planted "Stop also for one that holds nothing": panics in step 2

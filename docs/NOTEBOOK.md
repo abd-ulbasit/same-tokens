@@ -36,3 +36,23 @@ You have seen the numbers for this Mac. Predict the ones for a GitHub runner (In
 **What I did not know:**
 
 **Explained back:**
+
+## Milestone 3: many at once, before running it
+
+Our own engine answers 32 questions of 64 tokens each, first alone, then together: 8 at once, with little memory. The model works with
+32-bit numbers. Do not open [the evidence](evidence/README.md) or the section "Probes" of the design before this is filled in.
+
+| Run | Answers I expect to change, out of 32 | Fingerprints I expect to differ, out of 2,048 | Why |
+|---|---|---|---|
+| together, safe path | | | |
+| together, fast path that breaks rule 1 | | | |
+
+| How often will a request be pushed out, and which one first? | Why |
+|---|---|
+| | |
+
+**After:**
+
+**What I did not know:**
+
+**Explained back:**
