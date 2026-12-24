@@ -246,6 +246,12 @@ func TestStepsOfWhatIsJumpedOver(t *testing.T) {
 			[]string{"step 2: question 2 jumps over positions 0 to 1", "from 0 to 1"}},
 		{"another token in the second block", func(h *handLog) { h.asked.Questions[1][3] = 8 },
 			[]string{"jumps over positions 2 to 3"}},
+		// It calculated its own first block. The second holds the same two tokens as the other's, behind another beginning.
+		{"the same block behind another beginning", func(h *handLog) {
+			h.asked.Questions[1] = []int{8, 9, 3, 4, 6}
+			h.run.Steps[0] = step([3]int{1, 0, 2}, [3]int{2, 0, 2})
+			h.count()
+		}, []string{"step 2: question 2 jumps over positions 2 to 3", "tokens from 0 to 3"}},
 	})
 }
 

@@ -1,0 +1,6 @@
+# Two blocks with the same tokens are not the same when the tokens before them differ.
+file: internal/verdict/steps_walk.go
+old: 	for _, token := range q.tokens[:end] {
+new: 	for _, token := range q.tokens[max(0, end-2):end] {
+run: go test ./internal/verdict -run '^TestStepsOfWhatIsJumpedOver$'
+says: --- FAIL: TestStepsOfWhatIsJumpedOver
