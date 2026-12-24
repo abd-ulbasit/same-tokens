@@ -1,0 +1,5 @@
+file: internal/memory/memory.go
+old: p.out >= p.Limit
+new: p.out > p.Limit
+run: go test ./internal/memory -run '^TestTakeStopsAtTheLimit$'
+says: --- FAIL: TestTakeStopsAtTheLimit
