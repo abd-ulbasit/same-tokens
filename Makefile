@@ -12,7 +12,7 @@ TOOL := $(UV) --only-group check
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-go check-shell check-affected check-tables check-python check-text check-tokens gate ## all the cheap checks (no model, no cluster)
+check: check-go check-shell check-affected check-tables check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -20,6 +20,11 @@ check-go: ## format, vet, race and coverage of the Go code
 mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time (PACKAGE=folder for one)
 	scripts/check-go-test.sh
 	scripts/mutants.sh $(PACKAGE)
+
+.PHONY: check-plants
+check-plants: ## every mistake planted by plants/*.txt is still caught, and scripts/plant.sh can fail
+	scripts/plant-test.sh
+	scripts/plant.sh
 
 check-shell: ## shellcheck every shell script
 	$(TOOL) shellcheck $$(git ls-files --cached --others --exclude-standard "*.sh")
