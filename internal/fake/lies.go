@@ -26,8 +26,8 @@ var lies = map[string]func(s *server){
 	"wrong-first":  func(s *server) { wrongInCompany(s, func(int) int { return 1 }, nil) },
 	"wrong-middle": func(s *server) { wrongInCompany(s, middle, nil) },
 	"wrong-last":   func(s *server) { wrongInCompany(s, func(n int) int { return n }, nil) },
-	// The same token again, but only from the second time on that the question is
-	// asked beside others, and only once.
+	// The same token again, but only the second time that the question is asked
+	// beside others.
 	"wrong-second-time": wrongSecondTime,
 	// The same as wrong-middle, but the text is that of the right token.
 	"same-text": func(s *server) {

@@ -60,8 +60,9 @@ type entry struct {
 	text  string // every refusal holds this
 	note  bool   // the note about killed rows is under the table
 	// oneCut leaves out the second cut, and three asks 3 questions in place of 6,
-	// for a lie where each kill takes seconds. With 2, nobody is beside another
-	// for long enough and both "together" rows are refused.
+	// for a lie where each kill takes seconds. With 2, both "together" rows are
+	// refused: reading the questions takes calls too, so even two answers that
+	// are always beside each other come to fewer than 2 requests per step.
 	oneCut, three bool
 	flags         []string
 }
