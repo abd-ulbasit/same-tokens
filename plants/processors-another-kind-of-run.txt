@@ -1,0 +1,6 @@
+# A difference that a broken rule made is not one between processors.
+file: internal/verdict/processors.go
+old: if err := oneAtATime(run); err != nil {
+new: if err := error(nil); err != nil {
+run: go test ./internal/verdict -run '^TestProcessorsRefusesAnotherKindOfRun$'
+says: --- FAIL: TestProcessorsRefusesAnotherKindOfRun

@@ -87,6 +87,12 @@ func sameShape(kept, run report.Run) error {
 	if len(run.Answers) != len(kept.Answers) {
 		return fmt.Errorf("%d answers, the kept run has %d", len(run.Answers), len(kept.Answers))
 	}
+	if err := oneAtATime(kept); err != nil {
+		return fmt.Errorf("the kept run: %w", err)
+	}
+	if err := oneAtATime(run); err != nil {
+		return fmt.Errorf("this run: %w", err)
+	}
 	length := len(kept.Answers[0].Tokens)
 	for q := range kept.Answers {
 		if err := full(kept.Answers[q], length); err != nil {

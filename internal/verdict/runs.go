@@ -60,9 +60,9 @@ func oneRun(want Reference, which string, run report.Run) error {
 	return errors.Join(problems...)
 }
 
-// oneAtATime refuses what Runs and Speed say nothing about: a run that broke a
-// rule on purpose, or one that answered several questions at once. Their tokens
-// can match the reference all the same.
+// oneAtATime refuses what Runs, Speed and Processors say nothing about: a run
+// that broke a rule on purpose, or one that answered several questions at once.
+// Its tokens can match the reference all the same.
 func oneAtATime(run report.Run) error {
 	if run.Broken != "" || run.Together != 0 {
 		return fmt.Errorf("it says broken %q and %d requests together: this judgement is of the safe path, one question at a time",

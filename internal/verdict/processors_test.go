@@ -105,6 +105,16 @@ func refusedRun(t *testing.T, name string, kept, run report.Run, want ...string)
 	}
 }
 
+// A difference that rule 1 or company made is none between processors.
+func TestProcessorsRefusesAnotherKindOfRun(t *testing.T) {
+	kept, run := two(t)
+	run.Broken = "rule 1"
+	refusedRun(t, "broken", kept, run, "this run: it says broken \"rule 1\"")
+	kept, run = two(t)
+	kept.Together = 8
+	refusedRun(t, "together", kept, run, "the kept run: it says", "8 requests together")
+}
+
 // Each spoils one of the two runs; the refusal says which of them.
 func TestProcessorsRefusesAHole(t *testing.T) {
 	for _, c := range []struct {
