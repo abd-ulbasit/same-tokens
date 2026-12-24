@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -218,13 +219,51 @@ func TestAnHonestServerDoesNotSurvive(t *testing.T) {
 	}
 }
 
+// A server that was not answering leaves nothing behind: the lie is about the
+// kill in the middle of an answer, and the servers a tool stops between answers
+// must go as honest ones do.
+func TestASurvivorStaysOnlyAfterAKillInAnAnswer(t *testing.T) {
+	p := start(t, "-state", t.TempDir(), "-lie", "survives")
+	t.Cleanup(func() { syscall.Kill(p.ghost, syscall.SIGKILL) })
+	// One whole answer, so that this is not only about a server never asked.
+	response, err := http.Post(p.url+"/completion", "application/json", strings.NewReader(
+		strings.Replace(endless, `"stream":true`, `"stream":false`, 1)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.ReadAll(response.Body); err != nil || response.StatusCode != 200 {
+		t.Fatalf("status %d: %v", response.StatusCode, err)
+	}
+	response.Body.Close()
+	killGroup(t, p)
+	// The second process needs a moment to see that it is to go.
+	client := &http.Client{Timeout: time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		again, err := client.Get(p.url + "/health")
+		if errors.Is(err, syscall.ECONNREFUSED) {
+			return
+		}
+		if err == nil {
+			again.Body.Close()
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the port still answers: %v", err)
+		}
+	}
+}
+
 // The process that stays ends by itself, so a forgotten one does not pile up.
 func TestSurvivorEndsByItself(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := serveGhost(listener, strings.NewReader(""), 10*time.Millisecond); err != nil {
+	// The mark that a server leaves which ends in the middle of an answer.
+	state := t.TempDir()
+	if err := os.WriteFile(filepath.Join(state, "answering"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := serveGhost(listener, strings.NewReader(""), state, 10*time.Millisecond); err != nil {
 		t.Error(err)
 	}
 	if _, err := http.Get("http://" + listener.Addr().String() + "/health"); err == nil {
