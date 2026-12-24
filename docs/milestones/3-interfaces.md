@@ -312,7 +312,7 @@ projects before each milestone; the last was on 2026-12-24.
 | 4 | **J4** Stories | `internal/memory/stories_test.go` | J2, 4 | Its plants |
 | 4 | **5** Line | `internal/schedule` | 4 | Small lines by hand, see below |
 | 5 | **J6** Random line | `internal/schedule/random_test.go`, `scripts/check-joined.sh` (its list of packages) | J5, 5 | Its plants |
-| 6 | **6** Command | `cmd/engine`; `answer.Run` goes; `internal/schedule` in the path list of `engine.yml` | 2, J6 | The tiny questions, alone and together, through the program. `make engine` as before |
+| 6 | **6** Command | `cmd/engine`; `answer.Run` goes; `internal/schedule` in the path list of `engine.yml` | 2, J6, J8 | The tiny questions, alone and together, through the program. `make engine` as before |
 | 7 | **J7** Real check | `scripts/together.sh` and its test, `Makefile`, `.github/workflows/together.yml`, `engine.yml` keeps its run files | J8, 6 | Each fails: the fast run is safe, the safe run is fast, one fingerprint changed, 200 blocks (nobody pushed out), `-together 1` |
 | 8 | **7** Real runs | `docs/evidence/together/` | J7 | Here, and three runs on GitHub, all published |
 | 9 | **8** README and fresh clone | `README.md`, `docs/milestones/3.md` | 7 | An agent that knows only the README repeats "Done when" |
@@ -339,7 +339,7 @@ Notes for single tasks:
 - **J7.** `make together` gets a workflow job of its own, with a time limit of 60 minutes. That is a guess: nobody has timed a runner. Task 7 writes down how long it took and sets the limit to three times that.
 - **7.** If the runner differs from the Mac: `make together` compares only runs of one machine, so it must still pass. Take the `whole.json` that GitHub kept and one from the Mac: `verdict processors` names the first layer value with other bits. Look at `math.Exp` first, which has a second path on chips with joined instructions. Publish, and change nothing in the PRD's promise.
 - **For milestone 4.** `Part` cannot show every push-out, for the reason under the rules. A server that reports them needs a count in `Line`. `sametokens` learns to compare fingerprints with our engine, and must catch the fast path. Choosing by temperature, seed and position comes then too, not in milestone 3 as [2.md](2.md) says.
-- **6.** The clock is a loop: add everyone whose step has come, then `Line.Step` if the line is not empty. The code that collects layer values moves here from `answer`. When a watched position is read again after a push-out, the newer values take the place of the older.
+- **6.** The clock is a loop: add everyone whose step has come, then `Line.Step` if the line is not empty. The code that collects layer values moves here from `answer`. When a watched position is read again after a push-out, the newer values take the place of the older. J8 comes before 6, because until then `verdict runs` and `verdict speed` pass a run that says it broke rule 1.
 
 ## Probes
 

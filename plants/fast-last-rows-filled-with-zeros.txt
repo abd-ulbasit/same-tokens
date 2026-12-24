@@ -1,0 +1,20 @@
+# One to three rows left over go into a group of their own, filled up with zeros.
+file: internal/sums/fast.go
+old:
+|				for ; r < len(in); r++ {
+|					out[r][i] = Dot(row, in[r])
+|				}
+|
+new:
+|				if r < len(in) {
+|					group := [4][]float32{make([]float32, width), make([]float32, width), make([]float32, width), make([]float32, width)}
+|					copy(group[:], in[r:])
+|					var sum [4]float32
+|					sum[0], sum[1], sum[2], sum[3] = four(row, group[0], group[1], group[2], group[3])
+|					for k := 0; r+k < len(in); k++ {
+|						out[r+k][i] = sum[k]
+|					}
+|				}
+|
+run: go test ./internal/sums -run '^TestMultiplyFastByHand$'
+says: --- FAIL: TestMultiplyFastByHand

@@ -32,6 +32,7 @@ func FuzzReadRun(f *testing.F) {
 	full := fullRun()
 	full.Values[0].Numbers = hard
 	seeds(f, writtenRun(f, full), writtenRun(f, Run{SHA256: sha}), `"threads"`)
+	seeds(f, writtenRun(f, togetherRun()), writtenRun(f, Run{SHA256: sha, Steps: [][][3]int{{}}}), `"steps"`)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		r, err := ReadRun(bytes.NewReader(data))
 		if err != nil {
@@ -47,6 +48,7 @@ func FuzzReadRun(f *testing.F) {
 
 func FuzzReadAsk(f *testing.F) {
 	seeds(f, writtenAsk(f, fullAsk()), writtenAsk(f, Ask{}), `"length"`)
+	seeds(f, writtenAsk(f, togetherAsk()), writtenAsk(f, Ask{Arrives: []int{0}}), `"arrives"`)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		a, err := ReadAsk(bytes.NewReader(data))
 		if err != nil {

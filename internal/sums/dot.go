@@ -13,6 +13,11 @@
 // float32 first, float32(a*b) + c, or Go may join the two steps. A result of Go's
 // math package is made a float32 before anything else touches it.
 //
+// MultiplyFast breaks rule 1 on purpose, so that the project can show that such a
+// fault is caught: its order of adding depends on how many rows are served
+// together. The rest holds for it too. Use Multiply, unless somebody asked for the
+// rule to be broken.
+//
 // A wrong length is a mistake in the caller, not in the input, so it panics.
 package sums
 

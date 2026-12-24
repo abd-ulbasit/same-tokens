@@ -1,0 +1,14 @@
+# The fast path is the safe one: the check of rule 1 would have nothing to catch.
+file: internal/sums/fast.go
+old:
+|	outputs, width := check(weights, in, out, threads)
+|
+new:
+|	outputs, width := check(weights, in, out, threads)
+|	if outputs >= 0 {
+|		Multiply(weights, in, out, threads)
+|		return
+|	}
+|
+run: go test ./internal/sums -run '^TestMultiplyFastByHand$'
+says: --- FAIL: TestMultiplyFastByHand

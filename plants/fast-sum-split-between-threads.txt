@@ -1,0 +1,10 @@
+# With more than one thread each sum of a group is made in two parts, added at the end.
+file: internal/sums/fast.go
+old: out[r][i], out[r+1][i], out[r+2][i], out[r+3][i] = four(row, in[r], in[r+1], in[r+2], in[r+3])
+new:
+|m := min(threads-1, 1) * 8 * (width / 16)
+|					a0, a1, a2, a3 := four(row[:m], in[r][:m], in[r+1][:m], in[r+2][:m], in[r+3][:m])
+|					b0, b1, b2, b3 := four(row[m:], in[r][m:], in[r+1][m:], in[r+2][m:], in[r+3][m:])
+|					out[r][i], out[r+1][i], out[r+2][i], out[r+3][i] = a0+b0, a1+b1, a2+b2, a3+b3
+run: go test ./internal/sums -run '^TestMultiplyFastSameBitsWithAnyThreads$'
+says: --- FAIL: TestMultiplyFastSameBitsWithAnyThreads
