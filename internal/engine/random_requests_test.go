@@ -15,7 +15,7 @@ import (
 
 func pool(positions, limit int) *memory.Pool {
 	s := engine.Tiny
-	return &memory.Pool{Layers: s.Layers, Width: s.Keys * s.HeadWidth, Positions: positions, Limit: limit}
+	return memory.NewPool(s.Layers, s.Keys*s.HeadWidth, positions, limit)
 }
 
 // tokens makes the tokens of request n. Every second request is an earlier one
@@ -47,13 +47,13 @@ func alone(t *testing.T, file []byte, tokens []int) []string {
 		t.Fatal(err)
 	}
 	p := pool(16, (len(tokens)+15)/16)
-	var blocks []*memory.Block
+	var held memory.Holder
 	out := make([]string, len(tokens))
 	for position, token := range tokens {
 		if position%16 == 0 {
-			blocks = append(blocks, p.Take())
+			engine.Take(p, &held)
 		}
-		scores, err := m.Step([]engine.Row{{Token: token, Position: position, Blocks: blocks, WantScores: true}}, 1)
+		scores, err := m.Step([]engine.Row{{Token: token, Position: position, Blocks: held.Blocks, WantScores: true}}, 1)
 		if err != nil {
 			t.Fatalf("alone, position %d of %v: %v", position, tokens, err)
 		}

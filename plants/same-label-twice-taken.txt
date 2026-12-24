@@ -1,0 +1,6 @@
+# Two blocks under one label.
+file: internal/memory/holder.go
+old: case tokens != nil && p.Find(tokens) != nil:
+new: case false:
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

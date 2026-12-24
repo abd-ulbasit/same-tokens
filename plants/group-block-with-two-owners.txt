@@ -1,6 +1,11 @@
-# A block given back goes on the free list twice, so the next two Takes share it.
+# All blocks share one piece of memory, so two requests write the same numbers.
 file: internal/memory/memory.go
-old: p.free = append(p.free, b.numbers)
-new: p.free = append(p.free, b.numbers, b.numbers)
-run: go test ./internal/engine -run '^TestRandomGroups$'
+old:
+|	for range blocks {
+|		b := &Block{pool: p, numbers: make([]float32, size)}
+new:
+|	one := make([]float32, size)
+|	for range blocks {
+|		b := &Block{pool: p, numbers: one}
+run: go test ./internal/engine -run '^TestRandomGroups$' -args -seed=1
 says: --- FAIL: TestRandomGroups

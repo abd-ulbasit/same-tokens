@@ -1,0 +1,6 @@
+# A request reads what was calculated for other tokens.
+file: internal/memory/holder.go
+old: case !slices.Equal(b.label, tokens):
+new: case false:
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

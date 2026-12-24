@@ -1,0 +1,7 @@
+# BreakRule1 is set and the engine takes the safe way: the checks would have
+# nothing to catch.
+file: internal/engine/parts.go
+old: if m.BreakRule1 {
+new: if false {
+run: go test ./internal/engine -run '^TestBreakRule1RowsOfFourRequests$'
+says: --- FAIL: TestBreakRule1RowsOfFourRequests

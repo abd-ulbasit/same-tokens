@@ -1,0 +1,6 @@
+# The start of a beginning is taken before its end, which is then of no use.
+file: internal/memory/holder.go
+old: for _, b := range slices.Backward(h.Blocks) {
+new: for _, b := range h.Blocks {
+run: go test ./internal/memory -run '^TestStopOrdersTheFreeList$'
+says: --- FAIL: TestStopOrdersTheFreeList

@@ -12,7 +12,7 @@ import (
 //
 // A row writes its key and value into its block, at its position, and reads all
 // positions up to that one. Step never learns whose a row is, and takes no other
-// path for one row than for many.
+// path for one row than for many, unless BreakRule1 is set.
 //
 // The numbers of the steps below are those of "How a score is made" in
 // docs/milestones/2.md.
@@ -25,7 +25,15 @@ func (m *Model) Step(rows []Row, threads int) (scores [][]float32, err error) {
 	for n := range m.layers {
 		m.runLayer(rows, n, w, threads)
 	}
-	return m.score(rows, w, threads)
+	if scores, err = m.score(rows, w, threads); err != nil {
+		return nil, err
+	}
+	// Counted here, behind the work: what was not finished is not counted.
+	if len(rows) > 0 {
+		m.Steps++
+		m.Rows += len(rows)
+	}
+	return scores, nil
 }
 
 // embed starts every row as the numbers stored for its token.
@@ -51,9 +59,9 @@ func (m *Model) runLayer(rows []Row, n int, w *work, threads int) {
 	for r, row := range rows {
 		w.keys[r], w.values[r] = row.at(n, row.Position)
 	}
-	sums.Multiply(l.query, w.normed, w.queries, threads)
-	sums.Multiply(l.key, w.normed, w.keys, threads)
-	sums.Multiply(l.value, w.normed, w.values, threads)
+	m.multiply(l.query, w.normed, w.queries, threads)
+	m.multiply(l.key, w.normed, w.keys, threads)
+	m.multiply(l.value, w.normed, w.values, threads)
 	watch(rows, "query", n, w.queries)
 	watch(rows, "key", n, w.keys)
 	watch(rows, "value", n, w.values)
@@ -71,7 +79,7 @@ func (m *Model) runLayer(rows []Row, n int, w *work, threads int) {
 	for r, row := range rows {
 		m.lookBack(row, n, w.queries[r], w.summed[r])
 	}
-	sums.Multiply(l.out, w.summed, w.added, threads)
+	m.multiply(l.out, w.summed, w.added, threads)
 	watch(rows, "attention", n, w.added)
 	add(w.x, w.added)
 
@@ -80,13 +88,13 @@ func (m *Model) runLayer(rows []Row, n int, w *work, threads int) {
 		sums.Normalize(w.x[r], l.second, m.sizes.Small, w.normed[r])
 	}
 	watch(rows, "normalize 2", n, w.normed)
-	sums.Multiply(l.gate, w.normed, w.gate, threads)
-	sums.Multiply(l.up, w.normed, w.up, threads)
+	m.multiply(l.gate, w.normed, w.gate, threads)
+	m.multiply(l.up, w.normed, w.up, threads)
 	for r := range rows {
 		sums.Gate(w.gate[r], w.up[r])
 	}
 	// w.gate now holds the gated numbers: SiLU(gate) * up.
-	sums.Multiply(l.down, w.gate, w.added, threads)
+	m.multiply(l.down, w.gate, w.added, threads)
 	watch(rows, "think", n, w.added)
 	add(w.x, w.added)
 	watch(rows, "layer", n, w.x)
@@ -108,7 +116,7 @@ func (m *Model) score(rows []Row, w *work, threads int) ([][]float32, error) {
 			in, out = append(in, w.normed[r]), append(out, scores[r])
 		}
 	}
-	sums.Multiply(m.tokens, in, out, threads)
+	m.multiply(m.tokens, in, out, threads)
 
 	for r, row := range rows {
 		if !row.WantScores {

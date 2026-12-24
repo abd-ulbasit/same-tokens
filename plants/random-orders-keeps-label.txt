@@ -1,0 +1,6 @@
+# The same mistake, found by the books in random orders.
+file: internal/memory/holder.go
+old: last.label, last.filling = nil, false
+new: last.filling = false
+run: go test ./internal/memory -run '^TestRandomOrders$' -args -seed=1
+says: --- FAIL: TestRandomOrders

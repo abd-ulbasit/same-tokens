@@ -1,8 +1,9 @@
 // Package engine turns rows into scores: it loads a model and takes any number
 // of tokens, each with its position and the blocks of its own beginning, through
 // the model in one step. It exists so that there is one way to do each sum,
-// whatever tokens are calculated together: see "How a score is made" in
-// docs/milestones/2.md, which this code follows step by step.
+// whatever tokens are calculated together, unless somebody sets BreakRule1: see
+// "How a score is made" in docs/milestones/2.md, which this code follows step by
+// step.
 //
 // If it were wrong, the answers would be another model's, and many would still
 // look right. Or the scores would depend on who else is in the step, which is
@@ -22,6 +23,23 @@ import (
 // Model is a loaded model. It is used by one goroutine at a time; Step starts its
 // own.
 type Model struct {
+	// BreakRule1 makes the engine break its own rule on purpose. Rule 1 of
+	// docs/PRD.md says that each sum is added in one order, whatever tokens are
+	// calculated together. With this set, every multiplication by the model's
+	// weights goes through sums.MultiplyFast, where that order depends on how many
+	// rows are in the step and on a row's place, not on which rows they are. (For
+	// the scores it is the rows that ask for them.) So the bits of one request may
+	// depend on who else is in the step. It is here so that the checks have
+	// something that they must catch. It is false unless somebody sets it, and is
+	// not to be changed while a step runs.
+	BreakRule1 bool
+	// Steps and Rows are what Step has calculated since Load: the calls, and the
+	// rows in them. A call of no rows, one that is refused and one that panics
+	// are not counted. The engine counts itself because the judge holds these
+	// against the log of steps: an engine that calculates each request in a call
+	// of its own would otherwise look like one that works on several at once.
+	Steps, Rows int
+
 	sizes    Sizes
 	tokens   []float32 // one stored row per token, also what the scores are made with
 	last     []float32 // weights of the last normalize

@@ -48,7 +48,7 @@ const leastPerRound = 30
 type request struct {
 	tokens []int
 	alone  []string // fingerprint of the scores at each position, taken alone
-	blocks []*memory.Block
+	held   memory.Holder
 	read   int // positions whose keys and values are in the blocks
 }
 
@@ -138,10 +138,10 @@ func (g *group) unfinished() bool {
 }
 
 func (g *group) giveBack(r *request) {
-	for _, b := range r.blocks {
-		g.pool.Give(b)
+	if len(r.held.Blocks) > 0 {
+		g.pool.Stop(&r.held)
 	}
-	r.blocks, r.read = nil, 0
+	r.read = 0
 }
 
 // rows picks what goes into the next step: 0 to 8 tokens of each request, the
@@ -170,12 +170,12 @@ func (g *group) rows(t *testing.T, first bool) (rows []engine.Row, of []*request
 			tokens = 8
 		}
 		end := min(r.read+tokens, len(r.tokens))
-		for len(r.blocks)*g.pool.Positions < end {
+		for len(r.held.Blocks)*g.pool.Positions() < end {
 			g.take(t, n)
 		}
 		for position := r.read; position < end; position++ {
 			rows = append(rows, engine.Row{Token: r.tokens[position], Position: position,
-				Blocks: r.blocks, WantScores: everyRowAsks || g.rng.IntN(2) == 0})
+				Blocks: r.held.Blocks, WantScores: everyRowAsks || g.rng.IntN(2) == 0})
 			of = append(of, r)
 		}
 	}
@@ -192,16 +192,15 @@ func (g *group) rows(t *testing.T, first bool) (rows []engine.Row, of []*request
 }
 
 func (g *group) take(t *testing.T, n int) {
-	b := g.pool.Take()
-	if b == nil {
-		t.Fatalf("no block left of %d: one was not given back", g.pool.Limit)
+	if g.pool.Next() == nil {
+		t.Fatalf("no block left of %d: one was not given back", g.pool.Blocks())
 	}
+	b := engine.Take(g.pool, &g.requests[n].held)
 	keys, _ := b.At(0, 0)
 	if before, ok := g.owner[&keys[0]]; ok && before != n {
 		g.seen.newOwner++
 	}
 	g.owner[&keys[0]] = n
-	g.requests[n].blocks = append(g.requests[n].blocks, b)
 }
 
 // step runs one step and compares it with the requests alone. It says what is
@@ -238,7 +237,7 @@ func (g *group) step(t *testing.T, first bool) string {
 				r.read++
 			}
 		}
-		if r.read == len(r.tokens) && r.blocks != nil {
+		if r.read == len(r.tokens) && r.held.Blocks != nil {
 			g.giveBack(r)
 			r.read = len(r.tokens) // it is finished, and stays so
 		}

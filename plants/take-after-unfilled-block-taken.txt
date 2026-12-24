@@ -1,0 +1,10 @@
+# A request goes on past a block that it never finished.
+file: internal/memory/holder.go
+old:
+|if h.filling {
+|		panic
+new:
+|if false {
+|		panic
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

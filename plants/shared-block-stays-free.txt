@@ -1,0 +1,6 @@
+# still_free of the model: a shared block can be handed out again.
+file: internal/memory/holder.go
+old: if b.users == 0 {
+new: if false {
+run: go test ./internal/memory -run '^TestShareAddsAUserAndLeavesTheFreeList$'
+says: --- FAIL: TestShareAddsAUserAndLeavesTheFreeList

@@ -1,0 +1,6 @@
+# A block is filed under tokens that were not calculated into it.
+file: internal/memory/holder.go
+old: len(tokens) != end
+new: len(tokens) < end
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

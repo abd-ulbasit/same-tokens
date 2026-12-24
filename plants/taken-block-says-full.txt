@@ -1,0 +1,6 @@
+# Check could not see a block given up half done that kept its label.
+file: internal/memory/holder.go
+old: users: 1, filling: true,
+new: users: 1, filling: true, full: true,
+run: go test ./internal/memory -run '^TestTakenBlockIsNotFullBeforeFill$'
+says: --- FAIL: TestTakenBlockIsNotFullBeforeFill

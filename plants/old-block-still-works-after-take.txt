@@ -1,0 +1,6 @@
+# It would read what the next owner of the memory holds.
+file: internal/memory/holder.go
+old: b.numbers, b.label = nil, nil
+new: b.label = nil
+run: go test ./internal/memory -run '^TestOldBlockStaysDeadAfterReuse$'
+says: --- FAIL: TestOldBlockStaysDeadAfterReuse

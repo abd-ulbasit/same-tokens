@@ -1,0 +1,7 @@
+# The engine takes the fast way although nobody set BreakRule1. The seed is one
+# that was seen to catch it.
+file: internal/engine/parts.go
+old: if m.BreakRule1 {
+new: if true {
+run: go test ./internal/engine -run '^TestRandomGroups$' -args -seed=1
+says: --- FAIL: TestRandomGroups

@@ -1,0 +1,6 @@
+# A request holds a block that no check of this pool sees.
+file: internal/memory/holder.go
+old: case b == nil || b.pool != p:
+new: case b == nil:
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

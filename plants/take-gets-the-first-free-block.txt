@@ -1,0 +1,10 @@
+# Take gives the first free block, whichever was asked for.
+file: internal/memory/holder.go
+old:
+|p.free = slices.Delete(p.free, at, at+1)
+|
+new:
+|b, p.free = p.free[0], p.free[1:]
+|
+run: go test ./internal/memory -run '^TestTakeOfAnotherFreeBlock$'
+says: --- FAIL: TestTakeOfAnotherFreeBlock

@@ -18,7 +18,7 @@ old:
 |			in, out = append(in, w.normed[r]), append(out, scores[r])
 |		}
 |	}
-|	sums.Multiply(m.tokens, in, out, threads)
+|	m.multiply(m.tokens, in, out, threads)
 new:
 |var remembered = map[[2]any][]float32{}
 |
@@ -36,7 +36,7 @@ new:
 |			in, out = append(in, w.normed[r]), append(out, scores[r])
 |		}
 |	}
-|	sums.Multiply(m.tokens, in, out, threads)
+|	m.multiply(m.tokens, in, out, threads)
 |	for r, row := range rows {
 |		if scores[r] == nil {
 |			continue

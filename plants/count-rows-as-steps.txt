@@ -1,0 +1,7 @@
+# Each row counts as a step of its own: requests answered in one call would look
+# like requests answered one after the other, and the log could not be true.
+file: internal/engine/step.go
+old: m.Steps++
+new: m.Steps += len(rows)
+run: go test ./internal/engine -run '^TestStepCounts$'
+says: --- FAIL: TestStepCounts
