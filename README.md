@@ -46,8 +46,8 @@ and answers with it: token numbers in, token numbers out. No library does the su
   the same too, layer by layer.
 - **The same bits, asked in two ways.** Every token comes with a short fingerprint of the 49,152 scores it was chosen from. With a
   question read whole on one thread, or in pieces of 7 tokens on four threads, all 1,024 fingerprints are the same.
-- **Fast enough to go on with.** On one thread the slowest of the 16 answers came at 12.53, 15.98 and 15.55 tokens a second in
-  [three runs in a row](docs/evidence/milestone-2-speed.txt), on an M1 Pro that was not idle. Our limit was 10.
+- **Fast enough to go on with.** On one thread the slowest of the 16 answers came at 12.31 to 16.41 tokens a second in
+  [six runs](docs/evidence/milestone-2-speed.txt), on an M1 Pro that was not idle. Our limit was 10.
 
 The first two also hold on
 [a GitHub machine](https://github.com/abd-ulbasit/same-tokens/actions/runs/51614133279/job/159533473334) with an Intel processor.
@@ -59,19 +59,29 @@ You need an Apple silicon Mac or x86-64 Linux, with `make`, `git`, [Go](https://
 [uv](https://docs.astral.sh/uv/). On Linux also a C compiler, for Go's race detector. Run these from this folder, in this order:
 
 ```bash
-make check         # lint and tests, also with a tiny model that is in this repository
-make reference     # downloads the model and the library: 2 GB. Answers the 16 questions with the library
-make engine        # our engine answers them in two ways, and a judge compares: about two minutes on the M1 Pro
+make check         # lint and tests, also with a tiny model that is in this repository: 26 minutes on a busy M1 Pro
+make reference     # downloads the model and the library: 2 GB. Answers the 16 questions with the library: 5 minutes
+make engine        # our engine answers them in two ways, and a judge compares: about two minutes
 make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. Run nothing else meanwhile
 ```
 
-`make engine` needs 4 processors and ends with `ok      verdict runs`. `make engine-speed` adds its runs to the ones in
-[docs/evidence/engine-speed/](docs/evidence/engine-speed/) and never replaces one. If you stop it, the start stays in the list beside
-the folder: the next call ends with an error that says so, and one more call makes the three that count. To take your own runs away again:
-`git checkout docs/evidence && git clean -f docs/evidence/engine-speed`.
+A command that finds something wrong ends with an error of `make`. Without one it passed.
 
-What went in and what came out is in `.cache/engine/`: `ask.json` holds the questions, `whole.json` and `pieces.json` the two runs. The
-engine takes token numbers only, and only in exactly this form.
+`make engine` needs 4 processors. `ok      verdict runs` means that all 1,024 tokens are those of the library and all 1,024
+fingerprints are the same both ways. What went in and what came out is then in `.cache/engine/`: `ask.json` holds the questions,
+`whole.json` and `pieces.json` the two runs. The engine takes token numbers only, and only in exactly this form.
+
+`make engine-speed` empties that folder first. It adds its runs to the ones in
+[docs/evidence/engine-speed/](docs/evidence/engine-speed/), never replaces one, and judges the newest three:
+
+- `fast enough`: every answer in them came at 10 tokens a second or more.
+- `too slow: stop`: an answer was slower although the machine was quiet, with a load under 4 when the run began. One such run decides
+  for good, also an old one.
+- `too busy to say`: an answer was slower, but the machine was busy. Make three more.
+
+If you stop it, the start stays in the list beside the folder: the next call ends with an error that says so, and one more call makes
+the three that count. It asks you to commit the runs: that is for us. To take your own away again:
+`git checkout docs/evidence && git clean -f docs/evidence/engine-speed`.
 
 ## Measure a server yourself
 
