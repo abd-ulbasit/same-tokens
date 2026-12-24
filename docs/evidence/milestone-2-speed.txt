@@ -19,13 +19,16 @@ speed-006.json                 1  16.01   16.41 (question 16)      26.67   32.21
 All 1,024 fingerprints are the same in these nine runs.
 
 The first three are the runs of the PRD's speed rule, made by "make engine-speed" one after the other. They are in
-engine-speed/, their starts in engine-speed-starts.txt. What the judge said:
+engine-speed/, their starts in engine-speed-starts.txt. What the judge said then:
 
 fast enough: decided by speed-001.json, question 16 at 12.53 tokens a second under load 8.17 (limits: 10 tokens a second, load 4);
 all runs: speed-001.json load 8.17, slowest question 16 at 12.53 tokens a second; speed-002.json load 9.86, slowest question 16 at
 15.98 tokens a second; speed-003.json load 9.53, slowest question 16 at 15.55 tokens a second
 
+With runs 004 to 006, made the same way on the fresh clone: fast enough, decided by speed-005.json, question 15 at 12.31 tokens a
+second under load 8.62.
+
 The three below them decide nothing. They are in milestone-2-runs/. "make engine" was not run for speed, and other programs were busy: one
-answer was under 10. The run on 4 threads was made alone under the lock that the owner's projects share, but its load was still 14.41.
+answer was under 10. On the fresh clone too: at a load of about 42 question 16 came at 9.44 in the run in pieces (64 tokens in 6.78 s). The run on 4 threads was made alone under the lock that the owner's projects share, but its load was still 14.41.
 The load of the runs for speed was high too: both times we waited 15 minutes for a quiet machine and did not get one. A busy machine can only make
 an answer slower, so the rule takes a run that is fast enough at any load.
