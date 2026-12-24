@@ -190,4 +190,8 @@ expect "another kind of machine is refused" fail "no llama.cpp build for 'Linux 
 expect "an unknown word is refused" fail "usage: get-llama.sh [larger]" main large
 unset -f uname
 
+# Run as a script, not loaded: the word must get to main. Without it main would stop at the made-up machine.
+as_script() ( uname() { echo other; }; export -f uname; ./get-llama.sh "$@"; )
+expect "the script hands its word to main" fail "usage: get-llama.sh [larger]" as_script large
+
 exit "$failed"

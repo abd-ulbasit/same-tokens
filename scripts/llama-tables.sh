@@ -110,6 +110,8 @@ keep() {
   done
   pid=''
   if [[ -n $halted ]] || ((status > 1)); then
+    # From here the run is over. A further signal must not end "rm", and with it the script with another code.
+    trap '' INT TERM HUP
     rm -f "$file"
     unhalted
     stop "$name: the tool ended with $status. Stopped here."

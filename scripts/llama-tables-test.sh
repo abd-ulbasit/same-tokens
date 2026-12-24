@@ -20,9 +20,11 @@ cat >"$tmp/tool" <<'TOOL'
 echo "$*" >>"$CALLS"
 if [[ -e $CODES/wait ]]; then # says it is up, waits to be told to end, takes a while; more TERMs change nothing
   lost=${LOST:-0} # so many TERMs are lost before
+  # Ignored before the fork: a sleeper that had to ignore them itself could be hit before it had.
+  trap '' TERM HUP
+  sleep 20 >/dev/null 2>&1 &
   trap '((lost-- > 0)) || { trap "" TERM; kill -9 $!; sleep 1; echo ended >>"$CODES/got"; exit 2; }' TERM
   trap : HUP # as the real tool, it outlives a signal to everything, and so does what it started
-  (trap '' TERM HUP && exec sleep 20) >/dev/null 2>&1 &
   echo $$ >"$CODES/up"
   while kill -0 $! 2>/dev/null; do wait $!; done
   exit 0
@@ -51,9 +53,15 @@ cat >"$tmp/bin/caffeinate" <<'AWAKE'
 #!/bin/sh
 [ -z "$AWAKE" ] || echo "$*" >"$AWAKE"
 AWAKE
+# With $RMHIT, a signal reaches the script and the "rm" of one file at once, as one sent to the group does.
+cat >"$tmp/bin/rm" <<'RM'
+#!/bin/sh
+[ -z "$RMHIT" ] || [ $# != 2 ] || kill -TERM "$PPID" $$
+exec /bin/rm "$@"
+RM
 chmod +x "$tmp/bin"/*
 export PATH=$tmp/bin:$PATH TOOL=$tmp/tool CALLS=$tmp/calls CODES=$tmp/codes
-unset TRY OS AWAKE BASH_ENV AT SLOW
+unset TRY OS AWAKE BASH_ENV AT SLOW RMHIT
 
 fresh() { # files from "git", no earlier calls, every command ends with 0
   rm -rf "$repo/.cache" "$repo/results" "$CODES" "$CALLS"
@@ -233,6 +241,8 @@ for signal in TERM INT HUP; do
 done
 LOST=2 signalled TERM
 is "TERM is sent again until the tool has gone" test "$status $alive $(cat "$CODES/got")" = "2 no ended"
+fresh && echo 2 >"$CODES/q8_0-normal" && RMHIT=1 run tables
+is "a signal while a stopped run's table is removed leaves the exit code 2" test "$status" = 2
 
 # Outside a run of the tool: the script sends itself TERM before the first command that matches $AT, by a
 # trap that bash reads from BASH_ENV, which also notes every start of the tool.

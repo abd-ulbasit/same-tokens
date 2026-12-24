@@ -16,6 +16,12 @@ on:
   push:
     branches: [runner-table]
 
+# Two starts side by side would be more jobs than our 4. A full run is never cancelled by a later start,
+# which waits. GitHub keeps one waiting start: a third one takes its place.
+concurrency:
+  group: runner-table
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -60,7 +66,8 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
-          name: runner-table-${{ matrix.format }}
+          # A trial's files must not pass for those of a full run.
+          name: runner-table-${{ matrix.format }}${{ env.TRY && '-try' || '' }}
           path: |
             results/runner
             results/larger
