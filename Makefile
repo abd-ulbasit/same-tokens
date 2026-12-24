@@ -56,7 +56,7 @@ specs: ## check the model in specs/ (needs Java and Node)
 reference: ## check questions/48.json with the tokenizer, answer 16 questions again, compare with reference/tokens.json
 	$(UV) python reference/reference.py compare
 
-reference-write: ## on purpose only: replace reference/tokens.json
+reference-write: ## on purpose only: replace reference/tokens.json and reference/tiny/ (not the weights)
 	$(UV) python reference/reference.py write
 
 # The real runs. Each removes the files it makes before it starts: see the script.

@@ -26,7 +26,7 @@ from layers import (
     answer,
     answer_problems,
     check_form,
-    first_difference,
+    compare_tokens,
     made_on,
     render,
     replace_file,
@@ -210,7 +210,7 @@ def main(mode, rest):
         sys.exit("DIFFERENT. questions/48.json is not what the pinned tokenizer gives")
     print(f"same    all {len(ASKED_TEXTS)} questions in questions/48.json have the tokenizer's numbers")
     old, new = json.loads(TOKENS.read_text()), produce()
-    difference = first_difference(old, new)
+    difference = compare_tokens(old, new)
     if difference:
         sys.exit(f"DIFFERENT. {difference}\ncommitted on {old['made_on']}, now on {new['made_on']}")
     print(f"same    all {len(QUESTIONS)} x {STEPS} answer tokens match ({new['made_on']})")

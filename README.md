@@ -94,9 +94,12 @@ that server takes the requests one by one. `.cache/bin/fakeserver -list` names a
 make help              # list the targets
 make mutants           # change the judging code one place at a time; a test must fail each time
 make reference         # check questions/48.json, answer 16 questions again, compare with reference/tokens.json
-make reference-write   # on purpose only: replace reference/tokens.json
+make reference-write   # on purpose only: replace reference/tokens.json and reference/tiny/ (not the weights)
 make specs             # check the model in specs/
 ```
+
+To write only the two files of the tiny model in `reference/tiny/`, run `uv run --project reference --locked python
+reference/reference.py write tiny`.
 
 `make reference` is for the engine to come. It uses one pinned version of
 [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M), in 32-bit, temperature 0, one question at a

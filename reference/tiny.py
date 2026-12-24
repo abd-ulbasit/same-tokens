@@ -16,6 +16,10 @@ import layers
 
 FOLDER = layers.ROOT / "reference" / "tiny"
 SHA256 = "493654a9d8793a4d17df4dfbeefeb61247dbdbf92ea6c4a6b1089d7cf342cb88"  # of model.safetensors
+# sha256 of the two committed files, so that "form" sees any changed byte: a number moved by less than the
+# tolerance would pass "compare". "write" prints the sums to paste here.
+TOKENS_SHA256 = "624da4cd732a4282a941a443cfa37afa7d2f24e7634ed8abf7a76ece3462f2cc"
+VALUES_SHA256 = "73f6b22d53e0de697c2055bf513a65e8f73ab34f1195fc56525bd386f87b2f45"
 SEED = 1
 VOCABULARY, WIDTH, QUERIES, KEYS, HEAD_WIDTH, LAYERS, WIDE = 64, 64, 4, 2, 16, 2, 80
 STEPS = 24
@@ -147,10 +151,16 @@ def tokens_problems(text):
 
 def form():
     check_weights()
-    layers.check_form(FOLDER / "tokens.json", tokens_problems)
+    layers.check_form(
+        FOLDER / "tokens.json",
+        lambda text: layers.pin_problems(text, TOKENS_SHA256, "TOKENS_SHA256") + tokens_problems(text),
+    )
     layers.check_form(
         FOLDER / "values.json",
-        lambda text: layers.values_problems(text, SHA256, TOLERANCE, expected_lines()),
+        lambda text: (
+            layers.pin_problems(text, VALUES_SHA256, "VALUES_SHA256")
+            + layers.values_problems(text, SHA256, TOLERANCE, expected_lines())
+        ),
     )
     print("ok      reference/tiny/: the weights, tokens.json and values.json are well formed")
 
@@ -159,17 +169,19 @@ def write():
     tokens, values = produce()
     layers.replace_file(FOLDER / "tokens.json", layers.render(tokens))
     layers.replace_file(FOLDER / "values.json", layers.render_values(values))
+    for constant, name in (("TOKENS_SHA256", "tokens.json"), ("VALUES_SHA256", "values.json")):
+        print(f'now set in reference/tiny.py: {constant} = "{layers.sha256(FOLDER / name)}"')
 
 
 def compare():
     old = json.loads((FOLDER / "tokens.json").read_text())
     committed = layers.read_values((FOLDER / "values.json").read_text())
     new, now = produce()
-    difference = layers.first_difference(old, new)
+    difference = layers.compare_tokens(old, new)
     if difference:
         sys.exit(f"DIFFERENT. tiny model, {difference}\ncommitted on {old['made_on']}, now on {new['made_on']}")
     print(f"same    tiny model: all {len(PROMPTS)} x {STEPS} answer tokens match ({new['made_on']})")
-    wrong, worst = layers.values_difference(committed["values"], now["values"], committed["tolerance"])
+    wrong, worst = layers.compare_values(committed["values"], now["values"], committed["tolerance"])
     if wrong:
         sys.exit(f"DIFFERENT. tiny model, {wrong}")
     print(f"same    tiny model: all {len(committed['values'])} rows of layer values within {committed['tolerance']}")

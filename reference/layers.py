@@ -8,6 +8,7 @@ here let a changed file pass, a wrong engine could pass too.
 docs/milestones/2-interfaces.md). Nothing here knows which model it is looking at.
 """
 
+import copy
 import hashlib
 import json
 import math
@@ -203,6 +204,30 @@ def values_difference(old, new, tolerance):
                 return f"{where}, off by {off:.3g} of the row's largest, limit {tolerance}", None
             worst = max(worst, (off, where))
     return None, worst
+
+
+def compare_values(old, new, tolerance):
+    """values_difference, after it has shown here that it can refuse: a comparison that accepts all would look well."""
+    moved = copy.deepcopy(old)
+    moved[-1]["numbers"][-1] += 2 * tolerance * moved[-1]["largest"]
+    if values_difference(old, moved, tolerance)[0] is None:
+        sys.exit("BROKEN. The comparison of layer values accepts a number moved by twice the limit")
+    return values_difference(old, new, tolerance)
+
+
+def compare_tokens(old, new):
+    """first_difference, after the same kind of check: the last token of all, one higher."""
+    moved = copy.deepcopy(old)
+    moved["questions"][-1]["answer"][-1] += 1
+    if first_difference(old, moved) is None:
+        sys.exit("BROKEN. The comparison of tokens accepts a changed token")
+    return first_difference(old, new)
+
+
+def pin_problems(text, pinned, constant):
+    """For a committed file whose every byte is pinned in the code: a small edit can pass every other check."""
+    got = hashlib.sha256(text.encode()).hexdigest()
+    return [] if got == pinned else [f"the file's sha256 is {got}, {constant} says otherwise"]
 
 
 def answer_problems(questions, steps, vocabulary):
