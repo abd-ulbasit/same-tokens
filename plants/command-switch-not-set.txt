@@ -1,0 +1,6 @@
+# -break-rule-1 does not reach the engine.
+file: cmd/engine/run.go
+old: model.BreakRule1 = o.breakRule1
+new: model.BreakRule1 = false && o.breakRule1
+run: go test ./cmd/engine -run '^TestBreakRule1IsSaidInTheRun$'
+says: --- FAIL: TestBreakRule1IsSaidInTheRun

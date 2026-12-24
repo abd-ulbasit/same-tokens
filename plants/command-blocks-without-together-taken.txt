@@ -1,0 +1,6 @@
+# -blocks without -together is taken.
+file: cmd/engine/main.go
+old: (o.together == 0) != (o.blocks == 0)
+new: (o.together != 0 && o.blocks == 0)
+run: go test ./cmd/engine -run '^TestWrongUsage$'
+says: --- FAIL: TestWrongUsage

@@ -51,6 +51,10 @@ func TestWrongUsage(t *testing.T) {
 		{[]string{"-sizes", "big"}, `"big"`},
 		{[]string{"-threads", "0"}, "-threads"},
 		{[]string{"-piece", "-1"}, "-piece"},
+		{[]string{"-together", "-1"}, "-together is -1"},
+		{[]string{"-blocks", "-2"}, "-blocks is -2"},
+		{[]string{"-together", "2"}, "-together is 2 and -blocks is 0"},
+		{[]string{"-blocks", "9"}, "-together is 0 and -blocks is 9"},
 		{[]string{"-fast"}, "-fast"},
 		{[]string{"more"}, `"more"`},
 	} {
@@ -99,7 +103,7 @@ func TestLargestThatFits(t *testing.T) {
 		Watch: []report.Place{{Question: 1, Position: 254}}})
 	out := filepath.Join(t.TempDir(), "run.json")
 	code, _, stderr := engineRun(t, "-model", tiny+"model.safetensors", "-sizes", "tiny", "-ask", ask, "-out", out)
-	if code != 0 {
+	if code != 0 || !strings.Contains(stderr, "255 written") {
 		t.Fatalf("exit %d:\n%s", code, stderr)
 	}
 }
@@ -163,8 +167,9 @@ func brokenModel(t *testing.T) string {
 func TestAQuestionThatFailsLeavesNoRun(t *testing.T) {
 	ask, _, _ := tinyAsk(t)
 	out := filepath.Join(t.TempDir(), "run.json")
-	refused(t, []string{"-model", brokenModel(t), "-sizes", "tiny", "-ask", ask, "-out", out},
-		out, "answering question 1", "score of token")
+	args := []string{"-model", brokenModel(t), "-sizes", "tiny", "-ask", ask, "-out", out}
+	refused(t, args, out, "answering question 1 of 6", "score of token")
+	refused(t, append(args, "-together", "4", "-blocks", "8"), out, "step 0 with 6 questions in the line", "score of token")
 }
 
 // Four threads on one processor would be recorded as four.

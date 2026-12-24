@@ -1,0 +1,10 @@
+# A position read again has its lines twice.
+file: cmd/engine/values.go
+old:
+|	lines[at] = line
+|
+new:
+|	v.watched[line.Position] = append(lines, line)
+|
+run: go test ./cmd/engine -run '^TestTogetherIsAsAlone$'
+says: --- FAIL: TestTogetherIsAsAlone

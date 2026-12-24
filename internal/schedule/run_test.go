@@ -4,6 +4,7 @@ package schedule
 // that holds every answer against it.
 
 import (
+	"encoding/json"
 	"os"
 	"reflect"
 	"slices"
@@ -30,6 +31,31 @@ func tiny(t testing.TB) *engine.Model {
 func pool(positions, blocks int) *memory.Pool {
 	s := engine.Tiny
 	return memory.NewPool(s.Layers, s.Keys*s.HeadWidth, positions, blocks)
+}
+
+func readJSON(t testing.TB, path string, into any) {
+	t.Helper()
+	text, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(text, into)
+	}
+	if err != nil {
+		t.Fatalf("reading %s: %v", path, err)
+	}
+}
+
+type question struct{ Prompt, Answer []int }
+
+// tinyQuestions gives the six committed questions of the tiny model with their 24
+// answer tokens, from the library.
+func tinyQuestions(t testing.TB) []question {
+	t.Helper()
+	var file struct{ Questions []question }
+	readJSON(t, "../../reference/tiny/tokens.json", &file)
+	if len(file.Questions) != 6 {
+		t.Fatalf("%d tiny questions, want 6", len(file.Questions))
+	}
+	return file.Questions
 }
 
 // tokens gives n token numbers of the tiny model, other ones for another start.

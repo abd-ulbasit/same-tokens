@@ -25,6 +25,9 @@ func readAsk(path string, sizes engine.Sizes) (report.Ask, error) {
 	if err == nil {
 		err = checkWatch(ask)
 	}
+	if err == nil {
+		err = checkArrives(ask)
+	}
 	if err != nil {
 		return report.Ask{}, fmt.Errorf("%s: %w", path, err)
 	}
@@ -80,6 +83,35 @@ func checkWatch(ask report.Ask) error {
 			return fmt.Errorf("watch[%d]: the same place as watch[%d]", i, first)
 		}
 		seen[w] = i
+	}
+	return nil
+}
+
+// mostArrives bounds the steps of an empty line that are waited through: each of
+// them is a line of the run file.
+const mostArrives = 1_000_000
+
+// checkArrives also runs when the questions are answered alone, where arrivals
+// are not used: an ask file is right or it is not.
+func checkArrives(ask report.Ask) error {
+	if len(ask.Arrives) != 0 && len(ask.Arrives) != len(ask.Questions) {
+		return fmt.Errorf("arrives: %d entries, want one for each of %d questions", len(ask.Arrives), len(ask.Questions))
+	}
+	for i, step := range ask.Arrives {
+		if step < 0 || step > mostArrives {
+			return fmt.Errorf("arrives[%d] (question %d): step %d, want 0 to %d", i, i+1, step, mostArrives)
+		}
+	}
+	return nil
+}
+
+// checkFits refuses a question that could never be answered with so many blocks.
+func checkFits(ask report.Ask, blocks int) error {
+	for i, question := range ask.Questions {
+		if need := blocksFor(question, ask.Length); need > blocks {
+			return fmt.Errorf("questions[%d] (question %d): it needs %d blocks of %d positions, -blocks is %d",
+				i, i+1, need, blockPositions, blocks)
+		}
 	}
 	return nil
 }

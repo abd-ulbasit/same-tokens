@@ -10,5 +10,5 @@ new:
 |		}
 |		sums.Normalize(w.x[r], m.last, small, w.normed[r])
 |
-run: go test ./internal/answer -run '^TestLayerValues$'
+run: go test ./cmd/engine -run '^TestTinyQuestions$'
 says: position 23, layer -1, normalize 3

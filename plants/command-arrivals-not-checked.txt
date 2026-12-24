@@ -1,0 +1,6 @@
+# An ask with too few arrivals is taken.
+file: cmd/engine/ask.go
+old: len(ask.Arrives) != 0 && len(ask.Arrives) != len(ask.Questions)
+new: len(ask.Arrives) > len(ask.Questions)
+run: go test ./cmd/engine -run '^TestRefusedArrivals$'
+says: --- FAIL: TestRefusedArrivals

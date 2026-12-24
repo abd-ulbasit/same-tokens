@@ -1,23 +1,23 @@
 // This file holds one answer still over time and over machines: the fingerprints
 // of the tiny model for its six committed questions, 24 tokens each, are in
-// testdata/fingerprints.json and are compared exactly, on every processor that
-// runs the tests. The other checks allow a small difference from the library, or
-// compare one run with another on the same machine. Both would let every score
-// move by its last bit.
+// internal/answer/testdata/fingerprints.json and are compared exactly, on every
+// processor that runs the tests. The other checks allow a small difference from
+// the library, or compare one run with another on the same machine. Both would
+// let every score move by its last bit.
 //
 // A change of that file means that some sum has changed: an order of additions, a
 // rounding step, the way a number is rounded to float32. Then every fingerprint
 // ever written down is out of date, so it is never made again to get a test green.
 // Only when the sums are meant to change, or the tiny model is:
 //
-//	go test ./internal/answer -run '^TestFingerprintOfTiny$' -args -write-fingerprints
+//	go test ./internal/schedule -run '^TestFingerprintOfTiny$' -args -write-fingerprints
 //
 // That run writes the file, fails, and so cannot be taken for a comparison. It
 // refuses on any other processor than the one the file was made on.
 //
 // If it were wrong, the same question could give other bits on another processor,
 // or after a change to the code, and no test would say so.
-package answer
+package schedule
 
 import (
 	"encoding/json"
@@ -30,9 +30,9 @@ import (
 	"testing"
 )
 
-var writeFingerprints = flag.Bool("write-fingerprints", false, "write testdata/fingerprints.json again, on purpose")
+var writeFingerprints = flag.Bool("write-fingerprints", false, "write the kept fingerprints again, on purpose")
 
-const fingerprintFile = "testdata/fingerprints.json"
+const fingerprintFile = "../answer/testdata/fingerprints.json"
 
 // fingerprints is the committed file: one list of 24 for each of the questions.
 type fingerprints struct {
@@ -40,14 +40,11 @@ type fingerprints struct {
 }
 
 func TestFingerprintOfTiny(t *testing.T) {
-	m, questions := tiny(t)
+	m := tiny(t)
 	var got fingerprints
-	for i, q := range questions {
-		result, err := Run(m, pool(16, 5), q.Prompt, Settings{Length: 24, Threads: 1})
-		if err != nil {
-			t.Fatalf("question %d: %v", i+1, err)
-		}
-		got.Questions = append(got.Questions, result.Fingerprints)
+	for _, q := range tinyQuestions(t) {
+		run := run(t, m, pool(16, 5), Settings{Together: 1, Threads: 1}, requests(24, q.Prompt))
+		got.Questions = append(got.Questions, run.answers[1].fingerprints)
 	}
 	if *writeFingerprints {
 		write(t, got)

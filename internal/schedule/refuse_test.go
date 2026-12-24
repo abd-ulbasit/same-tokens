@@ -22,6 +22,7 @@ func TestAddRefuses(t *testing.T) {
 		"one block too many": {good, Request{ID: 2, Question: []int{1, 2, 3}, Length: 5}, "it needs 4 blocks of 2 positions, there are 3"},
 		"no tokens":          {good, Request{ID: 2, Length: 4}, "a question of 0 tokens"},
 		"no length":          {good, Request{ID: 2, Question: []int{1}}, "length 0"},
+		"length below 0":     {good, Request{ID: 2, Question: []int{1}, Length: -1}, "length -1"},
 		"too long":           {good, Request{ID: 2, Question: []int{1}, Length: 256}, "the model has 256 positions"},
 		"far too long":       {good, Request{ID: 2, Question: []int{1}, Length: int(^uint(0) >> 1)}, "the model has 256 positions"},
 		"ID again":           {good, Request{ID: 1, Question: []int{1}, Length: 1}, "request 1 of 1 tokens and length 1: a request with this ID"},

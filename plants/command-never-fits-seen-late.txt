@@ -1,0 +1,10 @@
+# A question that can never fit is found only when it joins the line.
+file: cmd/engine/run.go
+old:
+|	if o.together != 0 {
+|
+new:
+|	if o.together < 0 {
+|
+run: go test ./cmd/engine -run '^TestNeverFits$'
+says: --- FAIL: TestNeverFits

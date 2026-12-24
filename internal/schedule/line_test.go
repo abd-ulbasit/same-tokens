@@ -1,13 +1,9 @@
 package schedule
 
 import (
-	"encoding/json"
-	"os"
 	"reflect"
 	"slices"
 	"testing"
-
-	"github.com/abd-ulbasit/same-tokens/internal/answer"
 )
 
 // The first line by hand of the design. In step 2 the second pushes itself out,
@@ -139,29 +135,15 @@ func TestRowLimit(t *testing.T) {
 	})
 }
 
-// One request alone gives what internal/answer gives today.
-func TestOneAloneIsAsAnswer(t *testing.T) {
-	text, err := os.ReadFile("../../reference/tiny/tokens.json")
-	var file struct {
-		Questions []struct{ Prompt, Answer []int }
-	}
-	if err == nil {
-		err = json.Unmarshal(text, &file)
-	}
-	if err != nil || len(file.Questions) != 6 {
-		t.Fatalf("%d tiny questions, %v", len(file.Questions), err)
-	}
+// One request alone gives what engine.Step gives one row at a time, with a pool
+// of its own and without the line (run holds it against that), and both give the
+// library's tokens.
+func TestOneAloneIsAsStepByStep(t *testing.T) {
 	m := tiny(t)
-	for i, q := range file.Questions {
-		want, err := answer.Run(m, pool(16, 16), q.Prompt, answer.Settings{Length: len(q.Answer), Threads: 1})
-		if err != nil {
-			t.Fatal(err)
-		}
+	for i, q := range tinyQuestions(t) {
 		got := run(t, m, pool(16, 16), Settings{Together: 8, Threads: 1}, requests(len(q.Answer), q.Prompt))
-		a := got.answers[1]
-		if !slices.Equal(a.tokens, q.Answer) || !slices.Equal(a.tokens, want.Tokens) ||
-			!slices.Equal(a.fingerprints, want.Fingerprints) {
-			t.Errorf("question %d: tokens %v, answer gives %v", i+1, a.tokens, want.Tokens)
+		if a := got.answers[1]; !slices.Equal(a.tokens, q.Answer) {
+			t.Errorf("question %d: tokens %v, want %v", i+1, a.tokens, q.Answer)
 		}
 	}
 }
