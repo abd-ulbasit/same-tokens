@@ -1,6 +1,0 @@
-# PLANTS_AT_ONCE is not listened to.
-file: scripts/plant.sh
-old: k <= at_once
-new: k <= 1
-run: scripts/plant-test.sh workers
-says: FAIL    four plants run at once

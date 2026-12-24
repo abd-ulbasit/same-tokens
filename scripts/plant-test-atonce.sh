@@ -127,8 +127,8 @@ waiting='grep -q right word.txt || { echo $$ >"$FOUR"; exec sleep 60; }'
 anew
 for k in 1 2 3; do plant "w$k" 'file: word.txt' 'old: right' "new: wrong$k" "run: $waiting # $k" 'says: x'; done
 plant w4 'file: word.txt' 'old: right' 'new: wrong4' "run: $waiting # 4" 'says: x'
-# stopped SIGNAL STATUS TO: TO is "-" for the group of the script, as Ctrl-C does, or
-# nothing for the script alone.
+# stopped SIGNAL STATUS TO [again]: TO is "-" for the group of the script, as Ctrl-C does, or
+# nothing for the script alone. With "again" the signal is sent twice.
 stopped() {
   local script pid pids=() left=()
   [[ -n $(bash -c "trap : $1; trap -p $1") ]] || { echo "SKIP    $1 is ignored here" && return; }
@@ -137,13 +137,14 @@ stopped() {
   script=$!
   set +m
   while [ ${#pids[@]} -lt 4 ] && read -r -t 60 -u 8 pid; do pids+=("$pid"); done
-  is "$1 $3: four commands are running" test "${#pids[@]}" = 4
+  is "$1 $3${4:+ again}: four commands are running" test "${#pids[@]}" = 4
   kill "-$1" -- "$3$script"
+  [ $# -lt 4 ] || { sleep 1 && kill "-$1" -- "$3$script" 2>/dev/null || :; }
   status=0 && wait "$script" || status=$?
   for pid in ${pids[@]+"${pids[@]}"}; do ! kill -0 "$pid" 2>/dev/null || left+=("$pid"); done
-  is "$1 $3: ends with $2" test "$status" = "$2"
-  is "$1 $3: nothing goes on running" test "${#left[@]}" = 0
-  is "$1 $3: no temporary folder is left" empty "$tmp/own"
+  is "$1 $3${4:+ again}: ends with $2" test "$status" = "$2"
+  is "$1 $3${4:+ again}: nothing goes on running" test "${#left[@]}" = 0
+  is "$1 $3${4:+ again}: no temporary folder is left" empty "$tmp/own"
   [ ${#left[@]} -eq 0 ] || kill -KILL "${left[@]}" 2>/dev/null || :
 }
 stopped INT 130 -
@@ -152,4 +153,6 @@ stopped HUP 129 -
 # Once more, and now one command does not heed TERM.
 plant w4 'file: word.txt' 'old: right' 'new: wrong4' "run: trap '' TERM; $waiting" 'says: x'
 stopped TERM 143 ''
+# A second Ctrl-C while the script still waits for that command.
+stopped INT 130 - again
 fi

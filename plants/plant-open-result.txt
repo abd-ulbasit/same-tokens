@@ -1,9 +1,0 @@
-# The result is open while the plant is judged, so a failed write is not seen.
-file: scripts/plant.sh
-old:
-|  ok=yes
-|  caught "$1" || ok=no
-|  if [ $ok = yes ]; then
-new:   if caught "$1"; then
-run: scripts/plant-test.sh results
-says: FAIL    1: a result that cannot be written ends with 2

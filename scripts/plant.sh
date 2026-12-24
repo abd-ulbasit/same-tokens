@@ -74,7 +74,8 @@ fi
 own=$(mktemp -d "${TMPDIR:-/tmp}/plant.XXXXXX")
 # shellcheck source=scripts/plant-workers.sh
 . scripts/plant-workers.sh
-trap 'stop; rm -rf "$own"' EXIT
+# A second Ctrl-C must not end this before the folder is gone.
+trap 'trap "" INT TERM HUP; stop; rm -rf "$own"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
