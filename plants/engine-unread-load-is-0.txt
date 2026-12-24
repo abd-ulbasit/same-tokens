@@ -1,0 +1,12 @@
+# The command: a load that cannot be read says the machine was idle.
+file: cmd/engine/load.go
+old:
+|		return 0, fmt.Errorf("reading the load average: %w", err)
+|	}
+|	load, err := parseLoad
+new:
+|		return 0, nil
+|	}
+|	load, err := parseLoad
+run: go test ./cmd/engine -run '^TestLoadAverage$'
+says: --- FAIL: TestLoadAverage

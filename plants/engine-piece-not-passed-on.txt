@@ -1,0 +1,6 @@
+# The command: -piece is read and dropped, so the run in pieces is a whole one again.
+file: cmd/engine/run.go
+old: Piece: o.piece}
+new: Piece: 0}
+run: go test ./cmd/engine -run '^TestTinyQuestions$'
+says: --- FAIL: TestTinyQuestions

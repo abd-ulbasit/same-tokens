@@ -1,0 +1,18 @@
+# The command: the load is read after the questions, with our own run in it.
+file: cmd/engine/run.go
+old:
+|	if r.Load, err = o.load(); err != nil {
+|		return err
+|	}
+|	if err := answerAll(&r, model, o, ask, progress); err != nil {
+|		return err
+|	}
+new:
+|	if err := answerAll(&r, model, o, ask, progress); err != nil {
+|		return err
+|	}
+|	if r.Load, err = o.load(); err != nil {
+|		return err
+|	}
+run: go test ./cmd/engine -run '^TestLoadIsReadBeforeTheFirstQuestion$'
+says: --- FAIL: TestLoadIsReadBeforeTheFirstQuestion

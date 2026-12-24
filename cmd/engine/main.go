@@ -1,0 +1,104 @@
+// Command engine answers the questions of an ask file with our own engine and
+// writes what it saw to a run file. It is told no answers and says nothing about
+// right or wrong: another program judges the file.
+//
+// It exists so that running and judging stay apart. If it were wrong, the file
+// could say something that did not happen: another model's hash, numbers under
+// the wrong question, a load that was never read, half a run, or an old run
+// replaced by a new one.
+//
+// Progress goes to standard error. Nothing goes to standard output.
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"runtime"
+
+	"github.com/abd-ulbasit/same-tokens/internal/engine"
+)
+
+const usage = "usage: engine -model FILE -sizes smollm2|tiny -ask FILE -out FILE [-threads 1] [-piece 0]"
+
+// exitFailed means that there is no run: the engine could not, or was used
+// wrongly. It judges nothing, so it never ends with 1.
+const exitFailed = 2
+
+// errUsage marks a command line that was not understood.
+var errUsage = errors.New("wrong usage")
+
+// options is what the command line says.
+type options struct {
+	model, sizeName, ask, out string
+	sizes                     engine.Sizes
+	threads, piece            int
+	// load reads the load average. A field, so that a test can see when.
+	load func() (float64, error)
+}
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stderr))
+}
+
+func run(args []string, errs io.Writer) int {
+	o, err := parseOptions(args)
+	if err == nil {
+		err = answerAsk(o, errs)
+	}
+	if err == nil {
+		return 0
+	}
+	fmt.Fprintf(errs, "engine: %v\n", err)
+	if errors.Is(err, errUsage) {
+		fmt.Fprintln(errs, usage)
+	}
+	return exitFailed
+}
+
+func parseOptions(args []string) (options, error) {
+	o := options{load: func() (float64, error) { return loadAverage(thisSystem) }}
+	flags := flag.NewFlagSet("engine", flag.ContinueOnError)
+	flags.SetOutput(io.Discard) // errors and the usage are printed in one place
+	flags.StringVar(&o.model, "model", "", "")
+	flags.StringVar(&o.sizeName, "sizes", "", "")
+	flags.StringVar(&o.ask, "ask", "", "")
+	flags.StringVar(&o.out, "out", "", "")
+	flags.IntVar(&o.threads, "threads", 1, "")
+	flags.IntVar(&o.piece, "piece", 0, "")
+	if err := flags.Parse(args); err != nil {
+		return o, fmt.Errorf("%w: %w", errUsage, err)
+	}
+	if flags.NArg() > 0 {
+		return o, fmt.Errorf("%w: %q is not a flag", errUsage, flags.Arg(0))
+	}
+	for _, needed := range []struct{ name, value string }{
+		{"-model", o.model}, {"-sizes", o.sizeName}, {"-ask", o.ask}, {"-out", o.out},
+	} {
+		if needed.value == "" {
+			return o, fmt.Errorf("%w: %s is needed", errUsage, needed.name)
+		}
+	}
+	switch o.sizeName {
+	case "smollm2":
+		o.sizes = engine.SmolLM2
+	case "tiny":
+		o.sizes = engine.Tiny
+	default:
+		return o, fmt.Errorf("%w: -sizes is %q, want smollm2 or tiny", errUsage, o.sizeName)
+	}
+	if o.threads < 1 {
+		return o, fmt.Errorf("%w: -threads is %d, want 1 or more", errUsage, o.threads)
+	}
+	// More threads than processors take turns, and the file would still say that
+	// all of them worked.
+	if most := runtime.GOMAXPROCS(0); o.threads > most {
+		return o, fmt.Errorf("%w: -threads is %d, GOMAXPROCS is %d", errUsage, o.threads, most)
+	}
+	if o.piece < 0 {
+		return o, fmt.Errorf("%w: -piece is %d, want 0 or more", errUsage, o.piece)
+	}
+	return o, nil
+}
