@@ -1,9 +1,11 @@
 // Command verdict runs the judge of package verdict on files: "ask" writes the
 // questions without their answers for the engine, "runs" judges two runs of it
 // against the reference, "speed" applies the PRD's speed rule to a folder of
-// runs, and "processors" compares a run with kept fingerprints, bit for bit. It
-// exits with 0 for passed, 1 for judged and not passed (for "processors": bits
-// differ), and 2 when it could not judge.
+// runs, and "processors" compares a run with kept fingerprints, bit for bit.
+// "ask-together" writes the 32 questions of the run with many requests, and
+// "together" compares their answers given together with those given alone. It
+// exits with 0 for passed, 1 for judged and not passed (for "processors" and
+// "together": bits differ), and 2 when it could not judge or refused to.
 //
 // It is a program of its own so that the engine never judges itself. If it were
 // wrong, a script could go on after a run that did not pass.
@@ -25,7 +27,9 @@ import (
 const usage = `usage: verdict ask   TOKENS VALUES
        verdict runs  TOKENS VALUES RUN1 RUN2
        verdict speed TOKENS VALUES FOLDER
-       verdict processors KEPT RUN`
+       verdict processors KEPT RUN
+       verdict ask-together TOKENS VALUES
+       verdict together TOKENS VALUES ALONE AGAIN RUN`
 
 const (
 	passed      = 0
@@ -38,7 +42,7 @@ func main() {
 }
 
 func run(args []string, out, errs io.Writer) int {
-	arguments := map[string]int{"ask": 3, "runs": 5, "speed": 4, "processors": 3}
+	arguments := map[string]int{"ask": 3, "runs": 5, "speed": 4, "processors": 3, "ask-together": 3, "together": 6}
 	if len(args) == 0 || len(args) != arguments[args[0]] {
 		fmt.Fprintln(errs, usage)
 		return couldNotRun
@@ -69,6 +73,10 @@ func judge(args []string, out io.Writer) (int, error) {
 		return runs(want, args[3], args[4], out)
 	case "speed":
 		return speed(want, args[3], out)
+	case "ask-together":
+		return askTogether(want, out)
+	case "together":
+		return together(want, args[3], args[4], args[5], out)
 	}
 	return passed, report.WriteAsk(out, verdict.Ask(want))
 }

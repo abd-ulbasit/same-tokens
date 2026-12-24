@@ -1,0 +1,6 @@
+# A map with more in it than the model would pass.
+file: internal/memory/stories_test.go
+old: if seen != whole {
+new: if false {
+run: go test ./internal/memory -run '^TestStoriesRefusesABadMap$'
+says: one state more: <nil>

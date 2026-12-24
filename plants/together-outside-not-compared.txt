@@ -1,0 +1,6 @@
+# Alone must give the tokens of the library.
+file: internal/verdict/together.go
+old: if token != q.Answer[k] {
+new: if token != q.Answer[k] && k == 0 {
+run: go test ./internal/verdict -run '^TestTogetherRefusesARun$'
+says: --- FAIL: TestTogetherRefusesARun

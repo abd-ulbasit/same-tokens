@@ -4,6 +4,7 @@
 package verdict
 
 import (
+	"encoding/binary"
 	"fmt"
 
 	"github.com/abd-ulbasit/same-tokens/internal/report"
@@ -46,7 +47,13 @@ func newWalk(asked Asked, run report.Run) *walk {
 
 // beginning is the tokens of q from 0 to before end: what a block that ends
 // there holds. Two blocks hold the same when these are equal.
-func (q *asking) beginning(end int) string { return fmt.Sprint(q.tokens[:end]) }
+func (q *asking) beginning(end int) string {
+	var key []byte // 8 bytes a token
+	for _, token := range q.tokens[:end] {
+		key = binary.LittleEndian.AppendUint64(key, uint64(token))
+	}
+	return string(key)
+}
 
 // known is how many tokens of q there are before this step: the question, and
 // one more for each row from the question's last token on.

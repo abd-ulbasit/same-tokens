@@ -36,6 +36,9 @@ func oneRun(want Reference, which string, run report.Run) error {
 	if run.SHA256 != want.SHA256 {
 		add("it loaded the model %q, the reference is of %q", run.SHA256, want.SHA256)
 	}
+	if err := oneAtATime(run); err != nil {
+		add("%w", err)
+	}
 	if run.Threads < 1 || run.LargestStep < 1 || !(run.Load >= 0) {
 		add("%d threads, a largest step of %d and a load of %g cannot be", run.Threads, run.LargestStep, run.Load)
 	}
@@ -55,6 +58,17 @@ func oneRun(want Reference, which string, run report.Run) error {
 		add("%w", err)
 	}
 	return errors.Join(problems...)
+}
+
+// oneAtATime refuses what Runs, Speed and Processors say nothing about: a run
+// that broke a rule on purpose, or one that answered several questions at once.
+// Its tokens can match the reference all the same.
+func oneAtATime(run report.Run) error {
+	if run.Broken != "" || run.Together != 0 {
+		return fmt.Errorf("it says broken %q and %d requests together: this judgement is of the safe path, one question at a time",
+			run.Broken, run.Together)
+	}
+	return nil
 }
 
 // answer counts tokens from 1, as the PRD does for the place of a change.

@@ -1,0 +1,10 @@
+# Without the witness a call for each request passes as the fast path.
+file: internal/verdict/together.go
+old:
+|if run.Broken != "" {
+|
+new:
+|if false {
+|
+run: go test ./internal/verdict -run '^TestTogetherRefusesFalseRuns$'
+says: --- FAIL: TestTogetherRefusesFalseRuns

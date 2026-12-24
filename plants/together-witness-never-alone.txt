@@ -1,0 +1,6 @@
+# With company in its first step, another order for one row could look like company.
+file: internal/verdict/together.go
+old: len(run.Steps[steps[0]]) > 1
+new: len(run.Steps[steps[0]]) > 9
+run: go test ./internal/verdict -run '^TestWitness$'
+says: --- FAIL: TestWitness

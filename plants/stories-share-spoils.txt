@@ -1,0 +1,11 @@
+# Share clears the block: only its numbers show it.
+file: internal/memory/holder.go
+old:
+|b.users++
+|
+new:
+|spoil(b.numbers)
+|	b.users++
+|
+run: go test ./internal/memory -run '^TestStories$'
+says: code  s - - | NaN

@@ -1,0 +1,6 @@
+# A push-out before the first token costs no answer anything.
+file: internal/verdict/together.go
+old: seen.PushedInAnswer < 1
+new: seen.Pushed < 1
+run: go test ./internal/verdict -run '^TestTogetherLimits$'
+says: --- FAIL: TestTogetherLimits

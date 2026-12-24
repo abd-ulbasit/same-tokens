@@ -1,0 +1,6 @@
+# A run in which no block was shared shows nothing.
+file: internal/verdict/together.go
+old: seen.Shared < 1
+new: seen.Shared < 0
+run: go test ./internal/verdict -run '^TestTogetherLimits$'
+says: --- FAIL: TestTogetherLimits

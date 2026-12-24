@@ -1,0 +1,6 @@
+# still_free of the model: a shared block stays on the free list.
+file: internal/memory/holder.go
+old: if b.users == 0 {
+new: if false {
+run: go test ./internal/memory -run '^TestStories$'
+says: is held and on the free list

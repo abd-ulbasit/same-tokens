@@ -1,0 +1,6 @@
+# An engine that does not repeat itself alone shows nothing.
+file: internal/verdict/together.go
+old: c.Token != "" {
+new: c.Token != "" && false {
+run: go test ./internal/verdict -run '^TestTogetherRefusesARun$'
+says: --- FAIL: TestTogetherRefusesARun

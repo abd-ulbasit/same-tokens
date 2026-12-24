@@ -1,0 +1,6 @@
+# The questions arrive two steps apart.
+file: internal/verdict/together.go
+old: arriveApart*i)
+new: i)
+run: go test ./internal/verdict -run '^TestAskTogether$'
+says: --- FAIL: TestAskTogether

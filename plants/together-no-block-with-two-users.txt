@@ -1,0 +1,6 @@
+# No block ever has two users: the run must be refused.
+file: internal/verdict/together.go
+old: seen.Crowded < 1
+new: seen.Crowded < 0
+run: go test ./internal/verdict -run '^TestTogetherRefusesFalseRuns$'
+says: --- FAIL: TestTogetherRefusesFalseRuns

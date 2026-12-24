@@ -1,0 +1,6 @@
+# A block that is taken still holds what it held before.
+file: internal/memory/holder.go
+old: spoil(fresh.numbers)
+new: _ = spoil
+run: go test ./internal/memory -run '^TestStories$'
+says: code  s - - | written:

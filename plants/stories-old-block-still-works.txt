@@ -1,0 +1,6 @@
+# A request that kept a block would read what its next owner writes.
+file: internal/memory/holder.go
+old: b.numbers, b.label = nil, nil
+new: b.label = nil
+run: go test ./internal/memory -run '^TestStories$'
+says: the block from before still works

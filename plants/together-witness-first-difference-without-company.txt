@@ -1,0 +1,6 @@
+# The first fingerprint that is not that of alone must come from a shared step.
+file: internal/verdict/together.go
+old: len(parts) < 2
+new: len(parts) < 1
+run: go test ./internal/verdict -run '^TestTogetherRefusesAWitnessWithoutCompany$'
+says: --- FAIL: TestTogetherRefusesAWitnessWithoutCompany

@@ -35,9 +35,11 @@ type simRequest struct {
 type sim struct {
 	size, together, rows int
 	all, free            []*simBlock // free: the next to be taken first
-	line                 []*simRequest
-	running              int
-	log                  [][][3]int
+	// For the false runs of the comparison: nobody joins a block that has a user.
+	noTwo   bool
+	line    []*simRequest
+	running int
+	log     [][][3]int
 	// its own counts
 	seen             Seen
 	parts            int
@@ -97,6 +99,9 @@ func (s *sim) place(r *simRequest) (wait, self bool) {
 			label = fmt.Sprint(r.known[:end])
 		}
 		at := slices.IndexFunc(s.all, func(b *simBlock) bool { return label != "" && b.label == label })
+		if at >= 0 && s.noTwo && s.all[at].users > 0 {
+			at, label = -1, "" // a second block with these tokens, which nobody can find
+		}
 		if at >= 0 {
 			b := s.all[at]
 			if !b.filled {

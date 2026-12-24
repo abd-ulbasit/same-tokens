@@ -1,0 +1,6 @@
+# The two runs alone use different numbers of threads.
+file: internal/verdict/together.go
+old: alone.Threads == again.Threads {
+new: alone.Threads == again.Threads && false {
+run: go test ./internal/verdict -run '^TestTogetherRefusesARun$'
+says: --- FAIL: TestTogetherRefusesARun

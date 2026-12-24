@@ -1,0 +1,6 @@
+# Another order for one row too: question 1 differs without company.
+file: internal/verdict/together.go
+old: len(parts) < 2 {
+new: len(parts) < 2 && k > 0 {
+run: go test ./internal/verdict -run '^TestTogetherRefusesFalseRuns$'
+says: --- FAIL: TestTogetherRefusesFalseRuns

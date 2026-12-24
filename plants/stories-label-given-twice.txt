@@ -1,0 +1,6 @@
+# Take gives a label that another block has already.
+file: internal/memory/holder.go
+old: case tokens != nil && p.Find(tokens) != nil:
+new: case false:
+run: go test ./internal/memory -run '^TestStories$'
+says: the model does not allow take
