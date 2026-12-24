@@ -123,16 +123,25 @@ func TestStopWhileFillingLosesTheLabel(t *testing.T) {
 
 // Every refusal is tried on the same pool, and none may change the books.
 func TestRefusals(t *testing.T) {
-	p, a, b := small(4), &Holder{}, &Holder{}
+	p, a, b := small(7), &Holder{}, &Holder{}
 	finished(p, a, label(4))
 	p.Take(a, p.Next(), label(8)) // a is filling
-	shared, filling, free := a.Blocks[0], a.Blocks[1], p.Next()
+	shared, filling, free := a.Blocks[0], a.Blocks[1], (*Block)(nil)
 	foreign := take(small(1), &Holder{})
+	// c holds a block with a label, d one without.
+	c, d := &Holder{}, &Holder{}
+	p.Share(c, shared, label(4))
+	finished(p, d, nil)
+	elsewhere := []int{9, 9, 9, 9, 5, 6, 7, 8}
+	e := &Holder{}
+	finished(p, e, elsewhere[:4], elsewhere)
+	filled := e.Blocks[1]
+	free = p.Next()
 	var empty Holder
-	full := []*Holder{a, b}
+	full := []*Holder{a, b, c, d, e}
 	p.Share(b, shared, label(4))
 	other := []int{1, 2, 3, 9}
-	for _, c := range []struct {
+	for _, r := range []struct {
 		says string
 		do   func()
 	}{
@@ -151,15 +160,48 @@ func TestRefusals(t *testing.T) {
 		{"last block is not full", func() { p.Take(a, free, nil) }},
 		{"a label of 3 tokens", func() { p.Take(&empty, free, label(3)) }},
 		{"a label of 4 tokens", func() { p.Take(b, free, other) }},
+		{"does not begin with", func() { p.Share(c, filled, elsewhere) }},
+		{"does not begin with", func() { p.Take(c, free, elsewhere) }},
+		{"after a block without one", func() { p.Share(d, filled, elsewhere) }},
+		{"after a block without one", func() { p.Take(d, free, label(8)) }},
 		{"nothing is being filled", func() { p.Fill(b) }},
 		{"nothing is being filled", func() { p.Fill(&empty) }},
 		{"holds nothing", func() { p.Stop(&empty) }},
 	} {
-		mustPanic(t, c.says, c.do)
+		mustPanic(t, r.says, r.do)
 		right(t, p, full...)
 		if p.Next() != free || len(empty.Blocks) != 0 {
-			t.Fatalf("the refused call with %q changed something", c.says)
+			t.Fatalf("the refused call with %q changed something", r.says)
 		}
+	}
+}
+
+// The caller chooses which free block is taken, not only the next one.
+func TestTakeOfAnotherFreeBlock(t *testing.T) {
+	p, h := small(3), &Holder{}
+	first, second, third := p.blocks[0], p.blocks[1], p.blocks[2]
+	memory := &second.numbers[0]
+	p.Take(h, second, nil)
+	if &h.Blocks[0].numbers[0] != memory {
+		t.Fatal("another block's memory was given")
+	}
+	if want := []*Block{first, third}; !slices.Equal(p.free, want) {
+		t.Fatalf("free list %p, want %p", p.free, want)
+	}
+	right(t, p, h)
+}
+
+// A block is full only after Fill. Were it full before, Check could not see a
+// block that was given up half done and kept its label.
+func TestTakenBlockIsNotFullBeforeFill(t *testing.T) {
+	p, h := small(1), &Holder{}
+	p.Take(h, p.Next(), label(4))
+	if h.Blocks[0].full {
+		t.Fatal("full before Fill")
+	}
+	p.Fill(h)
+	if !h.Blocks[0].full {
+		t.Fatal("not full after Fill")
 	}
 }
 

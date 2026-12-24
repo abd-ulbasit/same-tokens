@@ -89,6 +89,9 @@ func (b *Block) Filling() bool { return b.filling }
 // At gives the keys and values of one position in one layer. position counts from
 // the start of the question. The block does not know which part of the question it
 // holds, so two positions that are Positions() apart get the same place.
+//
+// Slices that somebody keeps from At still point at the memory after the block is
+// dead, and see what its next owner writes there: nothing here can stop that.
 func (b *Block) At(layer, position int) (keys, values []float32) {
 	if b.numbers == nil {
 		panic("memory: At on a block whose memory was taken anew")

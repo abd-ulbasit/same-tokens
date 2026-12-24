@@ -1,0 +1,10 @@
+# A block gets a label although the holder does not say how it began.
+file: internal/memory/holder.go
+old:
+|case before == nil:
+|		panic
+new:
+|case before == nil && h.filling:
+|		panic
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

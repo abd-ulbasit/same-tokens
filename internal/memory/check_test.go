@@ -40,7 +40,20 @@ func TestCheckFindsWrongBooks(t *testing.T) {
 		},
 		"block 1 says filling is false, the holders say true": func(p *Pool, a, b *Holder) { p.blocks[1].filling = false },
 		"block 0 says filling is true, the holders say false": func(p *Pool, a, b *Holder) { p.blocks[0].filling = true },
-		"block 0 has no label and 2 users":                    func(p *Pool, a, b *Holder) { p.blocks[0].label = nil },
+		"block 1 has no label and 2 users": func(p *Pool, a, b *Holder) {
+			b.Blocks, a.filling = append(b.Blocks, p.blocks[1]), false
+			p.blocks[1].users, p.blocks[1].label, p.blocks[1].filling = 2, nil, false
+		},
+		// The blocks of a holder: a has the two of its beginning, b the first.
+		"holder 0, place 0: a label of 8 tokens, want 4": func(p *Pool, a, b *Holder) { a.Blocks = a.Blocks[1:] },
+		"holder 1, place 0: a label of 8 tokens, want 4": func(p *Pool, a, b *Holder) { b.Blocks[0] = a.Blocks[1] },
+		"holder 0, place 0: a label of 3 tokens, want 4": func(p *Pool, a, b *Holder) { p.blocks[0].label = label(3) },
+		"holder 1 holds a block twice":                   func(p *Pool, a, b *Holder) { b.Blocks = append(b.Blocks, b.Blocks[0]) },
+		"holder 0, place 1: a label that does not begin": func(p *Pool, a, b *Holder) { p.blocks[1].label[0] = 9 },
+		"holder 0, place 1: a label after a block":       func(p *Pool, a, b *Holder) { p.blocks[0].label = nil },
+		"holder 1 is filling and holds nothing":          func(p *Pool, a, b *Holder) { b.Blocks, b.filling = nil, true },
+		"block 3 is dead":                                func(p *Pool, a, b *Holder) { p.blocks[3].numbers = nil },
+		"block 3 has the memory of an earlier block":     func(p *Pool, a, b *Holder) { p.blocks[3].numbers = p.blocks[2].numbers },
 		"holder 1 holds a block that is not": func(p *Pool, a, b *Holder) {
 			b.Blocks[0] = &Block{pool: p}
 		},

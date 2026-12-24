@@ -16,10 +16,10 @@ type counted struct{ users, filling int }
 func (p *Pool) Check(holders []*Holder) error {
 	held := map[*Block]counted{}
 	for n, h := range holders {
+		if err := p.checkHolder(h); err != nil {
+			return fmt.Errorf("memory: holder %d%w", n, err)
+		}
 		for i, b := range h.Blocks {
-			if !slices.Contains(p.blocks, b) {
-				return fmt.Errorf("memory: holder %d holds a block that is not one of the pool's", n)
-			}
 			c := held[b]
 			c.users++
 			if h.filling && i == len(h.Blocks)-1 {
@@ -34,12 +34,61 @@ func (p *Pool) Check(holders []*Holder) error {
 		}
 	}
 	for i, b := range p.blocks {
+		if err := p.checkMemory(i); err != nil {
+			return fmt.Errorf("memory: block %d %w", i, err)
+		}
 		if err := p.checkUse(b, held[b]); err != nil {
 			return fmt.Errorf("memory: block %d %w", i, err)
 		}
 		if err := p.checkLabel(b, held[b]); err != nil {
 			return fmt.Errorf("memory: block %d %w", i, err)
 		}
+	}
+	return nil
+}
+
+// checkHolder looks at the blocks of one request: they are the pool's, and their
+// labels say that they lie in the order of one beginning. Blocks without a label
+// say nothing about their place, so Check cannot see them swapped or missing.
+func (p *Pool) checkHolder(h *Holder) error {
+	if h.filling && len(h.Blocks) == 0 {
+		return fmt.Errorf(" is filling and holds nothing")
+	}
+	for i, b := range h.Blocks {
+		switch {
+		case !slices.Contains(p.blocks, b):
+			return fmt.Errorf(" holds a block that is not one of the pool's")
+		case slices.Index(h.Blocks, b) < i:
+			return fmt.Errorf(" holds a block twice")
+		case b.label == nil:
+			continue
+		}
+		if want := (i + 1) * p.positions; len(b.label) != want {
+			return fmt.Errorf(", place %d: a label of %d tokens, want %d", i, len(b.label), want)
+		}
+		if i == 0 {
+			continue
+		}
+		switch before := h.Blocks[i-1].label; {
+		case before == nil:
+			return fmt.Errorf(", place %d: a label after a block without one", i)
+		case !slices.Equal(before, b.label[:len(before)]):
+			return fmt.Errorf(", place %d: a label that does not begin with the one before", i)
+		}
+	}
+	return nil
+}
+
+// checkMemory looks for a dead block in the pool, and for two blocks around the
+// same numbers, which two requests would then both write.
+func (p *Pool) checkMemory(i int) error {
+	b := p.blocks[i]
+	same := func(o *Block) bool { return len(o.numbers) > 0 && &o.numbers[0] == &b.numbers[0] }
+	switch {
+	case b.numbers == nil:
+		return fmt.Errorf("is dead")
+	case len(b.numbers) > 0 && slices.ContainsFunc(p.blocks[:i], same):
+		return fmt.Errorf("has the memory of an earlier block")
 	}
 	return nil
 }

@@ -28,14 +28,33 @@ func (p *Pool) Find(tokens []int) *Block {
 }
 
 // wants refuses a holder that cannot have one more block, and a label that does
-// not end where that block ends. A label that is too short or too long would
-// file the block under another beginning than the one calculated into it.
+// not fit what the holder has. A label must end where the new block ends, and
+// begin with the label of the block before. Else the block is filed under other
+// tokens than the request has read, or the request goes on in another beginning.
+//
+// After a block without a label, no block has one. A step ("How a step is
+// planned" in docs/milestones/3-interfaces.md) gives a block no label when it
+// ends at or after the last known token. The next block is needed only when
+// that token is past the end, and it grows one token a step, so the next block
+// ends after it too. After a push-out the request starts again, holding nothing.
 func (p *Pool) wants(h *Holder, tokens []int) {
 	if h.filling {
 		panic("memory: one more block for a holder whose last block is not full")
 	}
-	if end := (len(h.Blocks) + 1) * p.positions; tokens != nil && len(tokens) != end {
+	if tokens == nil {
+		return
+	}
+	if end := (len(h.Blocks) + 1) * p.positions; len(tokens) != end {
 		panic(fmt.Sprintf("memory: a label of %d tokens for a block that ends after %d", len(tokens), end))
+	}
+	if len(h.Blocks) == 0 {
+		return
+	}
+	switch before := h.Blocks[len(h.Blocks)-1].label; {
+	case before == nil:
+		panic("memory: a label after a block without one")
+	case !slices.Equal(before, tokens[:len(before)]):
+		panic("memory: a label that does not begin with that of the block before")
 	}
 }
 

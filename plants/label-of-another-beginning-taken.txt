@@ -1,0 +1,6 @@
+# A request goes on in the blocks of another beginning.
+file: internal/memory/holder.go
+old: case !slices.Equal(before, tokens[:len(before)]):
+new: case false:
+run: go test ./internal/memory -run '^TestRefusals$'
+says: --- FAIL: TestRefusals

@@ -1,5 +1,9 @@
 file: internal/memory/holder.go
-old: if len(h.Blocks) == 0 {
-new: if false {
+old:
+|if len(h.Blocks) == 0 {
+|		panic
+new:
+|if false {
+|		panic
 run: go test ./internal/memory -run '^TestRefusals$'
 says: --- FAIL: TestRefusals
