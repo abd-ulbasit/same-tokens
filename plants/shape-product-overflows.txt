@@ -1,0 +1,5 @@
+file: internal/weights/parts.go
+old: if d > size/2/count {
+new: if count*d > size/2 {
+run: go test ./internal/weights -run '^TestRefused$'
+says: --- FAIL: TestRefused

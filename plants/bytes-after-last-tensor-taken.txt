@@ -1,0 +1,5 @@
+file: internal/weights/header.go
+old: if next != size {
+new: if next > size {
+run: go test ./internal/weights -run '^TestRefused$'
+says: --- FAIL: TestRefused
