@@ -1,0 +1,6 @@
+# Run takes a block before a position needs it.
+file: internal/answer/request.go
+old: *r.pool.Positions <= last {
+new: *r.pool.Positions <= last+1 {
+run: go test ./internal/answer -run '^TestTakesNoBlockTooMany$'
+says: --- FAIL: TestTakesNoBlockTooMany

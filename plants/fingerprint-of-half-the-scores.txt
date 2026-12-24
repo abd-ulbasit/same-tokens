@@ -1,0 +1,6 @@
+# Only the first half of the scores is hashed.
+file: internal/answer/scores.go
+old: sha256.Sum256(raw)
+new: sha256.Sum256(raw[:len(raw)/2])
+run: go test ./internal/answer -run '^TestFingerprint$'
+says: --- FAIL: TestFingerprint

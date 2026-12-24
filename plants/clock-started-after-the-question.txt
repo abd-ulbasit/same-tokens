@@ -1,0 +1,11 @@
+# First and Last would not count reading the question.
+file: internal/answer/answer.go
+old:
+|	var result Result
+|
+new:
+|	start = time.Now()
+|	var result Result
+|
+run: go test ./internal/answer -run '^TestClockStartsBeforeTheQuestion$'
+says: --- FAIL: TestClockStartsBeforeTheQuestion

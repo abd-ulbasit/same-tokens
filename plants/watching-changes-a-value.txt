@@ -1,0 +1,13 @@
+# Watch writes to the stored values it is shown.
+file: internal/answer/request.go
+old:
+|		var largest float32
+|
+new:
+|		if part == "value" {
+|			numbers[0] *= 1.0000001
+|		}
+|		var largest float32
+|
+run: go test ./internal/answer -run '^TestWatchingChangesNothing$'
+says: --- FAIL: TestWatchingChangesNothing

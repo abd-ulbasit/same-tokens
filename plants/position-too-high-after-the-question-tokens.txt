@@ -1,0 +1,6 @@
+# Every token after the question is sent one position too high.
+file: internal/answer/answer.go
+old: position := len(question) + len(result.Tokens) - 1
+new: position := len(question) + len(result.Tokens)
+run: go test ./internal/answer -run '^TestTokens$'
+says: --- FAIL: TestTokens

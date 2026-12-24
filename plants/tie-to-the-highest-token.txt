@@ -1,0 +1,6 @@
+# Best: of two equal scores the later one wins.
+file: internal/answer/scores.go
+old: if v > scores[best] {
+new: if v >= scores[best] {
+run: go test ./internal/answer -run '^TestBest$'
+says: --- FAIL: TestBest

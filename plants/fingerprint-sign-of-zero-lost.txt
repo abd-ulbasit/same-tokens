@@ -1,0 +1,6 @@
+# -0 is hashed as +0.
+file: internal/answer/scores.go
+old: math.Float32bits(v)
+new: math.Float32bits(v+0)
+run: go test ./internal/answer -run '^TestFingerprint$'
+says: --- FAIL: TestFingerprint
