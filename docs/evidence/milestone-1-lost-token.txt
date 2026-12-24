@@ -1,0 +1,56 @@
+Which question loses a token in a stream? 2026-12-24, llama.cpp b13647, throwaway code.
+The server leaves a token out of a stream when it ends in the middle of a character. The count inside the next event
+then jumps by two. Asked: a stream of 128 tokens for one question at a time, temperature 0, cache off, largest step 512, 4 threads.
+Questions and positions count from 1. q8_0 and f16 are SmolLM2-135M, large is SmolLM2-1.7B in the 8-bit format.
+
+== 1. What started it: the first full run on GitHub, with the old questions
+https://github.com/abd-ulbasit/same-tokens/actions/runs/51461060365, AMD EPYC 9V74, q8_0, both tables:
+killed, cut 96: question 4: 96 tokens arrived in 96 events that do not count 1, 2, 3: replace this question
+The count went 93, 95, 97: tokens 94 and 96 were lost. The probes below name only the first. The f16 job ran on an INTEL(R) XEON(R) PLATINUM 8573C and lost nothing.
+This Mac (Apple M1 Pro) had lost nothing in its four tables.
+
+== 2. The old 48 questions and four new openings with three endings each: 60
+The list of new openings, in the order fixed before this ran, after the tables of part 1 had been seen:
+A  The train to the coast leaves at
+B  To sharpen a kitchen knife, hold it
+C  In the back of the garden shed
+D  A letter takes two days to
+https://github.com/abd-ulbasit/same-tokens/actions/runs/51467510473
+f16 on AMD EPYC 7763 64-Core Processor: 60 asked; a token is lost at: none
+f16 on AMD EPYC 9V45 96-Core Processor: 60 asked; a token is lost at: none
+f16 on AMD EPYC 9V74 80-Core Processor: 60 asked; a token is lost at: none
+large on Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz: 60 asked; a token is lost at: [('question 14', 15)]
+q8_0 on AMD EPYC 7763 64-Core Processor: 60 asked; a token is lost at: none
+q8_0 on AMD EPYC 9V45 96-Core Processor: 60 asked; a token is lost at: [('question 4', 94)]
+q8_0 on AMD EPYC 9V74 80-Core Processor: 60 asked; a token is lost at: [('question 4', 94)]
+q8_0 and f16 on Apple M1 Pro: 60 asked; a token is lost at: none
+No opening lost a token. So A became number 4 and B number 14.
+
+== 3. The final 48 questions, and the same four openings again: 60
+https://github.com/abd-ulbasit/same-tokens/actions/runs/51469705244
+Two machines had the AMD EPYC 7763 for q8_0 and f16, with the same result. The other two AMD processors and the
+Intel 8370C of part 2 did not come up again; there every final question was asked in part 2.
+f16 on AMD EPYC 7763 64-Core Processor: 60 asked; a token is lost at: none
+large on AMD EPYC 7763 64-Core Processor: 60 asked; a token is lost at: none
+large on INTEL(R) XEON(R) PLATINUM 8573C: 60 asked; a token is lost at: none
+q8_0 on AMD EPYC 7763 64-Core Processor: 60 asked; a token is lost at: none
+f16 on Apple M1 Pro: 60 asked; a token is lost at: none
+q8_0 on Apple M1 Pro: 60 asked; a token is lost at: none
+
+== 4. What the six replaced questions had done in the first tables, which were made again and are not kept
+Each line: question, then the rows in which its answer had changed, in the order of the table.
+The one-token tables and f16 are left out: none of the six had changed there. The killed row at cut 96 was refused on GitHub.
+q8_0, largest step 512, Apple M1 Pro:
+   4  none
+  14  none
+  20  none
+  30  none
+  36  together, run 1; together, run 2; too little memory; finished by a new request, cut 32; killed, cut 32
+  46  together, run 1; together, run 2; too little memory
+q8_0, largest step 512, AMD EPYC 9V74 80-Core Processor:
+   4  finished by a new request, cut 64; killed, cut 64
+  14  none
+  20  none
+  30  none
+  36  together, run 1; together, run 2; too little memory; finished by a new request, cut 32; killed, cut 32
+  46  together, run 1; together, run 2; too little memory

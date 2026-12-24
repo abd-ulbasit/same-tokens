@@ -32,7 +32,7 @@ func TestPins(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, line := range []string{"Q8_SUM=" + q8SHA256, "F16_SUM=" + f16SHA256, "TAG=b13647"} {
+	for _, line := range []string{"Q8_SUM=" + q8SHA256, "F16_SUM=" + f16SHA256, "LARGE_SUM=" + largeSHA256, "TAG=b13647"} {
 		if !strings.Contains(string(script), "\n"+line+"\n") {
 			t.Errorf("scripts/get-llama.sh has no line %s", line)
 		}
@@ -128,21 +128,20 @@ func TestCommandAndFiles(t *testing.T) {
 		{"the other model named", "mac", inRecord("f16-one", func(r *record.Record) { r.Command = designCommand("q8_0.gguf") }),
 			[]string{commandProblem(f16, other, "f16.gguf")}},
 		{"no -m in the larger", "larger", inRecord("q8_0-normal", func(r *record.Record) { r.Command = []string{"llama-server"} }),
-			[]string{commandProblem(larg, "llama-server", ""), larg + `the list of files holds the model "" 0 times, want once`}},
+			[]string{commandProblem(larg, "llama-server", "large.gguf")}},
 		{"-m last in the larger", "larger", inRecord("q8_0-normal", func(r *record.Record) { r.Command = []string{"-m"} }),
-			[]string{commandProblem(larg, "-m", ""), larg + `the list of files holds the model "" 0 times`}},
-		// -m and its value are all there is: the name must still be found.
-		{"-m and a name alone", "larger", inRecord("q8_0-normal", func(r *record.Record) { r.Command = []string{"-m", "large.gguf"} }),
-			[]string{commandProblem(larg, "-m large.gguf", "large.gguf")}},
+			[]string{commandProblem(larg, "-m", "large.gguf")}},
+		{"another name for the larger", "larger", inRecord("q8_0-normal", func(r *record.Record) { r.Command, r.Files[3].Name = designCommand("q8_0.gguf"), "q8_0.gguf" }),
+			[]string{commandProblem(larg, other, "large.gguf"), larg + `the list of files holds the model "large.gguf" 0 times, want once`}},
 		{"another model", "mac", heads("q8_0", func(h *record.Head) { h.Files[3].SHA256 = "1234" }),
 			[]string{q8 + `the model has sha256 "1234", scripts/get-llama.sh makes ` + q8Sum,
 				`mac/q8_0-one.json: the model has sha256 "1234"`, `mac/q8_0-speed.json: the model has sha256 "1234"`}},
 		{"a small model as the larger", "larger", heads("q8_0", func(h *record.Head) { h.Files[3].SHA256 = q8Sum }),
-			[]string{larg + `the larger model has sha256 "` + q8Sum + `", which is empty or that of a small model`}},
-		{"the other small model as the larger", "larger", heads("q8_0", func(h *record.Head) { h.Files[3].SHA256 = f16Sum }),
-			[]string{larg + "the larger model has sha256"}},
+			[]string{larg + `the model has sha256 "` + q8Sum + `", scripts/get-llama.sh makes ` + largeSum}},
+		{"one digit of the larger's sum", "larger", heads("q8_0", func(h *record.Head) { h.Files[3].SHA256 = "a" + largeSum[1:] }),
+			[]string{larg + "the model has sha256"}},
 		{"the larger without a sum", "larger", heads("q8_0", func(h *record.Head) { h.Files[3].SHA256 = "" }),
-			[]string{larg + "the larger model has sha256"}},
+			[]string{larg + `the model has sha256 ""`}},
 		{"model not listed", "mac", inRecord("f16-one", func(r *record.Record) { r.Files = r.Files[:3] }),
 			[]string{f16 + `the list of files holds the model "f16.gguf" 0 times, want once`}},
 		{"model listed twice", "mac", inRecord("f16-one", func(r *record.Record) { r.Files = append(r.Files, r.Files[3]) }),
@@ -176,7 +175,7 @@ func TestMachine(t *testing.T) {
 		{"the larger on Linux", "larger", func(s *set) {
 			s.records["q8_0-normal"] = honestRecord("runner", "q8_0", 512, []int{64})
 			h := &s.records["q8_0-normal"].Head
-			h.Command, h.Files[3] = designCommand("large.gguf"), record.File{Name: "large.gguf", SHA256: "ffff"}
+			h.Command, h.Files[3] = designCommand("large.gguf"), record.File{Name: "large.gguf", SHA256: largeSum}
 		}, nil},
 	})
 }
@@ -240,4 +239,14 @@ func TestSettings(t *testing.T) {
 		{"memory of the speed", "mac", inSpeed("f16-speed", func(s *record.Speed) { s.Servers[1].Memory = 2048 }),
 			[]string{fsp + "server 2 has limit 1 and memory 2048"}},
 	})
+}
+
+func TestModelName(t *testing.T) {
+	for _, c := range []struct{ command, want string }{
+		{"", ""}, {"llama-server -lv 4", ""}, {"llama-server -m", ""}, {"-m a.gguf", "a.gguf"}, {"llama-server -m a.gguf -c 1", "a.gguf"},
+	} {
+		if got := modelName(strings.Fields(c.command)); got != c.want {
+			t.Errorf("the model of %q is %q, want %q", c.command, got, c.want)
+		}
+	}
 }

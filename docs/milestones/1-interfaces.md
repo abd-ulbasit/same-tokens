@@ -346,18 +346,19 @@ Notes for single tasks:
 - **16.** Some lies break more than one rule, and the code that is expected is the one named in the table: `short` and `long` also change the written count, and `never-combines` and `claims-busy` also refuse the low-memory row, because nobody is pushed out. The `wrong-...` lies about "together" and `same-text` change one answer in the low-memory row too, since it is asked together as well.
 - **17.** One table at a time everywhere: the server uses 4 threads and the runner has 4 cores. One job per format; normal, one token and speed in the same job, because two runners can have different processors. Files are uploaded even when a row is refused.
 - **18.** Adds `gate tables results` to `make check`. The three pull requests of wave 8 merge one after the other.
-- **20.** SmolLM2-1.7B at commit `effd688a12921b4cc83e3312b6feb579f70f9c71`, Q8_0, normal setting, cut 64 only. 3.4 GB; safetensors sha256 `1193528982f4ac0c0b707ce36fd7dc03a0ef6f3e1a432deb886dce2e90c300c0`.
+- **20.** SmolLM2-1.7B at commit `effd688a12921b4cc83e3312b6feb579f70f9c71`, Q8_0, normal setting, cut 64 only. 3.4 GB; safetensors sha256 `1193528982f4ac0c0b707ce36fd7dc03a0ef6f3e1a432deb886dce2e90c300c0`. The script makes `large.gguf` from it, sha256 `b19cac80a78022eb7a563c4b2a1ad4ada57f7f49fae94109b8759d649e63e742`, and the gate accepts no other file.
 
 ## The questions
 
-Written for this repository; the first nine openings already stand in `reference/reference.py`. Every opening is used with every
+Written for this repository; eight of the first nine openings are also questions of the reference. Until 2026-12-24 number 4 was
+`SELECT name FROM users WHERE` and number 14 `for i in range(10):`, see below. Every opening is used with every
 ending, all openings with the first ending first. An ending starts with one space.
 
 ```
  1  Hello
  2  def fibonacci(n):
  3  The capital of France is
- 4  SELECT name FROM users WHERE
+ 4  The train to the coast leaves at
  5  Water boils at a temperature of
  6  The difference between TCP and UDP is
  7  Once upon a time there was a small village where
@@ -367,7 +368,7 @@ ending, all openings with the first ending first. An ending starts with one spac
 11  The bus was late again because
 12  A bicycle stays upright when
 13  He unpacked the old radio and found
-14  for i in range(10):
+14  To sharpen a kitchen knife, hold it
 15  The library closes at nine, and late books
 16  On a clear night in winter, the stars
 ```
@@ -376,5 +377,20 @@ ending, all openings with the first ending first. An ending starts with one spac
 2. `There is a short answer and a long answer. The short one fits on a postcard, and it goes like this:`
 3. `Before we get to that, a few words about the weather. It rained on Monday, and by Wednesday the whole street smelled of wet leaves. Nobody minded much, since the bakery stayed open. With that settled, let us go back to the start and say that`
 
-1,664 tokens, the shortest question 1, the longest 74, counted by the server. Keep the longest well under the tokens lost per push
-(92 and 97 in the [probes](../evidence/milestone-1-probes.txt)), or the low-memory row will be refused.
+1,670 tokens, the shortest question 1, the longest 74, counted by `reference/reference.py questions`. Keep the longest well
+under the tokens lost per push, or the low-memory row will be refused. It was 92 and 97 in the
+[probes](../evidence/milestone-1-probes.txt), with the questions of before 2026-12-24.
+
+**Replacing a question.** A question whose answer loses a token in a stream cannot be killed and counted. That is the only
+reason to replace one. How many answers change is never a reason.
+
+1. Write new openings in a fixed order and commit the list before trying any of them.
+2. Ask all 48 questions and every new opening, each with its three endings, in both formats and in the larger model. Keep the
+   output for all of them and name the processors. Include every processor on which a token was lost.
+3. Take the questions to replace in rising order. Each gets the next unused opening that lost nothing anywhere.
+4. Make every table again, on every machine. The tables are compared, so they need the same questions.
+
+On 2026-12-24 numbers 4 and 14 were replaced, with their endings also 20, 30, 36 and 46. The list was written before it was
+tried, but by then we had seen tables with the old questions, from a Mac and from GitHub. On the Mac 4, 14, 20 and 30 had never
+changed, 36 and 46 had. On GitHub's AMD processor 4 had changed too. So somebody can say that steady questions were taken out.
+The [evidence](../evidence/milestone-1-lost-token.txt) lists what each of the six had done.
