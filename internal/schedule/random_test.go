@@ -141,10 +141,8 @@ func seededRounds(t *testing.T) (*rand.Rand, uint64) {
 // A test that fails now and then without a mistake is a bug. A seed can draw
 // rounds in which something this test wants to see never happens, so after the
 // rounds of the design it goes on until it has seen all of it. Every round is
-// compared in full, so more rounds never hide a failure. With the draw of the
-// block limit above, the worst chance that 200 rounds still miss one thing was
-// worked out in review as 2e-25; 50 rounds of TestCountsAreTrue, for its one
-// thing, replace 5 that missed it about once in 1,100 runs.
+// compared in full, so more rounds never hide a failure. The pull request that
+// added this test says how often the rounds of the design alone missed something.
 func TestRandomLine(t *testing.T) {
 	rng, s := seededRounds(t)
 	m := tiny(t)
