@@ -57,7 +57,7 @@ func run(args []string, logTo io.Writer) error {
 		_, err := fmt.Fprintln(logTo, strings.Join(fake.Lies(), "\n"))
 		return err
 	case *ghost:
-		return runGhost()
+		return runGhost(o.State)
 	}
 	handler, err := fake.New(o)
 	if err != nil {
@@ -68,7 +68,7 @@ func run(args []string, logTo io.Writer) error {
 		return fmt.Errorf("listening on port %d: %w", *port, err)
 	}
 	if o.Lie == "survives" {
-		keep, err := leaveGhost(listener, logTo)
+		keep, err := leaveGhost(listener, logTo, o.State)
 		if err != nil {
 			return err
 		}
