@@ -1,0 +1,6 @@
+# What was shown while the workers ran is shown again at the end.
+file: scripts/plant.sh
+old: [ "$i" -lt "$next" ] || cat
+new: [ "$i" -lt 0 ] || cat
+run: scripts/plant-test.sh workers
+says: FAIL    plants that share a command go to more than one worker

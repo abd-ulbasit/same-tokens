@@ -1,0 +1,6 @@
+# The unchanged copy is tried for every plant again.
+file: scripts/plant.sh
+old: [ "${tried[i]}" = "$run" ] || continue
+new: [ -z "${tried[i]}" ] || continue
+run: scripts/plant-test.sh workers
+says: FAIL    and the unchanged copy is tried at most 3 times
