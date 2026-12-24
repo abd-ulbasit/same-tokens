@@ -52,17 +52,21 @@ count_runs() {
 # count two starts as one, or say nothing of a run that was stopped.
 check_starts() {
   local bad i number
-  local back="Restore the lines from git; if that cannot be done, a new folder needs a pull request that says why."
+  # Not "take the file from git": a start that was stopped a minute ago is not in there yet, and would be gone.
+  local keep="Keep every other line, because a stopped run is seen only here. If it cannot be mended, a new folder"
+  keep+=" needs a pull request that says why."
   if [[ -e $starts ]]; then
     # A next start would be written onto the end of such a line.
-    [[ -z $(tail -c 1 "$starts") ]] || stop "$starts does not end with a newline: its last line was cut off. $back"
+    [[ -z $(tail -c 1 "$starts") ]] || stop "$starts does not end with a newline. If its last line is whole, add the" \
+      "newline. If the line was cut off, no run was begun after it: take out that piece. $keep"
     bad=$(LC_ALL=C grep -nvxE "$form" "$starts" | head -n 1) || true
-    [[ -z $bad ]] || stop "line ${bad%%:*} of $starts is not a start as the script writes it: '${bad#*:}'. $back"
+    [[ -z $bad ]] || stop "line ${bad%%:*} of $starts is not a start as the script writes it: '${bad#*:}'." \
+      "Mend that line. $keep"
   fi
   for ((i = 1; i <= $1; i++)); do
     number=$(printf '%03d' "$i")
     grep -q " run $number " "$starts" 2>/dev/null ||
-      stop "run $number is in the folder, but $starts has no start for it. $back"
+      stop "run $number is in the folder, but $starts has no start for it. Put its line back. $keep"
   done
 }
 

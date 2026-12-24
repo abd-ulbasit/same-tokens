@@ -150,6 +150,7 @@ damaged() {
 }
 speed && run speed && printf '2026-12-24T10:00:00Z run 0' >>"$repo/$f-starts.txt"
 damaged "a start that was cut off is refused" "does not end with a newline"
+is "and the advice keeps the starts that git does not have yet" ends 2 "Keep every other line"
 speed && run speed && text=$(cat "$repo/$f-starts.txt") && printf '%s' "$text" >"$repo/$f-starts.txt"
 damaged "a whole last line with no newline is refused too" "does not end with a newline"
 speed && run speed && { printf '2026-12-24T10:00:00Z run 0' && tail -n 1 "$repo/$f-starts.txt"; } >"$tmp/joined" &&
