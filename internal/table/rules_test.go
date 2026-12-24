@@ -142,7 +142,9 @@ func TestPriceRounding(t *testing.T) {
 		{judge.Price{Ratio: 3.1, Low: 2.8, High: 3.3}, "normal is 3.10 times as fast (2.80 to 3.30)\n"},
 	} {
 		got := printed(t, head(1), nil, &c.price)
-		if !strings.Contains(got, "speed with 1 token per step: "+c.want) {
+		// Nobody should read a price without knowing that other work changes it.
+		const limits = "    The range is rounded outwards. Other work changes a speed: the load before each round is in the speed file.\n"
+		if !strings.Contains(got, "speed with 1 token per step: "+c.want+limits) {
 			t.Errorf("want %q in:\n%s", c.want, got)
 		}
 	}

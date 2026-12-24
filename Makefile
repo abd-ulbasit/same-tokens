@@ -7,12 +7,12 @@ export UV_PYTHON_PREFERENCE := only-managed
 UV := uv run --project reference --locked
 TOOL := $(UV) --only-group check
 
-.PHONY: help check check-go mutants check-shell check-affected check-python check-text check-tokens check-results specs reference reference-write gate
+.PHONY: help check check-go mutants check-shell check-affected check-python check-text check-tokens specs reference reference-write gate
 
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-go check-shell check-affected check-tables check-python check-text check-tokens check-results ## all the cheap checks (no model, no cluster)
+check: check-go check-shell check-affected check-tables check-python check-text check-tokens gate ## all the cheap checks (no model, no cluster)
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -39,9 +39,6 @@ check-text: ## no em dash, home path, email address or token in text files
 
 check-tokens: ## reference/tokens.json and questions/48.json are well formed
 	$(TOOL) python reference/reference.py form
-
-check-results: ## every published table is what its results file gives (no model)
-	go run ./cmd/gate tables results
 
 # A folder that is not there fails: the evidence is all three, those from the
 # runner and of the larger model too. Every check runs, so one call shows all.
