@@ -1,0 +1,6 @@
+# Fewer than 2 requests in a step is not together.
+file: internal/verdict/together.go
+old: seen.PerStep < perStepFloor
+new: seen.PerStep < 1
+run: go test ./internal/verdict -run '^TestTogetherLimits$'
+says: --- FAIL: TestTogetherLimits

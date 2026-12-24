@@ -149,6 +149,9 @@ func speedRun(want Reference, run report.Run) error {
 	if run.SHA256 != want.SHA256 {
 		return fmt.Errorf("it loaded the model %q, the reference is of %q", run.SHA256, want.SHA256)
 	}
+	if err := oneAtATime(run); err != nil {
+		return err
+	}
 	if run.Threads != speedThreads {
 		return fmt.Errorf("%d threads, the speed rule is for %d", run.Threads, speedThreads)
 	}

@@ -1,0 +1,6 @@
+# Another order for one row too: question 1 differs without company.
+file: internal/verdict/together.go
+old: if got[i] != want[i] {
+new: if false && got[i] != want[i] {
+run: go test ./internal/verdict -run '^TestTogetherRefusesFalseRuns$'
+says: --- FAIL: TestTogetherRefusesFalseRuns

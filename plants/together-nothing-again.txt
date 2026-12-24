@@ -1,0 +1,6 @@
+# A run that calculated nothing again shows nothing.
+file: internal/verdict/together.go
+old: seen.Again < 1
+new: seen.Again < 0
+run: go test ./internal/verdict -run '^TestTogetherLimits$'
+says: --- FAIL: TestTogetherLimits

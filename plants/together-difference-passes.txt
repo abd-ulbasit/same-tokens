@@ -1,0 +1,6 @@
+# Some bits differ: the exit code must be 1.
+file: cmd/verdict/together.go
+old: code, mark = notPassed, "differ"
+new: mark = "differ"
+run: go test ./cmd/verdict -run '^TestTogether$'
+says: --- FAIL: TestTogether

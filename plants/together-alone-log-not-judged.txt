@@ -1,0 +1,6 @@
+# A run alone must have a log that can be true.
+file: internal/verdict/together.go
+old: _, errAlone := judgedLog(want, ask, "alone", alone)
+new: errAlone := howItRan(want, false, alone)
+run: go test ./internal/verdict -run '^TestTogetherRefusesARun$'
+says: --- FAIL: TestTogetherRefusesARun

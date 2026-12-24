@@ -1,0 +1,6 @@
+# A call for each request: question 1 never differs.
+file: internal/verdict/together.go
+old: if slices.Equal(got[before:], want[before:]) {
+new: if false && slices.Equal(got[before:], want[before:]) {
+run: go test ./internal/verdict -run '^TestTogetherRefusesFalseRuns$'
+says: --- FAIL: TestTogetherRefusesFalseRuns

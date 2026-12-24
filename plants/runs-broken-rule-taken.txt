@@ -1,0 +1,6 @@
+# A run that says it broke rule 1 is not judged as the safe path.
+file: internal/verdict/runs.go
+old: run.Broken != "" || run.Together != 0
+new: run.Together != 0
+run: go test ./internal/verdict -run '^TestRunsAndSpeedRefuseOtherKindsOfRun$'
+says: --- FAIL: TestRunsAndSpeedRefuseOtherKindsOfRun

@@ -1,0 +1,10 @@
+# The speed rule is for the safe path, one question at a time.
+file: internal/verdict/speed.go
+old:
+|	if err := oneAtATime(run); err != nil {
+|		return err
+|	}
+|
+new:
+run: go test ./internal/verdict -run '^TestRunsAndSpeedRefuseOtherKindsOfRun$'
+says: --- FAIL: TestRunsAndSpeedRefuseOtherKindsOfRun

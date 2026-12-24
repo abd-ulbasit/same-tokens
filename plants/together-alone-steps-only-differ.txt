@@ -1,0 +1,6 @@
+# The two runs alone have largest steps of 1 and 7, not any two.
+file: internal/verdict/together.go
+old: alone.LargestStep != aloneStep || again.LargestStep != againStep
+new: alone.LargestStep == again.LargestStep
+run: go test ./internal/verdict -run '^TestTogetherRefusesARun$'
+says: --- FAIL: TestTogetherRefusesARun

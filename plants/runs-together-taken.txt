@@ -1,0 +1,6 @@
+# Runs judges answers one at a time.
+file: internal/verdict/runs.go
+old: run.Broken != "" || run.Together != 0
+new: run.Broken != ""
+run: go test ./internal/verdict -run '^TestRunsAndSpeedRefuseOtherKindsOfRun$'
+says: --- FAIL: TestRunsAndSpeedRefuseOtherKindsOfRun
