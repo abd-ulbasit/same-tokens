@@ -200,3 +200,21 @@ func TestRandomRunsComeBack(t *testing.T) {
 		}
 	}
 }
+
+// A real log has hundreds of steps and several requests in one, far more than
+// the small examples above. A log that was cut short would still look right.
+func TestALogOfRealSizeComesBack(t *testing.T) {
+	r := togetherRun()
+	r.Steps = nil
+	for i := range 1000 {
+		step := [][3]int{}
+		for q := range i % 9 { // 0 to 8 entries
+			step = append(step, [3]int{q + 1, i, q + 1})
+		}
+		r.Steps = append(r.Steps, step)
+	}
+	got, err := ReadRun(bytes.NewReader(writtenRun(t, r)))
+	if err != nil || !reflect.DeepEqual(got, r) {
+		t.Errorf("wrote %d steps, read %d, %v", len(r.Steps), len(got.Steps), err)
+	}
+}

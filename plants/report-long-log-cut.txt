@@ -1,0 +1,10 @@
+# The run file keeps only the first 100 steps of the log.
+file: internal/report/file.go
+old:
+|	for i, step := range steps {
+|
+new:
+|	for i, step := range steps[:min(len(steps), 100)] {
+|
+run: go test ./internal/report -run 'TestALogOfRealSizeComesBack$'
+says: --- FAIL: TestALogOfRealSizeComesBack

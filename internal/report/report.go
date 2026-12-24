@@ -14,8 +14,11 @@
 // Ranges and counts are NOT checked here: a last of 0 or below, a first after
 // last, a negative load, a question 0, a negative position or token, token and
 // fingerprint lists of different length, a wrong number of answers, a log of
-// steps or a count that cannot be true, a wrong number of arrivals. For a run,
-// package verdict, which judges, must check them. For an ask, cmd/engine must.
+// steps or a count that cannot be true, a wrong number of arrivals, and broken
+// and together: a run that says it broke rule 1 is read like any other, and so
+// is any number of requests at once. For a run, package verdict, which judges,
+// must check all of these, and refuse such a run where it does not belong. For
+// an ask, cmd/engine must.
 package report
 
 // Parts are the compared parts, in the order they are made. "embed", "normalize 3" and "scores" stand outside the layers.
