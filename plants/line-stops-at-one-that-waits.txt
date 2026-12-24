@@ -1,0 +1,6 @@
+# Nobody behind a request that waits gets a row.
+file: internal/schedule/plan.go
+old: continue // r waits
+new: break // r waits
+run: go test ./internal/schedule -run '^TestOneThatWaitsIsPassedOver$'
+says: --- FAIL: TestOneThatWaitsIsPassedOver

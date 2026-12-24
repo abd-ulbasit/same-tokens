@@ -1,0 +1,7 @@
+# A line with no threads takes requests that can never be calculated.
+file: internal/schedule/line.go
+old:
+| || s.Threads < 1:
+new: :
+run: go test ./internal/schedule -run '^TestAddRefuses$'
+says: --- FAIL: TestAddRefuses

@@ -82,6 +82,11 @@ type seen struct {
 func run(t testing.TB, m *engine.Model, p *memory.Pool, s Settings, requests []Request) seen {
 	t.Helper()
 	l := New(m, p, s)
+	// Before the line sees the questions: it must not be able to change them.
+	wants := map[int]answered{}
+	for _, r := range requests {
+		wants[r.ID] = alone(t, m, r.Question, r.Length)
+	}
 	for _, r := range requests {
 		if err := l.Add(r); err != nil {
 			t.Fatal(err)
@@ -113,7 +118,7 @@ func run(t testing.TB, m *engine.Model, p *memory.Pool, s Settings, requests []R
 		}
 	}
 	for _, r := range requests {
-		want := alone(t, m, r.Question, r.Length)
+		want := wants[r.ID]
 		if a := got.answers[r.ID]; a == nil || !reflect.DeepEqual(*a, want) || !ended[r.ID] {
 			t.Errorf("request %d: %+v, last %v; alone %+v", r.ID, a, ended[r.ID], want)
 		}

@@ -51,6 +51,8 @@ type Model struct {
 	// its own fields
 }
 
+func (m *Model) Vocabulary() int // how many tokens the model knows, numbered from 0
+
 package schedule
 
 type Settings struct {
@@ -80,7 +82,7 @@ type Line struct { /* its own fields */
 }
 
 func New(m *engine.Model, p *memory.Pool, s Settings) *Line
-func (l *Line) Add(r Request) error              // to the end. Error if it can never fit
+func (l *Line) Add(r Request) error              // to the end. Error if it can never be answered
 func (l *Line) Len() int                         // requests that are not finished
 func (l *Line) Step() ([]Token, []Part, error)   // error on an empty line. After any error the Line is not to be used again
 
@@ -177,7 +179,10 @@ for i, r in the line, from the oldest, while i < Together and left > 0:
 ```
 
 `16` is `Pool.Positions`. A known token is one of the question or of the answer so far. `Add` refuses a request with
-`ceil((question + length - 1) / 16) > Blocks()`, one with no tokens or no length, and one that is longer than the model has positions.
+`ceil((question + length - 1) / 16) > Blocks()`, one with no tokens or no length, and one that is longer than the model has positions. It also refuses an ID that is in the line already, a token the model does not know (below 0, or
+`Vocabulary()` or more: the error names the token, its place in the question and that number), and `Settings` with which nothing
+could run: `Together` or `Threads` below 1, `Rows` below 0. Any of these would fail a step, or never get one, and the others in the
+line would be lost with it.
 
 **A request can run and hold nothing:** its first block is being filled by another, so it waits. If it is pushed out then, `Stop` must not
 be called, because `Stop` refuses a holder without blocks.
@@ -339,7 +344,7 @@ Notes for single tasks:
 - **J7.** `make together` gets a workflow job of its own, with a time limit of 60 minutes. That is a guess: nobody has timed a runner. Task 7 writes down how long it took and sets the limit to three times that. `together.sh` must also find the line `path: the one that breaks rule 1 on purpose` in what the judge prints for the fast run: a fast run whose file does not say that it broke rule 1 gives exit code 1 without the witness being asked. Before that part it prints a heading which says that `differ` is what we want to see there.
 - **7.** If the runner differs from the Mac: `make together` compares only runs of one machine, so it must still pass. Take the `whole.json` that GitHub kept and one from the Mac: `verdict processors` names the first layer value with other bits. Look at `math.Exp` first, which has a second path on chips with joined instructions. Publish, and change nothing in the PRD's promise.
 - **For milestone 4.** `Part` cannot show every push-out, for the reason under the rules. A server that reports them needs a count in `Line`. In milestone 5 `sametokens` learns to compare fingerprints with our engine, and must catch the fast path (moved from milestone 4, see the [PRD](../PRD.md#milestones)). Choosing by temperature, seed and position comes in milestone 4 too, not in milestone 3 as [2.md](2.md) says.
-- **6.** The clock is a loop: add everyone whose step has come, then `Line.Step` if the line is not empty. The code that collects layer values moves here from `answer`. When a watched position is read again after a push-out, the newer values take the place of the older. J8 comes before 6, because until then `verdict runs` and `verdict speed` pass a run that says it broke rule 1.
+- **6.** The clock is a loop: add everyone whose step has come, then `Line.Step` if the line is not empty. The code that collects layer values moves here from `answer`. When a watched position is read again after a push-out, the newer layer values replace the older part by part: the second reading may have no scores, because its token is no longer the last one known, and those of the first reading must not be lost. J8 comes before 6, because until then `verdict runs` and `verdict speed` pass a run that says it broke rule 1.
 
 ## Probes
 

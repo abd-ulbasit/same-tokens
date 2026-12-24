@@ -5,11 +5,9 @@ import (
 	"os"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/abd-ulbasit/same-tokens/internal/answer"
-	"github.com/abd-ulbasit/same-tokens/internal/memory"
 )
 
 // The first line by hand of the design. In step 2 the second pushes itself out,
@@ -84,6 +82,44 @@ func TestNoMoreAtOnceThanTogether(t *testing.T) {
 		{{3, 0, 1}},
 		{{3, 1, 1}},
 	})
+}
+
+// A request that is finished is no longer counted as running. Else the third
+// would take the finished one's place without being asked whether it fits.
+func TestFinishedOneNoLongerRuns(t *testing.T) {
+	r := requests(1, []int{1}, []int{2}, []int{3, 4, 5, 6, 7})
+	r[1].Length = 4
+	got := run(t, tiny(t), pool(2, 3), Settings{Together: 8, Threads: 1}, r)
+	sameSteps(t, got.steps, [][]Part{
+		{{1, 0, 1}, {2, 0, 1}},
+		{{2, 1, 1}},
+		{{2, 2, 1}},
+		{{2, 3, 1}},
+		{{3, 0, 2}},
+		{{3, 2, 2}},
+		{{3, 4, 1}},
+	})
+}
+
+// One that waits for a block holds up nobody behind it.
+func TestOneThatWaitsIsPassedOver(t *testing.T) {
+	got := run(t, tiny(t), pool(2, 8), Settings{Together: 8, Threads: 1},
+		requests(1, []int{1, 2, 3}, []int{1, 2, 4}, []int{9}))
+	sameSteps(t, got.steps, [][]Part{
+		{{1, 0, 2}, {3, 0, 1}},
+		{{1, 2, 1}, {2, 2, 1}},
+	})
+}
+
+// Questions that are cut from one array: the answer of one must not be written
+// over the question of another.
+func TestQuestionsOfOneArray(t *testing.T) {
+	all := tokens(3, 20)
+	got := run(t, tiny(t), pool(16, 8), Settings{Together: 8, Threads: 1},
+		requests(4, all[:5], all[:9], all[:20]))
+	if !slices.Equal(all, tokens(3, 20)) {
+		t.Errorf("the line changed its caller's array: %v after %v", all, got.steps)
+	}
 }
 
 // A step has no more rows than Rows says: a part is cut, and who gets no room
@@ -178,77 +214,7 @@ func TestWatchIsAskedForEveryRow(t *testing.T) {
 	}
 }
 
-func TestAddRefuses(t *testing.T) {
-	m := tiny(t)
-	good := Settings{Together: 8, Threads: 1}
-	cases := map[string]struct {
-		settings Settings
-		request  Request
-		says     string
-	}{
-		"one block too many": {good, Request{ID: 2, Question: []int{1, 2, 3}, Length: 5}, "it needs 4 blocks of 2 positions, there are 3"},
-		"no tokens":          {good, Request{ID: 2, Length: 4}, "a question of 0 tokens"},
-		"no length":          {good, Request{ID: 2, Question: []int{1}}, "length 0"},
-		"too long":           {good, Request{ID: 2, Question: []int{1}, Length: 256}, "the model has 256 positions"},
-		"far too long":       {good, Request{ID: 2, Question: []int{1}, Length: int(^uint(0) >> 1)}, "the model has 256 positions"},
-		"ID again":           {good, Request{ID: 1, Question: []int{1}, Length: 1}, "request 1 of 1 tokens and length 1: a request with this ID"},
-		"nobody at once":     {Settings{Threads: 1}, Request{ID: 2, Question: []int{1}, Length: 1}, "0 requests at once"},
-		"rows below 0":       {Settings{Together: 1, Rows: -1, Threads: 1}, Request{ID: 2, Question: []int{1}, Length: 1}, "-1 rows a step"},
-	}
-	for what, c := range cases {
-		l := New(m, pool(2, 3), c.settings)
-		before := 0
-		if c.settings == good {
-			// It needs every block, and is taken.
-			if err := l.Add(Request{ID: 1, Question: []int{1, 2, 3}, Length: 4}); err != nil {
-				t.Fatalf("%s: %v", what, err)
-			}
-			before = 1
-		}
-		if err := l.Add(c.request); err == nil || !strings.Contains(err.Error(), c.says) || l.Len() != before {
-			t.Errorf("%s: %v with %d in line, want an error with %q", what, err, l.Len(), c.says)
-		}
-	}
-}
-
 // A request that needs every block is answered.
 func TestEveryBlock(t *testing.T) {
 	run(t, tiny(t), pool(2, 3), Settings{Together: 8, Threads: 1}, requests(4, []int{1, 2, 3}))
-}
-
-// After a step that failed, every call says so.
-func failsForGood(t *testing.T, l *Line, says string) {
-	t.Helper()
-	out, parts, err := l.Step()
-	if err == nil || !strings.Contains(err.Error(), says) || out != nil || parts != nil {
-		t.Fatalf("Step gave %v, %v, %v; want only an error with %q", out, parts, err, says)
-	}
-	_, _, again := l.Step()
-	added := l.Add(Request{ID: 9, Question: []int{1}, Length: 1})
-	for _, err := range []error{again, added} {
-		if err == nil || !strings.Contains(err.Error(), "failed") || !strings.Contains(err.Error(), says) {
-			t.Errorf("after the error: %v, want one that says a step failed with %q", err, says)
-		}
-	}
-}
-
-func TestErrors(t *testing.T) {
-	m := tiny(t)
-	failsForGood(t, New(m, pool(2, 3), Settings{Together: 8, Threads: 1}), "empty line")
-
-	wrongToken := New(m, pool(2, 3), Settings{Together: 8, Threads: 1})
-	if err := wrongToken.Add(Request{ID: 1, Question: []int{99}, Length: 1}); err != nil {
-		t.Fatal(err)
-	}
-	failsForGood(t, wrongToken, "token 99")
-
-	// A block that is held by somebody the line does not know: the books are
-	// checked after every step.
-	p := pool(2, 3)
-	p.Take(&memory.Holder{}, p.Next(), nil)
-	books := New(m, p, Settings{Together: 8, Threads: 1})
-	if err := books.Add(Request{ID: 1, Question: []int{1}, Length: 2}); err != nil {
-		t.Fatal(err)
-	}
-	failsForGood(t, books, "memory: block")
 }

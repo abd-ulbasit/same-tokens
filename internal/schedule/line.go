@@ -90,7 +90,8 @@ func New(m *engine.Model, p *memory.Pool, s Settings) *Line {
 func (l *Line) Len() int { return len(l.line) }
 
 // Add puts r at the end of the line. It refuses what could never be answered:
-// in the line it would hold up everybody behind it.
+// in the line it would hold up everybody behind it, or fail a step, and after
+// that the answers of all the others are lost too.
 func (l *Line) Add(r Request) error {
 	if l.failed != nil {
 		return fmt.Errorf("schedule: adding request %d after a step failed: %w", r.ID, l.failed)
@@ -109,8 +110,9 @@ func (l *Line) Add(r Request) error {
 
 func (l *Line) check(r Request) error {
 	switch s := l.settings; {
-	case s.Together < 1 || s.Rows < 0:
-		return fmt.Errorf("it could never run with %d requests at once and %d rows a step", s.Together, s.Rows)
+	case s.Together < 1 || s.Rows < 0 || s.Threads < 1:
+		return fmt.Errorf("it could never run with %d requests at once, %d rows a step and %d threads",
+			s.Together, s.Rows, s.Threads)
 	case len(r.Question) == 0:
 		return fmt.Errorf("a question of 0 tokens")
 	case r.Length < 1:
@@ -120,6 +122,11 @@ func (l *Line) check(r Request) error {
 		return fmt.Errorf("the model has %d positions", l.model.Positions())
 	case slices.ContainsFunc(l.line, func(other *request) bool { return other.ID == r.ID }):
 		return fmt.Errorf("a request with this ID is in the line already")
+	}
+	// engine.Step would refuse the whole step, with everybody's rows.
+	known := l.model.Vocabulary()
+	if at := slices.IndexFunc(r.Question, func(t int) bool { return t < 0 || t >= known }); at >= 0 {
+		return fmt.Errorf("token %d at position %d: the model knows %d tokens", r.Question[at], at, known)
 	}
 	// The last token of the answer is never read, so it needs no place.
 	if need := l.blocksFor(len(r.Question) + r.Length - 1); need > l.pool.Blocks() {

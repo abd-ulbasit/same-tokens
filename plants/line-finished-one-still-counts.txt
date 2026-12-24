@@ -1,0 +1,9 @@
+# A finished request is still counted as running, so the next starts unasked.
+file: internal/schedule/step.go
+old:
+|		l.running--
+|
+new:
+|
+run: go test ./internal/schedule -run '^TestFinishedOneNoLongerRuns$'
+says: --- FAIL: TestFinishedOneNoLongerRuns
