@@ -1,0 +1,6 @@
+# A finished question may have more parts.
+file: internal/verdict/steps_walk.go
+old: if q.next == q.end {
+new: if q.next > q.end {
+run: go test ./internal/verdict -run '^TestStepsOfWhenAQuestionIsThere$'
+says: --- FAIL: TestStepsOfWhenAQuestionIsThere

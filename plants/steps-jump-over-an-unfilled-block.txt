@@ -1,0 +1,6 @@
+# A block filled in this very step can be jumped over.
+file: internal/verdict/steps_walk.go
+old: full = append(full, q.beginning(after))
+new: w.done[q.beginning(after)] = true
+run: go test ./internal/verdict -run '^TestStepsOfWhatIsJumpedOver$'
+says: --- FAIL: TestStepsOfWhatIsJumpedOver

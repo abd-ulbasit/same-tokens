@@ -1,0 +1,6 @@
+# A question may have a row one step before it arrives.
+file: internal/verdict/steps_walk.go
+old: step < arrives {
+new: step < arrives-1 {
+run: go test ./internal/verdict -run '^TestStepsOfWhenAQuestionIsThere$'
+says: --- FAIL: TestStepsOfWhenAQuestionIsThere

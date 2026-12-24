@@ -1,0 +1,2 @@
+# A position equal to q.next has returned a few lines above, so < and <= are the same here.
+internal/verdict/steps_walk.go nextPart: < becomes <= in: if position < q.next || q.next%size != 0 {

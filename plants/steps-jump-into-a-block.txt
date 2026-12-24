@@ -1,0 +1,6 @@
+# A question may jump to the middle of a block.
+file: internal/verdict/steps_walk.go
+old: w.run.Together == 0 || position%size != 0 {
+new: w.run.Together == 0 {
+run: go test ./internal/verdict -run '^TestStepsOfWhereAPartStarts$'
+says: --- FAIL: TestStepsOfWhereAPartStarts
