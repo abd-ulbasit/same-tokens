@@ -46,28 +46,17 @@ func TestTakeGivesOnlyNaN(t *testing.T) {
 	onlyNaN(t, p, p.Take())
 }
 
-// A block that was given back and is written to all the same must not show those
-// numbers to the next one who takes it.
 func TestTakeGivesOnlyNaNOnReuse(t *testing.T) {
 	p := small()
 	b := p.Take()
 	fill(p, b, 1)
+	old := &b.numbers[0]
 	p.Give(b)
-	fill(p, b, 2)
 	again := p.Take()
-	if again != b {
-		t.Fatal("the given-back block was not used again")
+	if &again.numbers[0] != old {
+		t.Fatal("the given-back memory was not used again")
 	}
 	onlyNaN(t, p, again)
-}
-
-// Who reads a block after giving it back gets NaN, not numbers that look right.
-func TestGiveLeavesOnlyNaN(t *testing.T) {
-	p := small()
-	b := p.Take()
-	fill(p, b, 1)
-	p.Give(b)
-	onlyNaN(t, p, b)
 }
 
 func TestTakeStopsAtTheLimit(t *testing.T) {
@@ -80,8 +69,8 @@ func TestTakeStopsAtTheLimit(t *testing.T) {
 		t.Fatal("Take gave a third block, the limit is 2")
 	}
 	p.Give(a)
-	if c := p.Take(); c != a {
-		t.Fatalf("Take gave %p, want the given-back block %p", c, a)
+	if p.Take() == nil {
+		t.Fatal("Take gave nil after Give made room")
 	}
 	if c := p.Take(); c != nil {
 		t.Fatal("Take gave a third block after Give, the limit is 2")
@@ -178,8 +167,27 @@ func TestGiveRefusesMistakes(t *testing.T) {
 	p.Give(a)
 	mustPanic(t, "twice", func() { p.Give(a) })
 	// None of the refused calls may have changed what is out: a alone is free.
-	if p.Take() != a || p.Take() != nil {
+	if p.Take() == nil || p.Take() != nil {
 		t.Fatal("after the refused calls the pool no longer counts to its limit")
 	}
 	p.Give(b)
+}
+
+// The next Take uses the memory again. The old block must not see it, and giving
+// it back once more must not hand out a block that is in use.
+func TestOldBlockStaysDeadAfterReuse(t *testing.T) {
+	p := small()
+	a := p.Take()
+	p.Give(a)
+	mustPanic(t, "At on a block that was given back", func() { a.At(0, 0) })
+	c := p.Take()
+	if c == a {
+		t.Fatal("Take gave the old block again")
+	}
+	mustPanic(t, "At on a block that was given back", func() { a.At(0, 0) })
+	mustPanic(t, "twice", func() { p.Give(a) })
+	// c is out and one more may be taken, no more than that.
+	if d := p.Take(); d == nil || p.Take() != nil {
+		t.Fatal("after the refused Give the pool no longer counts to its limit")
+	}
 }

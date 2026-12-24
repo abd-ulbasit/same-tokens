@@ -15,20 +15,20 @@ import (
 // Pool owns the size of the blocks and how many there may be. The four numbers
 // are set before the first Take and then left alone.
 type Pool struct {
-	Layers, Width, Positions int // Width: numbers per position, 3*64. Positions: per block, 16
+	Layers, Width, Positions int // Width: keys per position, and as many values: 3*64. Positions: per block, 16
 	Limit                    int // most blocks out at once
 
 	out  int
-	free []*Block // given back, to be used again
+	free [][]float32 // numbers of blocks given back, to be used again
 }
 
-// Block holds the keys and values of Positions positions, in every layer.
+// Block holds the keys and values of Positions positions, in every layer. It is
+// dead once given back: the next Take makes a new Block for the same memory.
 type Block struct {
 	pool                     *Pool
-	out                      bool // taken and not yet given back
 	layers, width, positions int
 	// Layer after layer, position after position: width keys, then width values.
-	numbers []float32
+	numbers []float32 // nil once given back
 }
 
 // Take gives a block in which every number is NaN, or nil when Limit blocks are
@@ -39,45 +39,36 @@ func (p *Pool) Take() *Block {
 		return nil
 	}
 	p.out++
-	var b *Block
+	b := &Block{pool: p, layers: p.Layers, width: p.Width, positions: p.Positions}
 	if last := len(p.free) - 1; last >= 0 {
-		b, p.free = p.free[last], p.free[:last]
+		b.numbers, p.free = p.free[last], p.free[:last]
 	} else {
-		b = &Block{
-			pool: p, layers: p.Layers, width: p.Width, positions: p.Positions,
-			numbers: make([]float32, p.Layers*p.Positions*2*p.Width),
-		}
+		b.numbers = make([]float32, p.Layers*p.Positions*2*p.Width)
 	}
-	b.out = true
-	// Also after Give has done it: somebody may have written to the block since.
-	b.spoil()
+	nan := float32(math.NaN())
+	for i := range b.numbers {
+		b.numbers[i] = nan
+	}
 	return b
 }
 
-// Give puts b back on the free list. It panics if b is not a block that this pool
-// has out, because only a mistake in our own code does that.
+// Give puts the memory of b back on the free list, and At and Give on b panic from
+// then on. Slices that somebody already holds from At still point at the memory,
+// and see what its next owner writes there: nothing here can stop that. Give
+// panics if b is not a block that this pool has out, because only a mistake in our
+// own code does that.
 func (p *Pool) Give(b *Block) {
 	switch {
 	case b == nil:
 		panic("memory: Give was given a nil block")
 	case b.pool != p:
 		panic("memory: Give was given a block from another pool")
-	case !b.out:
+	case b.numbers == nil:
 		panic("memory: the same block was given back twice")
 	}
-	b.out = false
-	// Here too, so that who still reads the block gets NaN from now on, not
-	// numbers that look right until the next Take.
-	b.spoil()
 	p.out--
-	p.free = append(p.free, b)
-}
-
-func (b *Block) spoil() {
-	nan := float32(math.NaN())
-	for i := range b.numbers {
-		b.numbers[i] = nan
-	}
+	p.free = append(p.free, b.numbers)
+	b.numbers = nil
 }
 
 // Positions is the number of positions the block holds.
@@ -87,6 +78,9 @@ func (b *Block) Positions() int { return b.positions }
 // the start of the question. The block does not know which part of the question it
 // holds, so two positions that are Positions() apart get the same place.
 func (b *Block) At(layer, position int) (keys, values []float32) {
+	if b.numbers == nil {
+		panic("memory: At on a block that was given back")
+	}
 	// Checked here: a wrong layer or position can still land inside numbers.
 	if layer < 0 || layer >= b.layers || position < 0 {
 		panic(fmt.Sprintf("memory: no layer %d, position %d in a block of %d layers", layer, position, b.layers))

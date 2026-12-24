@@ -1,8 +1,0 @@
-file: internal/memory/memory.go
-old:
-|	b.spoil()
-|	p.out--
-new:
-|	p.out--
-run: go test ./internal/memory -run '^TestGiveLeavesOnlyNaN$'
-says: --- FAIL: TestGiveLeavesOnlyNaN
