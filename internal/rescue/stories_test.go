@@ -195,5 +195,9 @@ func TestStories(t *testing.T) {
 	case !testing.Short() && seen != wholeModel:
 		t.Fatalf("played %+v, the whole model is %+v", seen, wholeModel)
 	}
-	t.Logf("%d stories, %d end by cutting a living engine off, %d by a wrong line", seen.stories, seen.endCut, seen.endWrong)
+	if testing.Short() {
+		t.Logf("played %d of %d stories", seen.stories, allStories)
+	} else {
+		t.Logf("played all %d stories", seen.stories)
+	}
 }
