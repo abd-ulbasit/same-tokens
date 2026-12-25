@@ -1,0 +1,6 @@
+# An empty new field in the file would change the bytes of every file there is.
+file: internal/record/record.go
+old: Scores []string `json:",omitempty"` // one fingerprint of the scores
+new: Scores []string // one fingerprint of the scores
+run: go test -run TestCommittedFilesKeepTheirBytes ./internal/record
+says: --- FAIL: TestCommittedFilesKeepTheirBytes
