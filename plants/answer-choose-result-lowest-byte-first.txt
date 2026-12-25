@@ -1,0 +1,8 @@
+# The result of SHA-256 is read from the other end.
+file: internal/answer/choose.go
+old:
+|binary.BigEndian
+new:
+|binary.LittleEndian
+run: go test -p 2 ./internal/answer -run '^TestRandomByHand$'
+says: --- FAIL: TestRandomByHand

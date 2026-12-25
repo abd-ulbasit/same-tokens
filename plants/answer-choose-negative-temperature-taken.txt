@@ -1,0 +1,8 @@
+# A temperature below 0 turns the shares round.
+file: internal/answer/choose.go
+old:
+|!(temperature >= 0)
+new:
+|math.IsNaN(temperature)
+run: go test -p 2 ./internal/answer -run '^TestChoosePanics$'
+says: --- FAIL: TestChoosePanics/negative_temperature

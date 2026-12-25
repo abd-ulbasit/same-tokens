@@ -1,0 +1,8 @@
+# A token whose running sum only reaches the target is taken.
+file: internal/answer/choose.go
+old:
+|running > target
+new:
+|running >= target
+run: go test -p 2 ./internal/answer -run '^TestKnownChoices$'
+says: --- FAIL: TestKnownChoices

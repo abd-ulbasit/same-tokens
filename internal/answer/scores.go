@@ -1,6 +1,6 @@
 // Package answer turns the scores of one token into what an answer is made of:
-// the next token and the fingerprint. It exists so that there is one way to
-// choose and one to fingerprint, whoever asked for the scores: the line of
+// the next token, by its scores alone or by chance, and the fingerprint. It
+// exists so that there is one way to choose and one to fingerprint, whoever asked for the scores: the line of
 // requests, or a test that goes to the engine directly.
 //
 // If it were wrong, a right engine would still give wrong answers: another token

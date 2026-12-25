@@ -1,0 +1,10 @@
+# Seed and position go in highest byte first.
+file: internal/answer/choose.go
+old:
+|	binary.LittleEndian.PutUint64(given[:8], seed)
+|	binary.LittleEndian.PutUint64(given[8:], uint64(position))
+new:
+|	binary.BigEndian.PutUint64(given[:8], seed)
+|	binary.BigEndian.PutUint64(given[8:], uint64(position))
+run: go test -p 2 ./internal/answer -run '^TestKnownChoices$'
+says: --- FAIL: TestKnownChoices

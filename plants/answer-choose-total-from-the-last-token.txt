@@ -1,0 +1,14 @@
+# The total is added in another order than the running sum.
+file: internal/answer/choose.go
+old:
+|		total += float64(weights[token])
+|	}
+|
+new:
+|	}
+|	for token := len(weights) - 1; token >= 0; token-- {
+|		total += float64(weights[token])
+|	}
+|
+run: go test -p 2 ./internal/answer -run '^TestKnownChoices$'
+says: --- FAIL: TestKnownChoices

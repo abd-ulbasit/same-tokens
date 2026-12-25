@@ -1,0 +1,8 @@
+# Every position gets the same number.
+file: internal/answer/choose.go
+old:
+|Random(seed, position) * total
+new:
+|Random(seed, 0) * total
+run: go test -p 2 ./internal/answer -run '^TestKnownChoices$'
+says: --- FAIL: TestKnownChoices

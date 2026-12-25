@@ -1,0 +1,8 @@
+# The number is made of all 64 bits, which can round up to 1.
+file: internal/answer/choose.go
+old:
+|(binary.BigEndian.Uint64(sum[:8])>>11) / (1 << 53)
+new:
+|(binary.BigEndian.Uint64(sum[:8])) / (1 << 64)
+run: go test -p 2 ./internal/answer -run '^TestKnownChoices$'
+says: --- FAIL: TestKnownChoices

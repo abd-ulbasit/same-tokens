@@ -1,0 +1,10 @@
+# The last weight is not in the total.
+file: internal/answer/choose.go
+old:
+|		total += float64(weights[token])
+new:
+|		if token < len(scores)-1 {
+|			total += float64(weights[token])
+|		}
+run: go test -p 2 ./internal/answer -run '^TestKnownChoices$'
+says: --- FAIL: TestKnownChoices

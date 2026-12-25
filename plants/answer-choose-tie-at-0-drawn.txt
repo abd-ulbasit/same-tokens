@@ -1,0 +1,10 @@
+# At 0 a tie is not left to the lowest token.
+file: internal/answer/choose.go
+old:
+|		return best
+|
+new:
+|		return len(scores) - 1 - Best(scores)
+|
+run: go test -p 2 ./internal/answer -run '^TestZeroIsBestForAnySeed$'
+says: --- FAIL: TestZeroIsBestForAnySeed
