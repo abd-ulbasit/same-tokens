@@ -84,6 +84,7 @@ func killsRun(t *testing.T, n int) kills.Run {
 			k.After.Read += len(want.Questions[own-1].Prompt)
 			k.After.Written += want.Length
 		}
+		k.After.Questions += len(k.Answers) // one for each answer it wrote for
 		known[survivor] = k.After
 		run.Kills = append(run.Kills, k)
 	}

@@ -345,6 +345,8 @@ the test fails unless it has played 27,937 stories and the sha256 of the model i
 
 Before the first round each engine answers every question alone, one at a time, at 0 and at 0.8 with the seed of `sampled.json`: 32 answers, 12 with the tiny model. **Nothing else is asked of an engine but what is said here:** the judge holds its counts against that.
 
+**A question that is asked twice refuses the run.** The router asks again when an engine gives no status within a minute, or when a connection breaks. The record is then kept, the judge ends with 2 and says which count grew, and `cmd/kills` and its script **never try a round again**.
+
 **What the plan must do, or the judge refuses the run.** The new engine takes the dead one's place, so the two engines of a round are the survivor of the round before and the new one. The victim's two questions change from round to round so that every question is handed over at temperature 0 and at 0.8. With processes every number of lines from 1 to length-1 is a cut at both temperatures.
 
 | | On every change: `make check-kills` | Rarely, by hand: `make kills` |
@@ -406,7 +408,11 @@ Exit code 0: passed. 1: judged, and an answer is not that of alone. 2: refused. 
 | an engine of a round has no mark | it cannot be told from another |
 | **Pods:** a uid is there twice | one Pod dies once |
 | `Last` is not the victim's, with processes too | the counts below are read from it |
-| **the victim's counts did not grow as its two questions make them,** since they were last known: `questions` by exactly 2, `read` by the tokens of its two prompts, `written` by at least the lines with its mark and at most both answers whole | until now the victim's own word was never read. Last known: `After` of the round before for a survivor, all zeros for a new engine, and for both of the first round what `Alone` asked. An honest engine can have written more than arrived: the gate holds lines back. A push-out adds nothing to these three: a request is taken once and a token is chosen once |
+| **the victim's counts did not grow as its two questions make them,** since they were last known: `questions` by exactly 2, `read` by the tokens of its two prompts | until now the victim's own word was never read. A push-out adds nothing: a request is taken once and a token is chosen once |
+| **processes:** the victim's `written` did not grow by at least the lines with its mark and at most 2 x length | the gate holds lines back, so the engine has written what arrived, or more |
+| **Pods:** the victim's `written` did not grow by at least 2 and at most 2 x (length - 1) | the engine writes on between `Last` and the signal, and a kill took 54 ms in the middle and 136 at most ([probes](../evidence/milestone-4-probes.txt)): more lines can arrive than it had counted. By its own word both answers had begun and neither was finished |
+| **`questions`, `read` or `written` of `Before` are not those last known of the survivor:** after `Alone` for an engine that answered there, zero for a new one, `After` of the round before for a survivor | otherwise a survivor could be counted from zero, a new one could bring old counts, or an engine could do other work between rounds |
+| **a question was asked twice:** the victim's `questions` grew by more than 2, or the survivor's by another number than the answers with its mark | the counts would no longer say what each engine did. It happens when the router asks again: no status within a minute, or a connection that breaks |
 | the survivor's own two answers are not one at 0 and one at 0.8 | the design's round: each engine has one of both |
 | **broken: any answer is not complete** | a lost answer also gives another answer, so a switch that does nothing would pass as caught |
 | **broken `rule 4`: no other token at 0.8, or anything at all other at 0,** token or fingerprint | the rule is about chance. No difference: the switch did nothing. One at 0: something else is broken |

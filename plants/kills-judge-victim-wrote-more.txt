@@ -1,6 +1,6 @@
 # It cannot write more than two answers.
 file: internal/handover/counts.go
-old: got > 2*want.Length {
-new: got > 2*want.Length+1 {
+old: got > most {
+new: got > most+1 {
 run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^written_more_than_two_answers'
 says: --- FAIL: TestKillsRefusedCounts/written_more_than_two_answers

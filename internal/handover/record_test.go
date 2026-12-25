@@ -227,6 +227,9 @@ func recount(run *kills.Run, want verdict.KillsReference) {
 		}
 		// The victim has mostly written more than the reader got.
 		last.Written += min(lines+3, 2*want.Length)
+		if run.Where == "pods" {
+			last.Written = known[k.Victim].Written + min(lines+3, 2*(want.Length-1))
+		}
 		count(&k.Last, last)
 		count(&k.After, was)
 		known[k.Survivor] = was

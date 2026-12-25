@@ -53,8 +53,8 @@ func rounds(want verdict.KillsReference, asked Asked, run kills.Run) error {
 			func() error { return chained(b.pair, k) },
 			func() error { return answersAsked(want, k) },
 			func() error { return whoWrote(k) },
-			func() error { return survivorCounted(k) },
-			func() error { return victimCounted(want, b.known[k.Victim], k) },
+			func() error { return survivorCounted(b.known[k.Survivor], k) },
+			func() error { return victimCounted(want, asked, b.known[k.Victim], k) },
 			func() error { return unfinished(asked, k) },
 		}
 		for _, check := range checks {

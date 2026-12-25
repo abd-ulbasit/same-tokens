@@ -1,6 +1,6 @@
 # It wrote at least what arrived.
 file: internal/handover/counts.go
-old: got < lines ||
-new: got < lines-1 ||
+old: got < least ||
+new: got < least-1 ||
 run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^written_less_than_arrived'
 says: --- FAIL: TestKillsRefusedCounts/written_less_than_arrived

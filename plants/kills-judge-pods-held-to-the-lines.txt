@@ -1,0 +1,6 @@
+# A Pod writes on after its state was read.
+file: internal/handover/counts.go
+old: if asked.Where == "pods" {
+new: if asked.Where == "-" {
+run: go test ./internal/handover -run '^TestKillsPodsWritesOn$'
+says: --- FAIL: TestKillsPodsWritesOn

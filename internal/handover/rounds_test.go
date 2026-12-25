@@ -12,6 +12,7 @@ import (
 
 	"github.com/abd-ulbasit/same-tokens/internal/kills"
 	"github.com/abd-ulbasit/same-tokens/internal/verdict"
+	"github.com/abd-ulbasit/same-tokens/internal/wire"
 )
 
 // The exit codes of the command, which these tests speak in.
@@ -245,10 +246,21 @@ func TestKillsRefusedAnswers(t *testing.T) {
 
 func TestKillsRefusedCounts(t *testing.T) {
 	const states = ": the states before and after the round are of"
+	const between = ": before the round the survivor's questions, read and written are"
 	checkRounds(t, "processes", "", []inRound{
 		{"state before of another", func(k *kills.Kill) { k.Before.Engine = "Z" }, states},
 		{"no state before", func(k *kills.Kill) { k.Before.Engine = "" }, states},
 		{"state after of another", func(k *kills.Kill) { k.After.Engine = "Z" }, states},
+		// The survivor did other work between the rounds: before and after agree.
+		{"a question between rounds", func(k *kills.Kill) { k.Before.Questions++; k.After.Questions++ }, between},
+		{"a token read between rounds", func(k *kills.Kill) { k.Before.Read++; k.After.Read++ }, between},
+		{"a token written between rounds", func(k *kills.Kill) { k.Before.Written++; k.After.Written++ }, between},
+		{"its questions asked twice", func(k *kills.Kill) { k.After.Questions++ },
+			": the survivor's questions grew by 5, the marks say 4"},
+		{"one question of the survivor less", func(k *kills.Kill) { k.After.Questions-- },
+			": the survivor's questions grew by 3, the marks say 4"},
+		{"the victim's question asked twice", func(k *kills.Kill) { k.Last.Questions++ },
+			": the victim's questions grew by 3, want 2"},
 		{"read one more", func(k *kills.Kill) { k.After.Read++ }, ": the survivor's read grew by"},
 		{"read one less", func(k *kills.Kill) { k.After.Read-- }, ": the survivor's read grew by"},
 		{"written one more", func(k *kills.Kill) { k.After.Written++ }, ": the survivor's written grew by"},
@@ -276,6 +288,74 @@ func TestKillsRefusedCounts(t *testing.T) {
 			// The next round's counts stand on the survivor's, not on these.
 			expect(t, smallAsked("processes", ""), run, exitPassed, "kills: 12 of processes")
 		}
+	}
+}
+
+// since takes the survivor's counts as if it had started anew, or had the counts
+// of another engine: before and after move together.
+func since(k *kills.Kill, questions, read, written int) {
+	for _, s := range []*wire.State{&k.Before, &k.After} {
+		s.Questions, s.Read, s.Written = s.Questions+questions, s.Read+read, s.Written+written
+	}
+}
+
+// Before must be what was last known: after alone for the first survivor, zero
+// for a new engine, and the state after the round before for a survivor.
+func TestKillsRefusedBefore(t *testing.T) {
+	const says = ": before the round the survivor's questions, read and written are "
+	checkChanges(t, "processes", "", []change{
+		{"the first survivor from zero", func(r *kills.Run) {
+			b := r.Kills[0].Before
+			since(&r.Kills[0], -b.Questions, -b.Read, -b.Written)
+		}, exitRefused, "round 1" + says + "[0 0 0], last known [8 20 96]"},
+		{"a new survivor with old counts", func(r *kills.Run) { since(&r.Kills[1], 8, 20, 96) }, exitRefused,
+			"round 2" + says + "[8 20 96], last known [0 0 0]"},
+		{"a survivor that did other work", func(r *kills.Run) { since(&r.Kills[2], 1, 3, 12) }, exitRefused,
+			"round 3" + says},
+	})
+}
+
+// A Pod writes on after it has said what it wrote, so more lines can arrive than
+// it counted. What it counts is held between two tokens and two answers that are
+// not finished.
+func TestKillsPodsWritesOn(t *testing.T) {
+	asked := smallAsked("pods", "")
+	for _, c := range []struct {
+		written, code int
+		says          string
+	}{
+		{1, exitRefused, "the victim's written grew by 1, want from 2 to 22"},
+		{2, exitPassed, "kills: 12 of pods"},
+		{22, exitPassed, "kills: 12 of pods"},
+		{23, exitRefused, "the victim's written grew by 23, want from 2 to 22"},
+	} {
+		for _, r := range tried {
+			run := honestKills("pods", "")
+			k := &run.Kills[r-1]
+			k.Last.Written += c.written - min(victimLines(k)+3, 22)
+			expect(t, asked, run, c.code, c.says)
+		}
+	}
+}
+
+// Every Pod of 100 kills writes on for 100 ms after its state was read: two or
+// three tokens of each answer at the real model's speed, here five.
+func TestKillsPodsWritesOnInEveryRound(t *testing.T) {
+	want := fullSize(t, "")
+	asked := Asked{Where: "pods", Least: 100, Places: 20, Questions: 16}
+	run := honestPlan(want, asked, usual(want, "pods"))
+	short := 0
+	for r := range run.Kills {
+		k := &run.Kills[r]
+		lines := victimLines(k)
+		said := max(2, lines-10)
+		k.Last.Written += said - min(lines+3, 2*(want.Length-1))
+		if said < lines {
+			short++
+		}
+	}
+	if code, text := judgeKills(want, asked, run); code != exitPassed || short < 90 {
+		t.Errorf("exit %d with %d rounds where more arrived than was counted: %s", code, short, text)
 	}
 }
 
