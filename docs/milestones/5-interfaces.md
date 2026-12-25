@@ -1,6 +1,6 @@
 # Milestone 5, for the builders
 
-**Owner: this whole file gives results away. Write your prediction for milestone 5 into the [notebook](../NOTEBOOK.md) before you read on.**
+**This whole file gives results away. To guess first, use the [notebook](../NOTEBOOK.md) before you read on.** The owner decided on 2026-12-26 to make no predictions.
 
 Goes with [5.md](5.md). What is not named here stays as in [1-interfaces.md](1-interfaces.md) and [4-interfaces.md](4-interfaces.md). Numbers marked (probe) are from
 [milestone-5-probes.txt](../evidence/milestone-5-probes.txt): the real engine program with the tiny model, asked over HTTP. Those marked (trial) are from [milestone-5-vllm.txt](../evidence/milestone-5-vllm.txt): vLLM on two machines of GitHub. The engine has 2,997 of its 3,000 lines, so **no task changes a file that `scripts/check-size.sh` counts.**
@@ -341,11 +341,12 @@ If one of the two can never count, for example because `auto` does not repeat it
 | `same-scores` (another token with the old fingerprint) | `contradiction` |
 | `no-scores`, `short-score` (15 digits) | through the tool `stopped`. By file `no-scores` |
 | `other-mark` (one line with another mark), `short`, `long`, `loses-stream-token` | through the tool `stopped`. By file: a mark `other-engine`, a length `wrong-length` |
-| `wrong-in-stream` (only the first half of a kill is spoiled: another token and another fingerprint from position 8 on) | the killed row counts and shows both, at 8. All other rows 0. The engine of the very first kill was asked nothing before, so the fake cannot tell that kill and spoils the ones after it |
+| `wrong-in-stream` (only the first half of a kill is spoiled: another token and another fingerprint from position 8 on) | the killed row counts and shows both, at 8. All other rows 0. The fake spoils every second kill, 1 of 3 for one question: it knows a kill by what the engine was asked before, and the first one was asked nothing, while after a spoiled kill it is asked to go on from a wrong token and does not take that for a continuation |
 | `keeps-secretly` (one block shared in "alone") | `cached`, and with it every row |
 | `works-twice` (one row more) | `uncounted` |
-| `same-beginning` (no lie of the server: a question file in which the question of a kill begins as the request its engine answered before) | killed refused: `cached` |
+| `same-beginning` (no lie of the server: a question file in which the question of a kill begins as the request its engine answered before) | killed refused: `cached`. "Too little memory" is refused with `cached` too: a request that was pushed out may find blocks again there, so no two may begin alike |
 | `asked-too-often` | `other-traffic` |
+| `no-settings` (a word missing in what the engine says of itself), `dies-early` | through the tool `stopped`, `dies-early` in "alone" already |
 | `says-safe` (the fast path under the name of the safe one) | the table counts and shows changed scores; the gate fails |
 
 By plant: the judge takes a file without `Speaks` that has fingerprints; the new engine is not asked for; the 16 is 8; the gate does not ask for the difference; `OtherScores` is not in the control; a refused row prints a number; the mark of a killed engine in one place more; one of the six counters above 0 before a run; rows below 0; price with S and F exchanged, with two servers exchanged, with another `Switch`, with the switch in the command, with 1.21 times the tokens per step in one round, with a fast round that contradicts itself, with load 2, with a ratio of 1.21, with all speeds from round 9 on 1.21 times lower, without `-threads`; each new field in a file of llama.cpp, in a table and in a speed file; one of the lines gone from under vLLM's table.
@@ -420,7 +421,7 @@ The pull requests and their order are in [5.md](5.md#the-tasks). They are few be
 
 - **J4a and J4b are the ones to read slowly.** The reviewer looks for a file of llama.cpp that is refused today and counts tomorrow, and for a run of our engine with a kept block that counts. J2 has to be merged before.
 - **5.** For llama.cpp and vLLM the order and number of servers stay as they are.
-- **8.** Results are not repeated to the owner before the notebook is filled in. A refused table is kept in `docs/evidence/` with its reason and made again. **A table that counts is never made again to get other numbers.**
+- **8.** A refused table is kept in `docs/evidence/` with its reason and made again. **A table that counts is never made again to get other numbers.**
 - **V1 to V3** change no rule for another server. In JV2 the one to read slowly is `lost`: the reviewer looks for a log that is wrong and passes with too little memory.
 
 ## Proposal for the PRD
