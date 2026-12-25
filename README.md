@@ -81,13 +81,26 @@ The last lines say how it ended:
   could not run, and a line that starts with `together:` says what.
 
 **What was found** (to predict it first, fill in [the notebook](docs/NOTEBOOK.md) before you read on or open the
-[files](docs/evidence/together/)): RESULT_TOGETHER
+[files](docs/evidence/together/)):
+
+| Together, against alone | Safe path | Fast path that breaks rule 1 |
+|---|---|---|
+| Answers with another token | 0 of 32 | 0 of 32 |
+| Fingerprints that differ | **0 of 2,048** | **2,046 of 2,048** |
+
+- **Together as alone.** Not one bit changed, although at least 12 times a request was pushed out in the middle of its answer
+  and 66 blocks were shared.
+- **The fast path is caught, but only by the fingerprints.** Nearly all scores moved a little, and here no token changed. Who
+  compares tokens alone would have called it safe.
+
+The four runs, on an M1 Pro and on three GitHub machines with [AMD](docs/evidence/together/github-1.txt) and
+[Intel](docs/evidence/together/github-2.txt) [processors](docs/evidence/together/github-3.txt), all gave this table.
 
 ### What is not shown yet
 
-That two types of processor give the same bits: `make together` compares only runs of one machine. That `sametokens`
-catches the fast path: it needs a server to talk to, so here the engine's own judge does it. Anything about temperature
-above 0 or thousands of positions. More ways to pass while being wrong are listed for
+That two types of processor always give the same bits. On the machines above they did, but we promise it for one type only.
+That `sametokens` catches the fast path: it needs a server to talk to, so here the engine's own judge does it. Anything
+about temperature above 0 or thousands of positions. More ways to pass while being wrong are listed for
 [one question at a time](docs/milestones/2.md#how-this-could-pass-while-being-wrong) and
 [many at once](docs/milestones/3.md#how-this-could-pass-while-being-wrong).
 
@@ -103,7 +116,7 @@ make check         # lint and tests, also with a tiny model that is in this repo
 make specs         # check the model of the memory blocks, and that its committed map is current
 make reference     # downloads the model and the library: 2 GB. Answers the 16 questions with the library: 5 minutes
 make engine        # our engine answers them in two ways, and a judge compares: about two minutes
-make together      # many at once, four runs: TIME_TOGETHER
+make together      # many at once, four runs: 7 minutes on a GitHub machine, 21 on a very busy M1 Pro
 make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. Run nothing else meanwhile
 ```
 

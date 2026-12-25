@@ -1,0 +1,47 @@
+make together on a GitHub machine, run 2 of 3, 2026-12-25: INTEL(R) XEON(R) PLATINUM 8573C (x86_64), 4 processors, SmolLM2-135M in 32-bit.
+Made on main by hand, with the workflow "together": https://github.com/abd-ulbasit/same-tokens/actions/runs/51711310368/job/159855909379
+The job took 02:42:31 to 02:48:55 UTC and ended with: success. This is what the script and the judge printed, without the line for each
+question. "Alone" is always alone on the same machine.
+
+== run 1 of 4: each question alone, one row a step, on 4 threads
+took 109 s, load before: 0.63, 0.17, 0.05
+== run 2 of 4: each question alone again, 7 rows a step, on 2 threads
+took 135 s, load before: 2.91, 1.11, 0.41
+== run 3 of 4: together, up to 8 questions at once, 32 blocks, 32 rows a step
+took 66 s, load before: 2.01, 1.39, 0.61
+== run 4 of 4: together again, on the fast path that breaks rule 1 on purpose
+took 54 s, load before: 3.26, 1.87, 0.83
+== judging the safe path: not one bit may differ from alone
+path: the safe one
+most requests at once: 8
+blocks of memory: 32
+steps: 346
+rows calculated: 3315
+requests in a step, on average: 6.15
+blocks shared, never calculated by who shared them: 66
+blocks found again by who had calculated them: 6
+push-outs, at least: 12
+push-outs after the first token of an answer, at least: 12
+rows calculated again: 591
+steps that read more blocks than there are, so two read one: 198
+answers that differ from alone: 0 of 32
+fingerprints that differ from alone: 0 of 2048
+ok      verdict together .cache/together/alone.json .cache/together/again.json .cache/together/together.json
+== judging the fast path: 'differ' is what we want to see here: it shows that the fast path is caught
+path: the one that breaks rule 1 on purpose
+most requests at once: 8
+blocks of memory: 32
+steps: 346
+rows calculated: 3315
+requests in a step, on average: 6.15
+blocks shared, never calculated by who shared them: 66
+blocks found again by who had calculated them: 6
+push-outs, at least: 12
+push-outs after the first token of an answer, at least: 12
+rows calculated again: 591
+steps that read more blocks than there are, so two read one: 198
+answers that differ from alone: 0 of 32
+fingerprints that differ from alone: 2046 of 2048
+first difference: question 1, token 3: the fingerprint is 58157ca1abcc6939, alone da9222d9de32289f
+differ  verdict together .cache/together/alone.json .cache/together/again.json .cache/together/fast.json
+together: passed: the safe path changes no bit, and the fast path is caught
