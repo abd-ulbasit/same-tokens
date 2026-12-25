@@ -1,0 +1,6 @@
+# A kill that leaves half a token is written like one that does not.
+file: internal/tools/storymap/rescue.go
+old: case m[6] == "TRUE":
+new: case m[6] == "true":
+run: go test ./internal/tools/storymap -run '^TestRescueMap$'
+says: --- FAIL: TestRescueMap

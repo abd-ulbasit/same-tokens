@@ -1,0 +1,6 @@
+# The column of the living engines is not written as their tries.
+file: internal/tools/storymap/value.go
+old: name == "filling" || name == "alive"
+new: name == "filling"
+run: go test ./internal/tools/storymap -run '^TestRescueMap$'
+says: --- FAIL: TestRescueMap

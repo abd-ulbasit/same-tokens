@@ -69,10 +69,10 @@ gate: ## are the results of milestone 1 complete, and the ones it asks for
 	go run ./cmd/gate tables results || failed=1; \
 	exit $$failed
 
-specs: ## check the model in specs/ and its map (needs Java and Node)
+specs: ## check the models in specs/ and their maps (needs Java and Node)
 	specs/check.sh
 
-specs-write: ## on purpose only: replace specs/blocks.map after a change of the model
+specs-write: ## on purpose only: replace the maps in specs/ after a change of a model
 	specs/check.sh --write-map
 
 reference: ## check questions/48.json with the tokenizer, answer 16 questions again, compare with the committed tokens and layer values

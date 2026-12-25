@@ -1,30 +1,31 @@
-# Sharing cache memory safely, as a model
+# Two models: sharing cache memory, and carrying an answer on
 
-This folder holds a **model**: a small description of the design, not the program. A checker called
+This folder holds two **models**: small descriptions of the design, not the program. `blocks.qnt` is about sharing
+cache memory safely. `rescue.qnt` is about [carrying an answer on](#carrying-an-answer-on) when an engine dies. A checker called
 [Quint](https://quint.sh) walks through *every* order in which things can happen in the model, within the sizes
-set at the top of the file, and looks for one that breaks the promise. If it finds one, it prints the story step by step.
+set at the top of each file, and looks for one that breaks the promise. If it finds one, it prints the story step by step.
 
 ```bash
 specs/check.sh
 ```
 
-That checks five things: the promise holds when nothing is broken, each planted break is caught, the model really
-reaches the interesting case, the file has no type errors, and `blocks.map` is what the model gives. About a minute.
+For each model that checks five things: the promise holds when nothing is broken, each planted break is caught, the
+model really reaches the interesting case, the file has no type errors, and its map is what the model gives. A few minutes.
 It needs Java 21 and Node 20, or newer, and Go.
 
-## The map
+## The maps
 
 `blocks.map` is the whole unbroken model written out as text, so that a Go test can walk the real code through it
 without Java. The first line holds the sha256 of `blocks.qnt`, the second names the columns. Then each line is one
 state: its number, what it holds, and every step the model allows there with the number of the state it leads to.
-State 0 is the start. `-` means nothing. The file is made, never written by hand:
+State 0 is the start. `-` means nothing. `rescue.map` has the same form. The files are made, never written by hand:
 
 ```bash
 make specs-write
 ```
 
-Run it after **any** change to `blocks.qnt`, also in a comment, when the change is meant to stay. Until then
-`make specs` fails, and so does `make check`, where a Go test reads the map. If you only tried something, as in
+Run it after **any** change to a model, also in a comment, when the change is meant to stay. Until then
+`make specs` fails. So does `make check` for `blocks.qnt`, where a Go test reads the map. If you only tried something, as in
 the exercise below, put the model back instead.
 
 ## How to read `blocks.qnt`
@@ -60,7 +61,28 @@ git restore specs/blocks.qnt
 
 The second command throws away every change to that file that is not committed.
 
-## What a pass does not mean
+## Carrying an answer on
+
+A router passes an answer from an engine to the reader, token by token, and remembers each one. When the engine
+breaks off, the router asks another for the rest. The promise, `alwaysABeginning`: *what the reader received is
+always the beginning of the full answer.* In the model the answer has 3 tokens and there are 3 tries. A token is
+written as the position it was made for, so a right answer reads 1, 2, 3. The steps: ask, write, kill, hear, leave.
+
+```bash
+specs/check.sh counts_again   # or forgets_last, trusts_engine, hears_old, takes_half
+specs/check.sh rescue intact  # the story, after you changed this model yourself
+```
+
+Two things are left out. Only the engine the router reads from is killed: nobody reads from one that was given up,
+so its death changes nothing anybody sees. It may still write one token more. And a complete answer is done: the router gives nothing up any more.
+
+In `rescue.map` the column `way` holds, for each try, the tokens that were written and have not arrived. 0 is a token
+that arrived half. `alive` names the tries whose engine still lives. `kill 2 1 half` kills the engine of try 2: one
+token on the way still arrives, and half of the next.
+
+A pass is about one answer of 3 tokens and 3 tries, not about several answers at once or a longer one.
+
+## What a pass of the blocks does not mean
 
 - It says the **design** is sound, not that the engine follows it. Tests that replay the model's stories against the real code do that.
 - It covers 3 blocks and 3 requests of two blocks each, and only whole blocks. A real request also has a last block that is partly filled. The engine never shares that one.

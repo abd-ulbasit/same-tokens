@@ -120,7 +120,7 @@ func makeWithLog(t *testing.T, model, dump, log string) (code int, out, problems
 }
 
 func TestMap(t *testing.T) {
-	want := fmt.Sprintf("blocks.qnt %x\n%s\n%s", sha256.Sum256([]byte("model")), columns, threeMap)
+	want := fmt.Sprintf("blocks.qnt %x\n%s\n%s", sha256.Sum256([]byte("model")), blocks.columns, threeMap)
 	// TLC's names for the states change from run to run; the map must not.
 	for _, ids := range [][]string{{"-9", "8", "7"}, {"3", "-1", "-2"}} {
 		for range 10 {
@@ -187,7 +187,7 @@ func TestRefused(t *testing.T) {
 		{"other module", change("intact_blocks_free", "still_free_blocks_free"), "unknown variable"},
 		{"one variable more", change(`{1, 2, 3}`, `{1, 2, 3}\n/\\ intact_blocks_age = 1`), "unknown variable"},
 		{"variable twice", change(`{1, 2, 3}`, `{1, 2, 3}\n/\\ intact_blocks_free = {}`), "free is there twice"},
-		{"variable missing", change(`\n/\\ intact_blocks_free = {1, 2, 3}`, ""), "all six"},
+		{"variable missing", change(`\n/\\ intact_blocks_free = {1, 2, 3}`, ""), "all the variables"},
 		{"unknown block in free", change(`{1, 2, 3}`, `{1, 2, 4}`), "unknown value of free"},
 		{"unknown letter", change(`\"s\"`, `\"z\"`), "unknown value of label"},
 		{"unknown count", change(`<<1, 0, 0>>`, `<<4, 0, 0>>`), "unknown value of users"},
@@ -244,7 +244,7 @@ func FuzzDump(f *testing.F) {
 	f.Add(dumpOf(start("1", filled), step("1", "1", `fill("r3")`)))
 	f.Add("strict digraph DiskGraph {")
 	f.Fuzz(func(t *testing.T, dump string) {
-		g, err := parse(dump)
+		g, err := parse(dump, &blocks)
 		if err != nil {
 			return
 		}
