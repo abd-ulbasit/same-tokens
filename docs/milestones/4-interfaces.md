@@ -49,10 +49,10 @@ Above 3,000 this design says to stop and decide. So it is the readers that stand
 
 | Simpler | Lines | How |
 |---|---|---|
-| The load | -18 | `uptime` prints it on macOS and on Linux, so one way to read it is enough. It takes only numbers with a point, where the old one also took `1e3`. On a system without `uptime` there is no run, as before without `sysctl` or `/proc` |
-| The flags | -29 | One list of what is refused, in place of three functions and a table. The same is refused. A missing `-sizes` is now called a wrong one |
+| The load | -20 | `uptime` prints it on macOS and on Linux, so one way to read it is enough. It takes only numbers with a point, where the old one also took `1e3`. On a system without `uptime` there is no run, as before without `sysctl` or `/proc` |
+| The flags | -22 | One list of what is refused, in place of three functions and a table. The same is refused. A missing `-sizes` is now called a wrong one |
 | The run file | -19 | Its keys are a list and a loop. Two checks of one loop each, and one write, stand where they are used |
-| Arrivals | -1 | |
+| Arrivals | -6 | An ask file without arrivals gets zeros once, in place of a function that is asked each time |
 
 There are 13 lines of room, and the tasks that are left change nothing in the engine. **Not taken:** the reading of the load out of the engine. The scripts would have to hand it over, and they belong to the judge.
 
