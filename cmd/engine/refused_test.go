@@ -144,6 +144,39 @@ func TestOutThatExists(t *testing.T) {
 	}
 }
 
+// Two engines with one -out: one makes the file and the other is refused,
+// whether the first one is still at work or done. The file is whole.
+func TestTwoEnginesWithOneName(t *testing.T) {
+	ask, _, _ := tinyAsk(t)
+	out := filepath.Join(t.TempDir(), "run.json")
+	args := []string{"-model", tiny + "model.safetensors", "-sizes", "tiny", "-ask", ask, "-out", out}
+	var said [2]strings.Builder
+	var commands [2]*exec.Cmd
+	for i := range commands {
+		commands[i] = exec.Command(tool, args...)
+		commands[i].Stderr = &said[i]
+		if err := commands[i].Start(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var codes []int
+	for i, command := range commands {
+		_ = command.Wait() // the code says it
+		codes = append(codes, command.ProcessState.ExitCode())
+		if codes[i] == 2 && !strings.Contains(said[i].String(), "exists already") {
+			t.Errorf("the refused one says:\n%s", said[i].String())
+		}
+	}
+	if slices.Sort(codes); !slices.Equal(codes, []int{0, 2}) {
+		t.Fatalf("exit codes %v, want one 0 and one 2:\n%s%s", codes, said[0].String(), said[1].String())
+	}
+	var run report.Run
+	readJSON(t, out, &run)
+	if len(run.Answers) != 6 {
+		t.Errorf("%d answers", len(run.Answers))
+	}
+}
+
 // brokenModel is the tiny model with the largest bfloat16 in every weight of the
 // last normalize: it loads, and the first scores are not finite. Sizes names the
 // one file the engine takes, so the sizes given with it name this one.

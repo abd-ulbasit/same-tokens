@@ -70,6 +70,18 @@ func TestReadAskRefuses(t *testing.T) {
 	})
 }
 
+// An engine that is killed leaves the run file cut off at any byte, or empty.
+func TestACutOffRunIsRefused(t *testing.T) {
+	for _, r := range []Run{fullRun(), togetherRun()} {
+		whole := writtenRun(t, r)
+		for n := range len(whole) {
+			if _, err := ReadRun(bytes.NewReader(whole[:n])); err == nil {
+				t.Errorf("taken when cut off after %d of %d bytes: %q", n, len(whole), whole[:n])
+			}
+		}
+	}
+}
+
 // Nothing of a file that is refused may be used.
 func TestNothingIsReturnedWithAnError(t *testing.T) {
 	run, ask := string(writtenRun(t, fullRun())), string(writtenAsk(t, fullAsk()))

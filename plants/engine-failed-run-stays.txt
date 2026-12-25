@@ -1,0 +1,6 @@
+# The command: the file stays after a run that failed.
+file: cmd/engine/run.go
+old: err = errors.Join(err, os.Remove(path))
+new: err = errors.Join(err)
+run: go test ./cmd/engine -run '^TestAFailedRunLeavesNoFile$'
+says: --- FAIL: TestAFailedRunLeavesNoFile

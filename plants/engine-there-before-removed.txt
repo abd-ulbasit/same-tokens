@@ -1,0 +1,11 @@
+# The command: a file that was there before the run is removed when it refuses the name.
+file: cmd/engine/run.go
+old:
+|	case errors.Is(err, fs.ErrExist):
+|
+new:
+|	case errors.Is(err, fs.ErrExist):
+|		_ = os.Remove(path)
+|
+run: go test ./cmd/engine -run '^TestWhatIsThereStays$'
+says: --- FAIL: TestWhatIsThereStays

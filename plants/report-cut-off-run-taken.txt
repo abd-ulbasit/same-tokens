@@ -1,0 +1,6 @@
+# A file that was cut off before its last new line is taken as whole.
+file: internal/report/file.go
+old: bytes.Equal(data, want)
+new: bytes.HasPrefix(want, data)
+run: go test ./internal/report -run '^TestACutOffRunIsRefused$'
+says: --- FAIL: TestACutOffRunIsRefused
