@@ -3,12 +3,13 @@
 // another answer, and so would a switch that does nothing pass for caught. So
 // each of these refuses.
 
-package verdict
+package handover
 
 import (
 	"fmt"
 
 	"github.com/abd-ulbasit/same-tokens/internal/kills"
+	"github.com/abd-ulbasit/same-tokens/internal/verdict"
 	"github.com/abd-ulbasit/same-tokens/internal/wire"
 )
 
@@ -28,7 +29,7 @@ func otherAt(lines, alone []wire.Token) (token, fingerprint int) {
 }
 
 // ownReason holds the rows of a broken run.
-func ownReason(want KillsReference, asked KillsAsked, run kills.Run, alone controls) error {
+func ownReason(want verdict.KillsReference, asked Asked, run kills.Run, alone controls) error {
 	// First that nothing was lost: what follows reads whole answers.
 	err := eachAnswer(run, func(_ kills.Kill, a kills.Answer) error { return wholeAnswer(want, a) })
 	if err != nil {
@@ -52,7 +53,7 @@ func ownReason(want KillsReference, asked KillsAsked, run kills.Run, alone contr
 		return fmt.Errorf("no fingerprint is another one than alone: the switch did nothing")
 	}
 	if !seen {
-		return fmt.Errorf("no token at %g is another one than alone: the switch did nothing", chance)
+		return fmt.Errorf("no token at %g is another one than alone: the switch did nothing", verdict.Chance)
 	}
 	return nil
 }
@@ -78,15 +79,19 @@ func fastPath(token, fingerprint int) error {
 	return nil
 }
 
-// countedAgain: rule 4 is about chance, and shows only behind a hand-over.
+// countedAgain: rule 4 is about chance, and shows only behind a hand-over. At
+// the first other token the scores are still those of alone, so the first other
+// fingerprint comes later.
 func countedAgain(k kills.Kill, a kills.Answer, token, fingerprint int) error {
 	switch {
-	case a.Temperature == 0 && token >= 0:
-		return fmt.Errorf("another token than alone at temperature 0")
+	case a.Temperature == 0 && (token >= 0 || fingerprint >= 0):
+		return fmt.Errorf("it differs from alone at temperature 0, where there is no chance")
 	case !wrote(k.Victim, a) && (token >= 0 || fingerprint >= 0):
 		return fmt.Errorf("it was not handed over and differs from alone")
 	case token >= 0 && a.Lines[token].Engine != k.Survivor:
 		return fmt.Errorf("the first other token, %d, is the victim's", token+1)
+	case fingerprint >= 0 && (token < 0 || fingerprint <= token):
+		return fmt.Errorf("the first other fingerprint, %d, does not come after the first other token", fingerprint+1)
 	}
 	return nil
 }

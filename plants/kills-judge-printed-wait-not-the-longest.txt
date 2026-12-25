@@ -1,6 +1,6 @@
 # The longest wait at a hand-over.
-file: internal/verdict/kills_judged.go
+file: internal/handover/judged.go
 old: s.wait = max(s.wait, a.Wait)
 new: s.wait = a.Wait
-run: go test ./internal/verdict -run '^TestKillsProcessesLastIsPrinted$'
-says: --- FAIL: TestKillsProcessesLastIsPrinted
+run: go test ./internal/handover -run '^TestKillsPrinted$'
+says: --- FAIL: TestKillsPrinted

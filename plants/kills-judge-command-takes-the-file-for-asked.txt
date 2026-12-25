@@ -1,8 +1,8 @@
 # A record would decide which rules hold.
 file: cmd/verdict/kills.go
-old: seen, err := verdict.Kills(want, asked, run)
+old: seen, err := handover.Judge(
 new:
 |asked.Where = run.Where
-|	seen, err := verdict.Kills(want, asked, run)
+|	seen, err := handover.Judge(
 run: go test ./cmd/verdict -run '^TestKillsCommand$'
 says: --- FAIL: TestKillsCommand

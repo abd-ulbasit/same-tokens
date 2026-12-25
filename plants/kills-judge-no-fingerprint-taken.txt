@@ -1,6 +1,6 @@
 # Two empty fingerprints would count as equal.
-file: internal/verdict/kills_alone.go
+file: internal/handover/alone.go
 old: len(f) != 16 ||
 new: len(f) > 16 ||
-run: go test ./internal/verdict -run '^TestKillsRefusedAlone$/^no_fingerprint'
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^no_fingerprint'
 says: --- FAIL: TestKillsRefusedAlone/no_fingerprint

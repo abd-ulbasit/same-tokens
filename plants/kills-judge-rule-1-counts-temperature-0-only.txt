@@ -1,0 +1,6 @@
+# A fingerprint at either temperature counts.
+file: internal/handover/broken.go
+old: seen = seen || fingerprint >= 0
+new: seen = seen || warmth == 0 && fingerprint >= 0
+run: go test ./internal/handover -run '^TestKillsBrokenRule1$'
+says: --- FAIL: TestKillsBrokenRule1

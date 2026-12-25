@@ -1,6 +1,6 @@
 # At one place both may differ.
-file: internal/verdict/kills_broken.go
+file: internal/handover/broken.go
 old: token < fingerprint) {
 new: token <= fingerprint) {
-run: go test ./internal/verdict -run '^TestKillsBrokenRule1$/^at_the_same_place'
-says: --- FAIL: TestKillsBrokenRule1/at_the_same_place
+run: go test ./internal/handover -run '^TestKillsBrokenRule1$'
+says: --- FAIL: TestKillsBrokenRule1

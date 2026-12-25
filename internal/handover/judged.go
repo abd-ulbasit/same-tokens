@@ -2,12 +2,13 @@
 // Nothing here refuses; it counts, and what it counts is printed also when the
 // answer is that they differ.
 
-package verdict
+package handover
 
 import (
 	"fmt"
 
 	"github.com/abd-ulbasit/same-tokens/internal/kills"
+	"github.com/abd-ulbasit/same-tokens/internal/verdict"
 	"github.com/abd-ulbasit/same-tokens/internal/wire"
 )
 
@@ -19,8 +20,8 @@ type atOne struct {
 	behind, nearest, farthest int
 }
 
-// Killed is what a run that was not refused showed.
-type Killed struct {
+// Seen is what a run that was not refused showed.
+type Seen struct {
 	kills      int
 	where      string
 	at         [2]atOne
@@ -32,13 +33,13 @@ type Killed struct {
 }
 
 // Passed says whether every answer was that of alone.
-func (k Killed) Passed() bool {
+func (k Seen) Passed() bool {
 	other := k.at[0].tokens + k.at[0].fingerprints + k.at[1].tokens + k.at[1].fingerprints
 	return k.lost == 0 && other == 0
 }
 
-func judgeRounds(want KillsReference, run kills.Run, alone controls) Killed {
-	seen := Killed{kills: len(run.Kills), where: run.Where}
+func judgeRounds(want verdict.KillsReference, run kills.Run, alone controls) Seen {
+	seen := Seen{kills: len(run.Kills), where: run.Where}
 	for r, k := range run.Kills {
 		seen.pushed += k.After.Pushed - k.Before.Pushed
 		if n := k.Last.Waiting; n >= 0 && n <= 2 {
@@ -55,7 +56,7 @@ func judgeRounds(want KillsReference, run kills.Run, alone controls) Killed {
 
 // add counts one answer. Rounds and answers come in order, so the first
 // difference that is noted is the first of the run.
-func (s *Killed) add(want KillsReference, round int, k kills.Kill, a kills.Answer, alone controls) {
+func (s *Seen) add(want verdict.KillsReference, round int, k kills.Kill, a kills.Answer, alone controls) {
 	warmth, _ := askedAs(want, a) // rounds has seen that there is no error
 	at, lines := &s.at[warmth], alone[a.Question-1][warmth]
 	name := fmt.Sprintf("round %d, question %d at %g", round, a.Question, a.Temperature)
@@ -63,7 +64,7 @@ func (s *Killed) add(want KillsReference, round int, k kills.Kill, a kills.Answe
 	s.wait = max(s.wait, a.Wait)
 	token, fingerprint := otherAt(a.Lines, lines)
 	from := handOver(k, a)
-	handed := wrote(k.Victim, a) && from >= 0
+	handed := handedOver(k, a)
 	if err := wholeAnswer(want, a); err != nil {
 		s.lost++
 		s.note("%s: %v", name, err)
@@ -84,7 +85,7 @@ func (s *Killed) add(want KillsReference, round int, k kills.Kill, a kills.Answe
 
 // noteLine names the first place where this answer is not that of alone. At one
 // place the token comes before its fingerprint: it is what a person sees.
-func (s *Killed) noteLine(name string, got, alone []wire.Token, token, fingerprint int) {
+func (s *Seen) noteLine(name string, got, alone []wire.Token, token, fingerprint int) {
 	switch {
 	case token >= 0 && (fingerprint < 0 || token <= fingerprint):
 		s.note("%s, token %d: the token is %d, alone %d", name, token+1, got[token].Token, alone[token].Token)
@@ -94,7 +95,7 @@ func (s *Killed) noteLine(name string, got, alone []wire.Token, token, fingerpri
 	}
 }
 
-func (s *Killed) note(format string, args ...any) {
+func (s *Seen) note(format string, args ...any) {
 	if s.first == "" {
 		s.first = fmt.Sprintf(format, args...)
 	}
@@ -109,9 +110,9 @@ func (a *atOne) hit(behind int) {
 }
 
 // Lines is what is printed, one fact a line.
-func (s Killed) Lines() []string {
+func (s Seen) Lines() []string {
 	lines := []string{fmt.Sprintf("kills: %d of %s", s.kills, s.where)}
-	for warmth, temperature := range []float64{0, chance} {
+	for warmth, temperature := range []float64{0, verdict.Chance} {
 		a := s.at[warmth]
 		first := "no other token behind a hand-over"
 		if a.behind > 0 {

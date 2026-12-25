@@ -1,0 +1,6 @@
+# A round could be taken from anywhere.
+file: internal/handover/rounds.go
+old: if got != pair && got != [2]string{pair[1], pair[0]} {
+new: if got == pair && got != [2]string{pair[1], pair[0]} {
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^not_the_engines_that_were_left'
+says: --- FAIL: TestKillsRefusedMarks/not_the_engines_that_were_left

@@ -1,0 +1,6 @@
+# Also the three states.
+file: internal/handover/rounds.go
+old: k.Conditions[1], k.Last.Conditions, k.Before.Conditions, k.After.Conditions}
+new: k.Conditions[1]}
+run: go test ./internal/handover -run '^TestKillsRefusedBuild$/^the_victim.s_state'
+says: --- FAIL: TestKillsRefusedBuild/the_victim's_state

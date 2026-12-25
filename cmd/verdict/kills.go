@@ -6,24 +6,27 @@ import (
 	"os"
 	"strings"
 
+	"github.com/abd-ulbasit/same-tokens/internal/handover"
 	"github.com/abd-ulbasit/same-tokens/internal/kills"
 	"github.com/abd-ulbasit/same-tokens/internal/verdict"
 )
 
-// The smallest number of kills: the PRD's for the right version, and the
-// design's for a broken one. No option of the command changes them.
+// The smallest numbers of kills: the PRD's for the right version, and the
+// design's for a broken one. And, with Pods, the different places at which a
+// hand-over must have happened. No option of the command changes them.
 const (
 	leastKills       = 100
 	leastBrokenKills = 10
+	leastPodPlaces   = 20
 )
 
 // killsAsked reads the words behind "kills": where, the broken version if one is
 // expected, and the three files. These words decide the rules, never the record.
-func killsAsked(words []string) (asked verdict.KillsAsked, files []string, ok bool) {
+func killsAsked(words []string) (asked handover.Asked, files []string, ok bool) {
 	if len(words) != 4 && len(words) != 5 {
 		return asked, nil, false
 	}
-	asked, files = verdict.KillsAsked{Where: words[0], Least: leastKills}, words[1:]
+	asked, files = handover.Asked{Where: words[0], Least: leastKills}, words[1:]
 	if len(files) == 4 {
 		broken := map[string]string{"rule-1": "rule 1", "rule-4": "rule 4"}[files[0]]
 		if broken == "" {
@@ -32,6 +35,16 @@ func killsAsked(words []string) (asked verdict.KillsAsked, files []string, ok bo
 		asked.Broken, asked.Least, files = broken, leastBrokenKills, files[1:]
 	}
 	return asked, files, asked.Where == "processes" || asked.Where == "pods"
+}
+
+// covering fills in what the right version must have tried, which depends on the
+// reference: every question, and with processes every place a hand-over can be.
+func covering(asked handover.Asked, want verdict.KillsReference) handover.Asked {
+	asked.Questions, asked.Places = len(want.Questions), leastPodPlaces
+	if asked.Where == "processes" {
+		asked.Places = want.Length - 1
+	}
+	return asked
 }
 
 // judgeKills prints what the run showed, also when answers differ. A refusal
@@ -50,7 +63,7 @@ func judgeKills(words []string, out io.Writer) (int, error) {
 	if err != nil {
 		return couldNotRun, err
 	}
-	seen, err := verdict.Kills(want, asked, run)
+	seen, err := handover.Judge(want, covering(asked, want), run)
 	if err != nil {
 		return couldNotRun, fmt.Errorf("refused, %s: %w", files[2], err)
 	}

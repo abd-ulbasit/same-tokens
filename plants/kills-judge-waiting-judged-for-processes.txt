@@ -1,6 +1,6 @@
 # With processes it is only printed.
-file: internal/verdict/kills_rounds.go
-old: case asked.Where != "pods":
-new: case asked.Where == "":
-run: go test ./internal/verdict -run '^TestKillsProcessesLastIsPrinted$'
-says: --- FAIL: TestKillsProcessesLastIsPrinted
+file: internal/handover/counts.go
+old: asked.Where == "pods" && 
+new: asked.Where != "" && 
+run: go test ./internal/handover -run '^TestKillsPrinted$'
+says: --- FAIL: TestKillsPrinted

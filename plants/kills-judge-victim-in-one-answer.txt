@@ -1,10 +1,10 @@
 # The victim wrote for two answers.
-file: internal/verdict/kills_rounds.go
+file: internal/handover/rounds.go
 old: if len(victims) != 2 {
 new:
 |if len(victims) < 1 {
 |		return nil
 |	}
 |	if len(victims) > 3 {
-run: go test ./internal/verdict -run '^TestKillsRefusedMarks$/^one_answer_of_the_victim'
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^one_answer_of_the_victim'
 says: --- FAIL: TestKillsRefusedMarks/one_answer_of_the_victim

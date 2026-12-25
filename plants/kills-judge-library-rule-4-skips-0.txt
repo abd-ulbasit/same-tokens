@@ -1,6 +1,6 @@
 # Only the answers at 0.8 are other ones with rule 4 broken.
-file: internal/verdict/kills_alone.go
+file: internal/handover/alone.go
 old: if warmth == 1 && asked.Broken == "rule 4" {
 new: if asked.Broken == "rule 4" {
-run: go test ./internal/verdict -run '^TestKillsRefusedAlone$/^rule_4_and_not_the_library.s_at_0'
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^rule_4_and_not_the_library.s_at_0'
 says: --- FAIL: TestKillsRefusedAlone/rule_4_and_not_the_library's_at_0

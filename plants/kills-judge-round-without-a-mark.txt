@@ -1,0 +1,6 @@
+# Every engine has a mark.
+file: internal/handover/rounds.go
+old: if mark == "" {
+new: if mark == "-" {
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^no_victim'
+says: --- FAIL: TestKillsRefusedMarks/no_victim

@@ -1,6 +1,6 @@
 # An engine that says it is broken.
-file: internal/verdict/kills_rounds.go
+file: internal/handover/rounds.go
 old: {k.Broken, k.Last.Broken, k.Before.Broken, k.After.Broken}
 new: {k.Broken}
-run: go test ./internal/verdict -run '^TestKillsRefusedRun$/^victim_says_broken'
-says: --- FAIL: TestKillsRefusedRun/victim_says_broken
+run: go test ./internal/handover -run '^TestKillsRefusedBuild$/^the_victim_says_broken'
+says: --- FAIL: TestKillsRefusedBuild/the_victim_says_broken

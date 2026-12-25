@@ -1,4 +1,4 @@
-# The command would take fewer than 100 kills.
+# The command would take 99 kills.
 file: cmd/verdict/kills.go
 old: leastKills       = 100
 new: leastKills       = 99

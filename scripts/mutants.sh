@@ -7,10 +7,10 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 # The folders of the packages that decide a verdict, separated by spaces.
-packages="internal/judge internal/gate internal/verdict"
+packages="internal/judge internal/gate internal/verdict internal/handover"
 
 # So that the judging code cannot be written, or unlisted, without being mutated.
-for judging in internal/judge internal/gate internal/verdict; do
+for judging in internal/judge internal/gate internal/verdict internal/handover; do
   if [ -n "$(find "$judging" -name '*.go' 2>/dev/null)" ] && [[ " $packages " != *" $judging "* ]]; then
     echo "mutants: $judging has Go files but is not in the list in scripts/mutants.sh" >&2
     exit 1

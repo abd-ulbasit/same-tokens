@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abd-ulbasit/same-tokens/internal/handover"
 	"github.com/abd-ulbasit/same-tokens/internal/kills"
 	"github.com/abd-ulbasit/same-tokens/internal/wire"
 )
@@ -15,7 +16,9 @@ const (
 	tinySampled = "../../reference/tiny/sampled.json"
 )
 
-// killsRun is an honest record of n kills of processes with the tiny model.
+// killsRun is an honest record of n kills of processes with the tiny model. The
+// victim is the survivor of the round before. Round r (from 0) is killed after
+// 1 + r%179 lines, so 179 rounds hand over at every place.
 func killsRun(t *testing.T, n int) kills.Run {
 	t.Helper()
 	want, err := readKillsReference(tinyTokens, tinySampled)
@@ -42,6 +45,17 @@ func killsRun(t *testing.T, n int) kills.Run {
 		}
 		return a
 	}
+	// The counts of an engine as last seen; a new one is not in the map.
+	alone := wire.State{Questions: 12, Written: 12 * want.Length, Conditions: "c"}
+	for _, q := range want.Questions {
+		alone.Read += 2 * len(q.Prompt)
+	}
+	known := map[string]wire.State{"E0": alone, "E1": alone}
+	state := func(engine string) wire.State {
+		s := known[engine]
+		s.Engine, s.Conditions = engine, "c"
+		return s
+	}
 	run := kills.Run{Where: "processes", Length: want.Length}
 	for e, engine := range []string{"E0", "E1"} {
 		for q := 1; q <= len(want.Questions); q++ {
@@ -54,18 +68,23 @@ func killsRun(t *testing.T, n int) kills.Run {
 		victim, survivor := fmt.Sprintf("E%d", r), fmt.Sprintf("E%d", r+1)
 		k := kills.Kill{Victim: victim, Survivor: survivor, Next: fmt.Sprintf("E%d", r+2),
 			Conditions: [2]string{"c", "c"}, Signal: 9,
-			Before: wire.State{Engine: survivor}, After: wire.State{Engine: survivor}}
+			Last: state(victim), Before: state(survivor), After: state(survivor)}
+		q, cut := 1+r%len(want.Questions), 1+r%(want.Length-1)
+		own := 1 + (r+1)%len(want.Questions)
 		for i := range k.Answers {
 			if i%2 == 0 {
-				k.Answers[i] = answer(1, i/2, 5, victim, survivor)
-				k.After.Read += len(want.Questions[0].Prompt) + 5
-				k.After.Written += want.Length - 5
+				prompt := len(want.Questions[q-1].Prompt)
+				k.Answers[i] = answer(q, i/2, cut, victim, survivor)
+				k.Last.Questions, k.Last.Read, k.Last.Written = k.Last.Questions+1, k.Last.Read+prompt, k.Last.Written+cut
+				k.After.Read += prompt + cut
+				k.After.Written += want.Length - cut
 				continue
 			}
-			k.Answers[i] = answer(2, i/2, want.Length, survivor, survivor)
-			k.After.Read += len(want.Questions[1].Prompt)
+			k.Answers[i] = answer(own, i/2, want.Length, survivor, survivor)
+			k.After.Read += len(want.Questions[own-1].Prompt)
 			k.After.Written += want.Length
 		}
+		known[survivor] = k.After
 		run.Kills = append(run.Kills, k)
 	}
 	return run
@@ -86,8 +105,10 @@ func killsFile(t *testing.T, run kills.Run) string {
 }
 
 func TestKillsCommand(t *testing.T) {
-	honest := killsFile(t, killsRun(t, 100))
-	differs := killsRun(t, 100)
+	honest := killsFile(t, killsRun(t, 179))
+	differs := killsRun(t, 179)
+	// 100 kills are enough for the number and not for the places.
+	few := killsFile(t, killsRun(t, 178))
 	differs.Kills[0].Answers[0].Lines[30].Token++
 	short := killsFile(t, killsRun(t, 99))
 	// The fast path: other fingerprints after the hand-over, in 10 kills.
@@ -95,7 +116,7 @@ func TestKillsCommand(t *testing.T) {
 	for i := range broken.Kills {
 		k := &broken.Kills[i]
 		k.Broken, k.Last.Broken, k.Before.Broken, k.After.Broken = "rule 1", "rule 1", "rule 1", "rule 1"
-		k.Answers[0].Lines[30].Fingerprint = "fedcba9876543210"
+		k.Answers[0].Lines[179].Fingerprint = "fedcba9876543210"
 	}
 	fast := killsFile(t, broken)
 	broken.Kills = broken.Kills[:9]
@@ -109,6 +130,7 @@ func TestKillsCommand(t *testing.T) {
 		{[]string{"processes", honest}, passed, "ok      verdict kills processes " + tinyTokens, ""},
 		{[]string{"processes", killsFile(t, differs)}, notPassed, "differ  verdict kills", ""},
 		{[]string{"processes", short}, couldNotRun, "", "99 kills, want 100 or more"},
+		{[]string{"processes", few}, couldNotRun, "", "at 178 different places, want 179"},
 		{[]string{"pods", honest}, couldNotRun, "", `asked for "pods"`},
 		{[]string{"processes", "rule-1", fast}, notPassed, "differ  verdict kills processes rule-1 ", ""},
 		{[]string{"processes", "rule-1", nine}, couldNotRun, "", "9 kills, want 10 or more"},
@@ -147,6 +169,20 @@ func TestKillsCommandFiles(t *testing.T) {
 		var out, errs strings.Builder
 		if code := run(args, &out, &errs); code != couldNotRun || out.Len() != 0 || errs.Len() == 0 {
 			t.Errorf("%q: exit %d, %q, %q", args, code, out.String(), errs.String())
+		}
+	}
+}
+
+// With Pods, 20 places are enough; with processes all of them are wanted.
+func TestKillsCovering(t *testing.T) {
+	want, err := readKillsReference(tinyTokens, tinySampled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for where, places := range map[string]int{"pods": 20, "processes": 179} {
+		got := covering(handover.Asked{Where: where}, want)
+		if got.Places != places || got.Questions != 6 {
+			t.Errorf("%s: %+v", where, got)
 		}
 	}
 }

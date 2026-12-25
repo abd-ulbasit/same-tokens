@@ -1,0 +1,6 @@
+# Pods want 20 different places.
+file: cmd/verdict/kills.go
+old: leastPodPlaces   = 20
+new: leastPodPlaces   = 19
+run: go test ./cmd/verdict -run '^TestKillsCovering$'
+says: --- FAIL: TestKillsCovering

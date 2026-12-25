@@ -1,0 +1,6 @@
+# A line too many is no place.
+file: internal/handover/covered.go
+old: if at := handOver(k, a); at < run.Length {
+new: if at := handOver(k, a); at <= run.Length {
+run: go test ./internal/handover -run '^TestKillsCovered$'
+says: --- FAIL: TestKillsCovered

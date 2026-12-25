@@ -2,23 +2,24 @@
 // question one at a time. It is the control. If two engines do not agree there,
 // or not with the library, no difference after a kill means anything.
 
-package verdict
+package handover
 
 import (
 	"fmt"
 	"strings"
 
 	"github.com/abd-ulbasit/same-tokens/internal/kills"
+	"github.com/abd-ulbasit/same-tokens/internal/verdict"
 	"github.com/abd-ulbasit/same-tokens/internal/wire"
 )
 
 // controls is the answers of alone: for question i (from 0) at temperature 0 and
-// at chance.
+// at Chance.
 type controls [][2][]wire.Token
 
 // aloneAnswers holds the rows about alone, and gives the lines that the kills
 // are compared with.
-func aloneAnswers(want KillsReference, asked KillsAsked, run kills.Run) (controls, error) {
+func aloneAnswers(want verdict.KillsReference, asked Asked, run kills.Run) (controls, error) {
 	var lists [2]controls
 	var marks [2]string
 	for e, answers := range run.Alone {
@@ -44,7 +45,7 @@ func aloneAnswers(want KillsReference, asked KillsAsked, run kills.Run) (control
 
 // oneList takes each question at each temperature exactly once, whole, all from
 // one engine.
-func oneList(want KillsReference, answers []kills.Answer) (controls, string, error) {
+func oneList(want verdict.KillsReference, answers []kills.Answer) (controls, string, error) {
 	if len(answers) != 2*len(want.Questions) {
 		return nil, "", fmt.Errorf("%d answers, want %d", len(answers), 2*len(want.Questions))
 	}
@@ -61,8 +62,11 @@ func oneList(want KillsReference, answers []kills.Answer) (controls, string, err
 		if err := wholeAnswer(want, a); err != nil {
 			return nil, "", fmt.Errorf("%s: %w", at, err)
 		}
-		if a.Problem != "" {
+		switch {
+		case a.Problem != "":
 			return nil, "", fmt.Errorf("%s: it says %q", at, a.Problem)
+		case a.Wait != 0:
+			return nil, "", fmt.Errorf("%s: a wait of %d ms without a hand-over", at, a.Wait)
 		}
 		for _, line := range a.Lines {
 			if mark == "" {
@@ -78,26 +82,30 @@ func oneList(want KillsReference, answers []kills.Answer) (controls, string, err
 }
 
 // askedAs refuses a question that is not one of the reference's, asked at
-// temperature 0 or at chance with its seed, or a line without a fingerprint: two
-// that are both empty would count as equal. It gives 0 or 1 for the temperature.
-func askedAs(want KillsReference, a kills.Answer) (int, error) {
+// temperature 0 or at Chance with its seed, a line without an engine's mark, and
+// a line without a fingerprint: two that are both empty would count as equal. It
+// gives 0 or 1 for the temperature.
+func askedAs(want verdict.KillsReference, a kills.Answer) (warmth int, err error) {
 	if a.Question < 1 || a.Question > len(want.Questions) {
-		return 0, fmt.Errorf("question %d, the reference has %d", a.Question, len(want.Questions))
+		return warmth, fmt.Errorf("question %d, the reference has %d", a.Question, len(want.Questions))
 	}
-	warmth := 0
 	switch a.Temperature {
 	case 0:
-	case chance:
+	case verdict.Chance:
 		warmth = 1
 		if seed := want.Questions[a.Question-1].Seed; a.Seed != seed {
-			return 0, fmt.Errorf("question %d at %g: asked with seed %d, want %d", a.Question, chance, a.Seed, seed)
+			return warmth, fmt.Errorf("question %d at %g: asked with seed %d, want %d", a.Question, verdict.Chance, a.Seed, seed)
 		}
 	default:
-		return 0, fmt.Errorf("question %d at temperature %g, want 0 or %g", a.Question, a.Temperature, chance)
+		return warmth, fmt.Errorf("question %d at temperature %g, want 0 or %g", a.Question, a.Temperature, verdict.Chance)
 	}
 	for i, line := range a.Lines {
+		if line.Engine == "" {
+			return warmth, fmt.Errorf("question %d at %g: token %d is of an engine without a mark",
+				a.Question, a.Temperature, i+1)
+		}
 		if f := line.Fingerprint; len(f) != 16 || strings.Trim(f, "0123456789abcdef") != "" {
-			return 0, fmt.Errorf("question %d at %g: the fingerprint %q at token %d is not 16 hex digits",
+			return warmth, fmt.Errorf("question %d at %g: the fingerprint %q at token %d is not 16 hex digits",
 				a.Question, a.Temperature, f, i+1)
 		}
 	}
@@ -106,7 +114,7 @@ func askedAs(want KillsReference, a kills.Answer) (int, error) {
 
 // wholeAnswer says why an answer is not whole: the asked length, and positions one
 // after the other from the length of the question.
-func wholeAnswer(want KillsReference, a kills.Answer) error {
+func wholeAnswer(want verdict.KillsReference, a kills.Answer) error {
 	switch n := len(a.Lines); {
 	case n < want.Length:
 		return fmt.Errorf("%d lines of %d: a lost answer", n, want.Length)
@@ -124,7 +132,7 @@ func wholeAnswer(want KillsReference, a kills.Answer) error {
 
 func enginesAgree(lists [2]controls) error {
 	for q := range lists[0] {
-		for warmth, temperature := range []float64{0, chance} {
+		for warmth, temperature := range []float64{0, verdict.Chance} {
 			for i, line := range lists[0][q][warmth] {
 				other := lists[1][q][warmth][i]
 				if line.Token != other.Token || line.Fingerprint != other.Fingerprint {
@@ -139,11 +147,11 @@ func enginesAgree(lists [2]controls) error {
 
 // asTheLibrary holds the tokens of alone against the reference, as far as it
 // goes. With rule 4 broken, chance is counted from another place, so the answers
-// at chance are other ones from the start: there the two engines are held
+// at Chance are other ones from the start: there the two engines are held
 // against each other alone.
-func asTheLibrary(want KillsReference, asked KillsAsked, alone controls) error {
+func asTheLibrary(want verdict.KillsReference, asked Asked, alone controls) error {
 	for q, question := range want.Questions {
-		for warmth, temperature := range []float64{0, chance} {
+		for warmth, temperature := range []float64{0, verdict.Chance} {
 			if warmth == 1 && asked.Broken == "rule 4" {
 				continue
 			}

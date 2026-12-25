@@ -1,4 +1,4 @@
-# The tiny model answers 180 tokens in the kills, not the 24 of the reference.
+# The tiny model answers 180 tokens in the kills.
 file: internal/verdict/kills_reference.go
 old: return 180
 new: return 24

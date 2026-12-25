@@ -1,0 +1,6 @@
+# Both temperatures.
+file: internal/handover/covered.go
+old: []float64{0, verdict.Chance} {
+new: []float64{0, verdict.Chance}[:1] {
+run: go test ./internal/handover -run '^TestKillsCovered$'
+says: --- FAIL: TestKillsCovered

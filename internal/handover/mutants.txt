@@ -1,0 +1,26 @@
+# The list holds what stands at 0 and at 1. A third place would never be filled or read.
+internal/handover/alone.go top level: 2 becomes (2+1) in: type controls [][2][]wire.Token
+# In this case the two marks are the same.
+internal/handover/alone.go aloneAnswers: 0 becomes (0+1) in: return nil, fmt.Errorf("alone: both lists are of engine %q", marks[0])
+# enginesAgree has seen that the two lists hold the same tokens and fingerprints, and only those are read.
+internal/handover/alone.go aloneAnswers: 0 becomes (0+1) in: return lists[0], asTheLibrary(want, asked, lists[0])
+# enginesAgree has seen that the two lists hold the same tokens and fingerprints, and only those are read.
+internal/handover/alone.go aloneAnswers: 0 becomes (0+1) in: return lists[0], asTheLibrary(want, asked, lists[0]) (#2)
+# Both lists have one entry for each question of the reference.
+internal/handover/alone.go enginesAgree: 0 becomes (0+1) in: for q := range lists[0] {
+# Only the sign of -1 is read.
+internal/handover/broken.go otherAt: 1 becomes (1+1) in: token, fingerprint = -1, -1
+# Only the sign of -1 is read.
+internal/handover/broken.go otherAt: 1 becomes (1+1) in: token, fingerprint = -1, -1 (#2)
+# Only the sign of -1 is read.
+internal/handover/rounds.go handOver: 1 becomes (1+1) in: return -1
+# With rule 4 broken, a first other token at the first line is refused before: it is the victim's, or the answer was not handed over.
+internal/handover/broken.go ownReason: >= becomes > in: seen = seen || warmth == 1 && token >= 0
+# With rule 4 broken, a first other token at the first line is refused before: it is the victim's, or the answer was not handed over.
+internal/handover/broken.go ownReason: 0 becomes (0+1) in: seen = seen || warmth == 1 && token >= 0
+# With rule 4 broken, a first other token at the first line is refused before: it is the victim's, or the answer was not handed over.
+internal/handover/broken.go countedAgain: < becomes <= in: case fingerprint >= 0 && (token < 0 || fingerprint <= token):
+# With rule 4 broken, a first other token at the first line is refused before: it is the victim's, or the answer was not handed over.
+internal/handover/broken.go countedAgain: 0 becomes (0+1) in: case fingerprint >= 0 && (token < 0 || fingerprint <= token): (#2)
+# 3 unfinished answers are counted at place 3 either way: it is the place for every other number.
+internal/handover/judged.go judgeRounds: 2 becomes (2+1) in: if n := k.Last.Waiting; n >= 0 && n <= 2 {

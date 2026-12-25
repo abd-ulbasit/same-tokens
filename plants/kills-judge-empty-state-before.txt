@@ -1,0 +1,6 @@
+# A state of no engine.
+file: internal/handover/counts.go
+old: k.Before.Engine != k.Survivor ||
+new: k.Before.Engine != k.Survivor && k.Before.Engine != "" ||
+run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^no_state_before'
+says: --- FAIL: TestKillsRefusedCounts/no_state_before

@@ -1,6 +1,6 @@
 # As many tokens as the reference has.
-file: internal/verdict/kills_alone.go
+file: internal/handover/alone.go
 old: for i, token := range question.Answers[warmth] {
 new: for i, token := range question.Answers[warmth][:len(question.Answers[warmth])-1] {
-run: go test ./internal/verdict -run '^TestKillsRefusedAlone$/^not_the_library.s_at_0.8,_its_last_token'
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^not_the_library.s_at_0.8,_its_last_token'
 says: --- FAIL: TestKillsRefusedAlone/not_the_library's_at_0.8,_its_last_token

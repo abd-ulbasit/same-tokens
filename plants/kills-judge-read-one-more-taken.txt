@@ -1,6 +1,10 @@
 # The count of what was read.
-file: internal/verdict/kills_rounds.go
-old: got != read {
-new: got != read && got != read+1 {
-run: go test ./internal/verdict -run '^TestKillsRefusedMarks$/^read_one_more'
-says: --- FAIL: TestKillsRefusedMarks/read_one_more
+file: internal/handover/counts.go
+old:
+|got != read {
+|		return fmt.Errorf(": the survivor
+new:
+|got != read && got != read+1 {
+|		return fmt.Errorf(": the survivor
+run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^read_one_more'
+says: --- FAIL: TestKillsRefusedCounts/read_one_more

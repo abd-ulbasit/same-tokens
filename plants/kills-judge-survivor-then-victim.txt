@@ -1,6 +1,6 @@
 # A dead engine cannot carry on.
-file: internal/verdict/kills_rounds.go
+file: internal/handover/rounds.go
 old: from >= 0 && wrote(k.Victim,
 new: from < -1 && wrote(k.Victim,
-run: go test ./internal/verdict -run '^TestKillsRefusedMarks$/^first_the_survivor,_then_the_victim'
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^first_the_survivor,_then_the_victim'
 says: --- FAIL: TestKillsRefusedMarks/first_the_survivor,_then_the_victim

@@ -150,6 +150,7 @@ type Answer struct {
 	Seed        uint64
 	Lines       []wire.Token // as they came
 	Problem     string       // why it stopped early, "" when it did not
+	Wait        int          // milliseconds between the last line of one engine and the first of the next
 }
 type Kill struct {
 	Victim, Survivor string     // start marks
@@ -342,7 +343,9 @@ the test fails unless it has played 27,937 stories and the sha256 of the model i
 3. All four answers are read to their end. The other engine gets the two half ones while it works on two of its own.
 4. The victim's `/state` is asked right before the kill, with nothing in between (`Last`). The survivor's is read before the round and after it. Then a new engine takes the dead one's place, and the next round waits until it answers.
 
-Before the first round each engine answers every question alone, one at a time, at 0 and at 0.8 with the seed of `sampled.json`: 32 answers, 12 with the tiny model.
+Before the first round each engine answers every question alone, one at a time, at 0 and at 0.8 with the seed of `sampled.json`: 32 answers, 12 with the tiny model. **Nothing else is asked of an engine but what is said here:** the judge holds its counts against that.
+
+**What the plan must do, or the judge refuses the run.** The new engine takes the dead one's place, so the two engines of a round are the survivor of the round before and the new one. The victim's two questions change from round to round so that every question is handed over at temperature 0 and at 0.8. With processes every number of lines from 1 to length-1 is a cut at both temperatures.
 
 | | On every change: `make check-kills` | Rarely, by hand: `make kills` |
 |---|---|---|
@@ -373,35 +376,54 @@ The rules of `main` ask for one name, `check`. That job always runs and is green
 
 ## Rules of the judge
 
-`verdict kills processes|pods TOKENS SAMPLED RUN`. Exit code 0: passed. 1: judged, and an answer is not that of alone. 2: refused. The script wants **exactly 0** for the right version and **exactly 1** for each wrong one.
-**In a run that says it is broken, 1 means that it failed for its own reason, and for no other.** A lost answer or no difference at all gives 2 there. The first word is what the script asked for, not what the file says.
+`verdict kills processes|pods [rule-1|rule-4] TOKENS SAMPLED RUN`. Without the third word the right version is asked for, with it that broken one. The package is `internal/handover`: it stands alone so that its mutation job ends in time.
+Exit code 0: passed. 1: judged, and an answer is not that of alone. 2: refused. The script wants **exactly 0** for the right version and **exactly 1** for each wrong one.
+**In a run that says it is broken, 1 means that it failed for its own reason, and for no other.** A lost answer or no difference at all gives 2 there. The words on the command line are what the script asked for, not what the file says.
+**For the right version 1 and 2 both fail. A refusal comes first, and a refused run is kept and explained, never just repeated.** So a lost answer that the engine itself finished gives 2: its count and the lines disagree.
 
 | Refused when | Why |
 |---|---|
 | `Where` in the file is not the word on the command line | kills of processes must not pass for kills of Pods, whose rules are stricter |
 | there are fewer than 100 kills (10 for a run that says it is broken) | the PRD's number. A kill that does not count is never left out: it refuses the whole run |
+| the answers are not 64 tokens with 16 questions of 64, or 180 with 6 questions of 24 | two sets of questions are known. Shorter answers are another run |
+| an answer is not of a question of the reference, at 0 or at 0.8 with its seed, or a list of `Alone` does not hold each question once at each temperature, whole and without a `Problem` | there is nothing to compare anything else with |
+| a line has no mark, or its fingerprint is not 16 small hex digits | two empty ones would count as equal, and a line without a mark could stand beside any other |
+| an answer has all its lines and a `Problem` | the record says two things |
+| `Wait` is negative, or is not 0 in an answer that was not handed over | it is printed as the pause of a hand-over |
 | the lines of each list of `Alone` do not all have one start mark, the two lists have the same one, or they are not the two engines of the first kill | one engine asked twice agrees with itself |
 | alone, the two engines differ in one token or fingerprint | the control. Then no difference means anything |
 | alone, a token is not the library's (`tokens.json`, `sampled.json`) | two engines can be wrong together. As many tokens as the reference has: 64, and 24 for the tiny model. Also for the wrong versions, with one exception: with `rule 4` broken the answers at 0.8 are other ones from the start, so there the two engines are held against each other alone |
 | a kill's end is not signal 9 (processes), or not `Failed`, 137, `Error`, no restart (Pods) | 143 or 2 is a polite end, `OOMKilled` is another cause |
 | the victim did not write for exactly two answers, one at 0 and one at 0.8, or one of them was not written by both engines | "after the first token and before the last". Counted from the marks in the lines, not from what the plan was |
-| **Pods:** `Last` is not the victim's, or its `waiting` is not 2 | both answers were unfinished **in the engine**, by its own word. What the reader had received cannot say that. For processes `waiting` is printed and not judged |
+| **Pods:** the `waiting` of `Last` is not 2 | both answers were unfinished **in the engine**, by its own word. What the reader had received cannot say that. For processes `waiting` is printed and not judged |
 | a line has the mark of an engine that is neither the victim nor the survivor of this kill | somebody else wrote |
 | the marks of an answer are not first the victim's and then the survivor's, or the survivor's alone | a dead engine cannot carry on |
 | a mark comes back after its kill, or two engines have the same mark | it was not dead |
 | the survivor's `read` or `written` grew by another number than the marks say | then the marks, or the router, tell a story. `read` must be, for each answer it wrote for, all tokens before its first line |
-| the two conditions differ, or `broken` does not say the same as the command | another build or model |
+| **`Conditions` is not one text for the whole run:** the two of every round and those of `Last`, `Before` and `After`. Or it is empty | compared within a round only, each round could be of another build or model |
+| `broken` does not say the same as the command: in the round, in `Last`, in `Before` or in `After` | another version |
+| **the two engines of a round are not the survivor of the round before and its `Next`;** those of the first are the two of `Alone` | without the chain a round could be copied, or taken from another run |
+| an engine of a round has no mark | it cannot be told from another |
+| **Pods:** a uid is there twice | one Pod dies once |
+| `Last` is not the victim's, with processes too | the counts below are read from it |
+| **the victim's counts did not grow as its two questions make them,** since they were last known: `questions` by exactly 2, `read` by the tokens of its two prompts, `written` by at least the lines with its mark and at most both answers whole | until now the victim's own word was never read. Last known: `After` of the round before for a survivor, all zeros for a new engine, and for both of the first round what `Alone` asked. An honest engine can have written more than arrived: the gate holds lines back. A push-out adds nothing to these three: a request is taken once and a token is chosen once |
+| the survivor's own two answers are not one at 0 and one at 0.8 | the design's round: each engine has one of both |
 | **broken: any answer is not complete** | a lost answer also gives another answer, so a switch that does nothing would pass as caught |
-| **broken `rule 4`: no other token at 0.8, or one at 0** | the rule is about chance. No difference: the switch did nothing. One at 0: something else is broken |
+| **broken `rule 4`: no other token at 0.8, or anything at all other at 0,** token or fingerprint | the rule is about chance. No difference: the switch did nothing. One at 0: something else is broken |
+| **broken `rule 4`: a fingerprint at 0.8 is other at or before the first other token,** or without one | at that place the scores are still those of alone: only the random number is another. So fingerprints differ later, if at all |
 | **broken `rule 4`: an answer differs that was not handed over,** or its first other token is not the survivor's | the same |
 | **broken `rule 1`: not one other fingerprint** | the switch did nothing |
 | **broken `rule 1`: in some answer the first other token comes before the first other fingerprint** | other scores come first, and another token can only follow from them. After that token everything may differ |
+| **right version: not every question was handed over at temperature 0 and at 0.8** | one good round copied a hundred times under new marks passed every other rule |
+| **right version: the places of the hand-over, at each temperature, are not all of 1 to length-1 (processes), or fewer than 20 different ones (Pods)** | the same. A place is the number of lines before the survivor's first. With Pods it is where the kill happened to fall: cuts 1 to 40 give 40 |
+
+The smallest numbers of kills, of places and of different questions are arguments of the judging function, so that a small test with real engines can ask for less. The command never does.
 
 | Judged | |
 |---|---|
-| each answer | 64 lines (180 for tiny), positions one after the other from the length of the question. Fewer is a lost answer: 1 for the right version, 2 for a broken one |
+| each answer | 64 lines (180 for tiny), positions one after the other from the length of the question. Fewer is a lost answer, and a line too many or out of place is as wrong: 1 for the right version, 2 for a broken one |
 | against alone | every token and every fingerprint equal |
-| printed | for 0 and 0.8 each: answers, finished by another engine, other tokens, other fingerprints, where the first other token was (from the hand-over); the longest wait at a hand-over; push-outs; how many victims had 0, 1 and 2 unfinished answers |
+| printed | for 0 and 0.8 each: answers, finished by another engine, other tokens, other fingerprints, where the first other token was (from the hand-over); the longest wait at a hand-over (`Wait`); push-outs in the survivors during the rounds; how many victims had 0, 1 and 2 unfinished answers |
 
 ## Planted mistakes
 
@@ -416,7 +438,7 @@ All but those marked * were tried in the probe, and what is named caught them.
 | A token that was cut off is passed on; gives up after two | stories | J7 |
 | The position of a line is not looked at | stories: a wrong line is one of the two ways to leave a living engine. And a test of its own with an engine that repeats, jumps and starts at 0 * | J7, 5 |
 | Another seed: the router sends seed + 1, or none, to the second engine * | the kills, at 0.8 | J8 |
-| The second engine under other conditions | the router leaves it out, the answers stop short, exit code 1 for the right version. With the router's look at the header taken out: refused * | J8 |
+| The second engine under other conditions | the router leaves it out, the answers stop short: refused, exit code 2, because the conditions are not one. With the router's look at the header taken out: refused too * | J8 |
 | **The switch does nothing, and one answer is cut off,** for each of the two switches * | refused. With the rule before this one it passed as caught | J5 |
 | A kill of Pods with one answer already finished; processes given as Pods; a third mark; first the survivor, then the victim * | refused, one test each | J5 |
 | No limit for the status; an engine without a status counts as "nobody there" (the second not tried) | a test with an engine that takes the connection and says nothing, beside a healthy one that waits longer than the limit before its first token | 5 |
@@ -432,7 +454,7 @@ All but those marked * were tried in the probe, and what is named caught them.
 | Each rule of the judge, one step beyond * | refused, one test each, and the mutation job | J5 |
 
 **Keep them cheap.** Five plants of J8 change the router or the kill: another seed, other conditions, the header not looked at, one engine for all, signal 15. With the whole of `make check-kills` each would cost 40 s and more. They get **`TestFourKills`** in `cmd/kills` instead: real processes, 4 kills, judged by the same function,
-which takes the smallest number of kills as an argument. The command always gives it 100 or 10. In the probe 4 kills took 1.6 s with the start of both engines. The two switches need no plant that runs kills: the wrong versions are part of the check itself. The rules of the judge are planted on a record
+which takes the smallest number of kills, of places and of questions as arguments. The command always gives it those of the rules. In the probe 4 kills took 1.6 s with the start of both engines. The two switches need no plant that runs kills: the wrong versions are part of the check itself. The rules of the judge are planted on a record
 made in a test, without any process. `PLANTS_AT_ONCE`, on its way to main, lets several plants run at once. Plants that start engines then need free ports, so `cmd/kills` asks the system for them.
 
 ## How each check could pass while being wrong
@@ -473,7 +495,7 @@ One branch and one pull request each. **J** is the judge, never mixed with the c
 | 2 | **3** Wire | `internal/wire`, `internal/listen` | 1b | Fuzz tests: what is taken is written back the same |
 | 3 | **4** Line | `internal/schedule`, not its random test | 1b, 2 | By hand: one request cut in two at every place |
 | 3 | **5** Router | `internal/rescue`, `cmd/router` | 3 | Each row of the table above, with an engine played by the test |
-| 3 | **J5** Record and judge | `internal/kills`, `internal/verdict/kills.go`, `cmd/verdict`, `scripts/verdicts-affected.sh` | 3, J3 | The tables of rules |
+| 3 | **J5** Record and judge | `internal/kills`, `internal/handover`, the reference in `internal/verdict`, `cmd/verdict`, `scripts/mutants.sh`, the job in `check.yml` | 3, J3 | The tables of rules |
 | 4 | **J6** Random line | `internal/schedule/random_test.go`, a test against `tiny/sampled.json` | 4, J3 | Its plants |
 | 4 | **J7** Stories | `internal/rescue/stories_test.go` | J4, 5 | Its plants |
 | 4 | **6** Serve | `internal/serve` | 3, 4 | Many readers at once with the race detector; each kind of bad input; a reader that leaves, and all others get their answers of alone. With the race detector only short answers: it makes the engine far slower |

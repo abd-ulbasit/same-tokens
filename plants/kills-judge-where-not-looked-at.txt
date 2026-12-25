@@ -1,6 +1,6 @@
 # Kills of processes would pass for kills of Pods.
-file: internal/verdict/kills.go
+file: internal/handover/handover.go
 old: case run.Where != asked.Where:
 new: case run.Where == "":
-run: go test ./internal/verdict -run '^TestKillsRefusedRun$/^where_is_pods'
+run: go test ./internal/handover -run '^TestKillsRefusedRun$/^where_is_pods'
 says: --- FAIL: TestKillsRefusedRun/where_is_pods

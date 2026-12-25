@@ -1,0 +1,6 @@
+# A wait where nothing was handed over.
+file: internal/handover/alone.go
+old: case a.Wait != 0:
+new: case a.Wait < 0:
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^a_wait'
+says: --- FAIL: TestKillsRefusedAlone/a_wait

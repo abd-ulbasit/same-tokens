@@ -1,0 +1,6 @@
+# Every place with processes.
+file: internal/handover/covered.go
+old: if len(places) < asked.Places {
+new: if len(places) < asked.Places-1 {
+run: go test ./internal/handover -run '^TestKillsCovered$'
+says: --- FAIL: TestKillsCovered

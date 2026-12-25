@@ -1,6 +1,6 @@
 # A line too many.
-file: internal/verdict/kills_alone.go
+file: internal/handover/alone.go
 old: case n > want.Length:
 new: case n > want.Length+1:
-run: go test ./internal/verdict -run '^TestKillsJudged$/^one_line_too_many'
-says: --- FAIL: TestKillsJudged/one_line_too_many
+run: go test ./internal/handover -run '^TestKillsJudged$'
+says: --- FAIL: TestKillsJudged

@@ -1,0 +1,6 @@
+# Every answer is held, also of the last kill.
+file: internal/handover/broken.go
+old: for r, k := range run.Kills {
+new: for r, k := range run.Kills[:min(3, len(run.Kills))] {
+run: go test ./internal/handover -run '^TestKillsBrokenRule1$'
+says: --- FAIL: TestKillsBrokenRule1

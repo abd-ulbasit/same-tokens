@@ -1,0 +1,6 @@
+# A fingerprint cannot differ alone.
+file: internal/handover/broken.go
+old: (token < 0 || fingerprint <= token):
+new: fingerprint <= token:
+run: go test ./internal/handover -run '^TestKillsBrokenRule4$/^a_fingerprint_and_no_token'
+says: --- FAIL: TestKillsBrokenRule4/a_fingerprint_and_no_token

@@ -1,0 +1,6 @@
+# The victim took two questions.
+file: internal/handover/counts.go
+old: got != 2 {
+new: got < 2 {
+run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^one_question_more'
+says: --- FAIL: TestKillsRefusedCounts/one_question_more

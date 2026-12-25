@@ -4,3 +4,23 @@ internal/verdict/steps_walk.go nextPart: < becomes <= in: if position < q.next |
 internal/verdict/steps_blocks.go blocks: true becomes false in: others[q.beginning(end)] = true
 # Marked too early changes nothing: only whole blocks in front of the one being read are ever asked about, and those had their last row by then, or were forgotten in the missed step that a push-out needs.
 internal/verdict/steps_walk.go step: condition always true in: if after := position + rows; after%w.asked.Positions == 0 {
+# readTokens has seen that every answer has the length of the first.
+internal/verdict/kills_reference.go ReadKillsReference: 0 becomes (0+1) in: n, length := len(want.Questions), len(want.Questions[0].Answers[0])
+# readTokens has seen that every answer has the length of the first.
+internal/verdict/kills_reference.go ReadKillsReference: 0 becomes (0+1) in: n, length := len(want.Questions), len(want.Questions[0].Answers[0]) (#2)
+# Any size but 32 is read as 64 bits.
+internal/verdict/kills_reference.go readSampled: 64 becomes (64+1) in: if at := top.float("temperature", 64); at != Chance {
+# Any size but 32 is read as 64 bits.
+internal/verdict/kills_reference.go readSampled: 64 becomes (64-1) in: if at := top.float("temperature", 64); at != Chance {
+# Any size but 32 is read as 64 bits.
+internal/verdict/kills_reference.go readSampled: 64 becomes (64+1) in: top.float("border", 64)
+# Any size but 32 is read as 64 bits.
+internal/verdict/kills_reference.go readSampled: 64 becomes (64-1) in: top.float("border", 64)
+# Any size but 32 is read as 64 bits.
+internal/verdict/kills_reference.go checkNearest: 64 becomes (64+1) in: nearest.float(key, 64)
+# Any size but 32 is read as 64 bits.
+internal/verdict/kills_reference.go checkNearest: 64 becomes (64-1) in: nearest.float(key, 64)
+# Any size but 32 is read as 64 bits.
+internal/verdict/kills_reference.go readSampledQuestion: 64 becomes (64+1) in: _, err := toFloat(entry, 64)
+# Any size but 32 is read as 64 bits.
+internal/verdict/kills_reference.go readSampledQuestion: 64 becomes (64-1) in: _, err := toFloat(entry, 64)

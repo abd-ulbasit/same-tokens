@@ -1,0 +1,6 @@
+# A survivor is held against its last state.
+file: internal/handover/rounds.go
+old: b.known[k.Survivor] = k.After
+new: b.known[k.Next] = wire.State{}
+run: go test ./internal/handover -run '^TestHonestRecords$'
+says: --- FAIL: TestHonestRecords

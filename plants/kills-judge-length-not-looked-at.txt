@@ -1,6 +1,6 @@
 # A run of shorter answers would be judged.
-file: internal/verdict/kills.go
+file: internal/handover/handover.go
 old: case run.Length != want.Length:
 new: case run.Length == 0:
-run: go test ./internal/verdict -run '^TestKillsRefusedRun$/^answers_of_another_length'
+run: go test ./internal/handover -run '^TestKillsRefusedRun$/^answers_of_another_length'
 says: --- FAIL: TestKillsRefusedRun/answers_of_another_length

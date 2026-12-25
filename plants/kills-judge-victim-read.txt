@@ -1,0 +1,10 @@
+# The victim read its two prompts.
+file: internal/handover/counts.go
+old:
+|got != read {
+|		return fmt.Errorf(": the victim
+new:
+|got < read {
+|		return fmt.Errorf(": the victim
+run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^the_victim_read_more'
+says: --- FAIL: TestKillsRefusedCounts/the_victim_read_more

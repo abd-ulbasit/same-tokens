@@ -1,4 +1,5 @@
-// What the outside library gave for the questions of the kills: tokens.json at
+// What the outside library gave for the questions of the kills, which package
+// handover judges: tokens.json at
 // temperature 0 and sampled.json at 0.8, read as strictly as the other
 // reference files. If this were wrong, two engines that are wrong together could
 // pass for right.
@@ -13,8 +14,9 @@ import (
 	"slices"
 )
 
-// chance is the temperature above 0 that every question is also asked at.
-const chance = 0.8
+// Chance is the temperature above 0 that every question of the kills is also
+// asked at.
+const Chance = 0.8
 
 // KillsReference is the questions of the kills and the library's answers.
 type KillsReference struct {
@@ -23,7 +25,7 @@ type KillsReference struct {
 }
 
 // KillsQuestion is one of them. Answers[0] is at temperature 0 and Answers[1] at
-// chance, asked with Seed.
+// Chance, asked with Seed.
 type KillsQuestion struct {
 	Prompt  []int
 	Answers [2][]int
@@ -65,7 +67,7 @@ func ReadKillsReference(tokens, sampled io.Reader) (KillsReference, error) {
 	return want, nil
 }
 
-// readSampled fills in the answers at chance. The random numbers and distances
+// readSampled fills in the answers at Chance. The random numbers and distances
 // are for the check in Python; here they only have to be numbers.
 func readSampled(rd io.Reader, sha string, want *KillsReference) error {
 	raw, err := whole(rd)
@@ -83,8 +85,8 @@ func readSampled(rd io.Reader, sha string, want *KillsReference) error {
 	if numbers := top.text("numbers"); numbers != "float32" {
 		top.keep("numbers", fmt.Errorf("%q, want float32", numbers))
 	}
-	if at := top.float("temperature", 64); at != chance {
-		top.keep("temperature", fmt.Errorf("temperature %v, want %v", at, chance))
+	if at := top.float("temperature", 64); at != Chance {
+		top.keep("temperature", fmt.Errorf("temperature %v, want %v", at, Chance))
 	}
 	top.float("border", 64)
 	top.keep("nearest", checkNearest(top.values["nearest"]))
@@ -129,7 +131,7 @@ func readSampledQuestion(raw json.RawMessage, question *KillsQuestion) error {
 	question.Seed = uint64(seed)
 	question.Answers[1] = readTokenList(q, "answer")
 	if n, m := len(question.Answers[1]), len(question.Answers[0]); n != m {
-		q.keep("answer", fmt.Errorf("%d tokens at %v, the tokens have %d", n, chance, m))
+		q.keep("answer", fmt.Errorf("%d tokens at %v, the tokens have %d", n, Chance, m))
 	}
 	for _, key := range []string{"random", "distance"} {
 		for _, entry := range q.list(key) {

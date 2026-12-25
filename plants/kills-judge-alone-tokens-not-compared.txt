@@ -1,6 +1,6 @@
 # Two engines that do not agree give no control.
-file: internal/verdict/kills_alone.go
+file: internal/handover/alone.go
 old: line.Token != other.Token || line.Fingerprint
 new: line.Token < 0 || line.Fingerprint
-run: go test ./internal/verdict -run '^TestKillsRefusedAlone$/^engines_differ_in_a_token'
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^engines_differ_in_a_token'
 says: --- FAIL: TestKillsRefusedAlone/engines_differ_in_a_token
