@@ -1,0 +1,10 @@
+# Not one other fingerprint.
+file: internal/handover/broken.go
+old:
+|if !seen && asked.Broken == "rule 1" {
+|		return
+new:
+|if !seen && asked.Broken == "-" {
+|		return
+run: go test ./internal/handover -run '^TestKillsBrokenRule1$'
+says: --- FAIL: TestKillsBrokenRule1

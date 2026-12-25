@@ -173,3 +173,26 @@ func TestAddRefusesTemperature(t *testing.T) {
 		}
 	}
 }
+
+// The six questions of reference/tiny/sampled.json through one line at once, so
+// few blocks that somebody is pushed out in an answer: the tokens Python chose.
+func TestSampledAtOnce(t *testing.T) {
+	var all []Request
+	var python [][]int
+	for n := 1; n <= 6; n++ {
+		r, answer := sampled(t, n)
+		r.ID = n
+		all, python = append(all, r), append(python, answer)
+	}
+	got := run(t, tiny(t), pool(8, 12), Settings{Together: 8, Threads: 1}, all)
+	for i, want := range python {
+		// run has already said so if there is no answer at all.
+		if a := got.answers[i+1]; a != nil && !slices.Equal(a.tokens, want) {
+			t.Errorf("question %d: tokens %v, Python chose %v", i+1, a.tokens, want)
+		}
+	}
+	several := slices.ContainsFunc(got.steps, func(parts []Part) bool { return len(parts) > 1 })
+	if !several || got.pushedInAnswer == 0 {
+		t.Errorf("a step of several requests: %v; %d push-outs in an answer: %v", several, got.pushedInAnswer, got.steps)
+	}
+}

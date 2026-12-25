@@ -1,0 +1,6 @@
+# The control could be of two other engines.
+file: internal/handover/alone.go
+old: marks != [2]string{first.Victim, first.Survivor} &&
+new: marks == [2]string{} &&
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^not_the_engines_of_the_first_kill'
+says: --- FAIL: TestKillsRefusedAlone/not_the_engines_of_the_first_kill

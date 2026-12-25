@@ -1,0 +1,6 @@
+# A missing answer of alone.
+file: internal/handover/alone.go
+old: if len(answers) != 2*len(want.Questions) {
+new: if len(answers) == 0 {
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^an_answer_missing'
+says: --- FAIL: TestKillsRefusedAlone/an_answer_missing

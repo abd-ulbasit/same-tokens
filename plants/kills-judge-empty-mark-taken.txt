@@ -1,0 +1,6 @@
+# A line without a mark could stand beside any other.
+file: internal/handover/alone.go
+old: if line.Engine == "" {
+new: if line.Engine == "-" {
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^no_mark_in_the_first_line'
+says: --- FAIL: TestKillsRefusedAlone/no_mark_in_the_first_line

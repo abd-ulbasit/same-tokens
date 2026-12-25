@@ -1,0 +1,6 @@
+# Two engines with other scores give no control.
+file: internal/handover/alone.go
+old: || line.Fingerprint != other.Fingerprint {
+new: || other.Fingerprint == "" {
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^engines_differ_in_a_fingerprint'
+says: --- FAIL: TestKillsRefusedAlone/engines_differ_in_a_fingerprint

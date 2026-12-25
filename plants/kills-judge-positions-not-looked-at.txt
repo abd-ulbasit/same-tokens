@@ -1,0 +1,6 @@
+# Positions one after the other.
+file: internal/handover/alone.go
+old: if line.Position != first+i {
+new: if line.Position < 0 {
+run: go test ./internal/handover -run '^TestKillsJudged$'
+says: --- FAIL: TestKillsJudged

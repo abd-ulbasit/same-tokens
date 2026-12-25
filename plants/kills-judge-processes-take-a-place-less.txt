@@ -1,0 +1,6 @@
+# Processes want every place.
+file: cmd/verdict/kills.go
+old: want.Length - 1
+new: want.Length - 2
+run: go test ./cmd/verdict -run '^TestKillsCommand$'
+says: --- FAIL: TestKillsCommand

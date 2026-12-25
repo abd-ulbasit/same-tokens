@@ -130,6 +130,11 @@ go_check pass "coverage"
 printf 'package main\n\nimport "os"\n\nfunc main() { os.Exit(3) }\n' >"$m/cmd/tool/main.go"
 go_check fail "go test failed"
 
+# GOFLAGS=-short in the environment would leave tests out without a word.
+module short-flag
+printf 'package a\n\nimport "testing"\n\nfunc TestAll(t *testing.T) {\n\tif testing.Short() {\n\t\tt.Fatal("short")\n\t}\n}\n' >"$m/a/short_test.go"
+expect pass "ok      gofmt, go vet" env GOFLAGS=-short "$scripts/check-go.sh" "$m"
+
 # mutants.sh in a copy of its own, with its list of packages filled in by hand.
 module mutants
 mkdir -p "$m/scripts" "$m/internal/tools/mutate"

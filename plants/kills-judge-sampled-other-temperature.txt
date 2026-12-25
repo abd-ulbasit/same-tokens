@@ -1,0 +1,6 @@
+# Another temperature than 0.8.
+file: internal/verdict/kills_reference.go
+old: at != Chance {
+new: at < 0 {
+run: go test ./internal/verdict -run '^TestKillsReferenceRefused$'
+says: --- FAIL: TestKillsReferenceRefused

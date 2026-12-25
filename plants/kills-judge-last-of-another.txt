@@ -1,0 +1,6 @@
+# The state of the victim.
+file: internal/handover/counts.go
+old: if k.Last.Engine != k.Victim {
+new: if k.Last.Engine == "" {
+run: go test ./internal/handover -run '^TestKillsRefusedEnd$/^the_state_of_another'
+says: --- FAIL: TestKillsRefusedEnd/the_state_of_another

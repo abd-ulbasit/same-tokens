@@ -1,0 +1,6 @@
+# The right version must have tried enough.
+file: internal/handover/handover.go
+old: err = covered(asked, run)
+new: err = covered(Asked{}, run)
+run: go test ./internal/handover -run '^TestKillsCovered$'
+says: --- FAIL: TestKillsCovered

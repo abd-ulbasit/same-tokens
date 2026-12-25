@@ -96,7 +96,7 @@ jobs:
       fail-fast: false
       max-parallel: 2 # as above
       matrix:
-        package: [internal/judge, internal/gate, internal/verdict]
+        package: [internal/judge, internal/gate, internal/verdict, internal/handover]
     runs-on: ubuntu-latest
     # The gate's took 10, 13 and once more than 15 minutes on these machines.
     timeout-minutes: 30

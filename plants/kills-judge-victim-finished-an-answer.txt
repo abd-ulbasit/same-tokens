@@ -1,0 +1,6 @@
+# Killed after the first token and before the last.
+file: internal/handover/rounds.go
+old: if !wrote(k.Survivor, a) {
+new: if len(a.Lines) == 0 {
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^finished_before_the_kill'
+says: --- FAIL: TestKillsRefusedMarks/finished_before_the_kill

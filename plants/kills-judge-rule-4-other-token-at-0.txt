@@ -1,0 +1,6 @@
+# Rule 4 is about chance.
+file: internal/handover/broken.go
+old: a.Temperature == 0 && (token >= 0 || fingerprint >= 0):
+new: a.Temperature == 0 && fingerprint >= 0:
+run: go test ./internal/handover -run '^TestKillsBrokenRule4$/^another_token_at_0'
+says: --- FAIL: TestKillsBrokenRule4/another_token_at_0

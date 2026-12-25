@@ -1,0 +1,6 @@
+# A lost answer would pass for whole.
+file: internal/handover/alone.go
+old: case n < want.Length:
+new: case n == 0:
+run: go test ./internal/handover -run '^TestKillsJudged$'
+says: --- FAIL: TestKillsJudged

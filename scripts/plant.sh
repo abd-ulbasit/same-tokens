@@ -246,6 +246,9 @@ while IFS= read -r job; do jobs+=("$job"); done < <(jobs_of "${plants[@]}")
 mkdir "$own/results" || die "making the folder $own/results"
 # A group of its own for each worker and for the one that prints, so that stop reaches
 # all they started. Ctrl-C then reaches only this script, which stops them.
+# On a Mac bash can print "child setpgid ... Operation not permitted" here, which means
+# nothing: bash and the new process both ask for the group, and when they do it at the same
+# moment macOS refuses one of the two. The group is there all the same.
 set -m
 for ((k = 1; k <= at_once; k++)); do
   work "$k" </dev/null &

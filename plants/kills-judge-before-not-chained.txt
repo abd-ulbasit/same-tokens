@@ -1,0 +1,6 @@
+# An engine could be counted from anywhere.
+file: internal/handover/counts.go
+old: ; before != last {
+new: ; before != last && last == before {
+run: go test ./internal/handover -run '^TestKillsRefusedBefore$'
+says: --- FAIL: TestKillsRefusedBefore

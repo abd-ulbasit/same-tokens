@@ -1,0 +1,6 @@
+# Printed the right way round.
+file: internal/handover/judged.go
+old: a.nearest, a.farthest)
+new: a.farthest, a.nearest)
+run: go test ./internal/handover -run '^TestKillsPrinted$'
+says: --- FAIL: TestKillsPrinted

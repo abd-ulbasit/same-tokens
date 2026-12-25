@@ -1,0 +1,6 @@
+# A line too many.
+file: internal/handover/alone.go
+old: case n > want.Length:
+new: case n > want.Length+1:
+run: go test ./internal/handover -run '^TestKillsJudged$'
+says: --- FAIL: TestKillsJudged

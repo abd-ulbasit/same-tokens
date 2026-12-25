@@ -1,0 +1,6 @@
+# An answer that was not handed over.
+file: internal/handover/broken.go
+old: !wrote(k.Victim, a) && (token >= 0 || fingerprint >= 0):
+new: !wrote(k.Victim, a) && token >= 0:
+run: go test ./internal/handover -run '^TestKillsBrokenRule4$/^its_own,_a_fingerprint'
+says: --- FAIL: TestKillsBrokenRule4/its_own,_a_fingerprint

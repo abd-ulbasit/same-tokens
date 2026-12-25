@@ -1,0 +1,10 @@
+# The count of what was read.
+file: internal/handover/counts.go
+old:
+|got != read {
+|		return fmt.Errorf(": the survivor
+new:
+|got != read && got != read+1 {
+|		return fmt.Errorf(": the survivor
+run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^read_one_more'
+says: --- FAIL: TestKillsRefusedCounts/read_one_more

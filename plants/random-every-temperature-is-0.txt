@@ -1,0 +1,6 @@
+# The test draws no temperature above 0.
+file: internal/schedule/random_chance_test.go
+old: n := rng.IntN(6); {
+new: n := rng.IntN(2); {
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: there was no push-out of a request at a temperature above 0

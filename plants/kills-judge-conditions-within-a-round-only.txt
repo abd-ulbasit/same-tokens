@@ -1,0 +1,6 @@
+# One text for the whole run.
+file: internal/handover/rounds.go
+old: if got != conditions {
+new: if got != k.Conditions[0] {
+run: go test ./internal/handover -run '^TestKillsRefusedBuild$/^a_whole_round_of_another_build'
+says: --- FAIL: TestKillsRefusedBuild/a_whole_round_of_another_build

@@ -3,15 +3,20 @@ package schedule
 // The thorough random test of the line of requests.
 //
 // For the owner: it makes up rounds of a few questions that begin alike (some go
-// on where another one's answer did), lets them arrive at random times, and answers them on the small made-up model with
-// too little memory for everyone, so that they wait, share blocks and push each
-// other out. It shows that in these rounds every token and every fingerprint is
-// the one the question gets when it is asked alone, one row at a time and not
-// through the line; that the numbers it has stored are those of alone, after
-// every step and bit for bit; that a finished block keeps its numbers, bit for bit, while
-// somebody holds it; that nobody calculates in a block that another holds; and
-// that the judge of the log accepts what the line says it did, with counts that
-// agree with what the test saw for itself. It also fails if nothing happened.
+// on where another one's answer did, take that answer up, or ask the same
+// again), gives each a temperature and a seed, lets them arrive at random times,
+// and answers them on the small made-up model with too little memory for
+// everyone, so that they wait, share blocks and push each other out. It shows
+// that in these rounds every token and every fingerprint is the one the question
+// gets when it is asked alone at its temperature and with its seed, one row at a
+// time and not through the line; that a request made of an earlier question and
+// the start of its answer gets the rest of that answer; that the numbers it has
+// stored are those of alone, after every step and bit for bit; that a finished
+// block keeps its numbers, bit for bit, while somebody holds it; that nobody
+// calculates in a block that another holds; that the judge of the log accepts
+// what the line says it did, with counts that agree with what the test saw for
+// itself; and that Line.Pushed is exactly the times somebody lost blocks. It
+// also fails if nothing happened.
 //
 // What it does not show: anything about the real model, or about another type
 // of processor. It tries the orders it drew, not every order. The judge's counts
@@ -60,6 +65,7 @@ type round struct {
 	requests          []Request // the ID is the number of the question, from 1
 	arrives           []int     // the step before which each joins the line
 	alone             []lone    // what each gives when it is asked alone
+	from              []int     // whose answer each takes up, -1 for most
 }
 
 func randomRound(t *testing.T, m *engine.Model, rng *rand.Rand) round {
@@ -71,11 +77,14 @@ func randomRound(t *testing.T, m *engine.Model, rng *rand.Rand) round {
 	largest, all := 0, 0
 	requests := 2 + rng.IntN(7) // drawn once: 2 to 8, each as often
 	for id := 1; id <= requests; id++ {
-		q := Request{ID: id, Question: randomQuestion(rng, common, r.positions), Length: 1 + rng.IntN(longestReply)}
-		if id > 1 && rng.IntN(continued) == 0 {
-			q.Question = goingOn(rng, r)
+		q := Request{ID: id, Question: randomQuestion(rng, common, r.positions), Length: 1 + rng.IntN(longestReply),
+			Temperature: temperature(rng), Seed: rng.Uint64()}
+		// 0 is a seed like any other, and a draw of 64 bits never gives it.
+		if rng.IntN(8) == 0 {
+			q.Seed = 0
 		}
-		r.alone = append(r.alone, aloneKept(t, m, q.Question, q.Length))
+		r.from = append(r.from, related(rng, r, id-1, &q))
+		r.alone = append(r.alone, aloneKept(t, m, q))
 		need := (len(q.Question) + q.Length - 1 + r.positions - 1) / r.positions
 		largest, all = max(largest, need), all+need
 		r.requests = append(r.requests, q)
@@ -153,6 +162,9 @@ func TestRandomLine(t *testing.T) {
 		where := fmt.Sprintf("seed %d, round %d (%d blocks of %d, %+v)", s, n, r.blocks, r.positions, r.settings)
 		got := play(t, m, r, where)
 		sameAsAlone(t, r, got, where)
+		got.carried = carriedOn(t, r, got, where)
+		got.apart = apart(r, got)
+		got.seedZero = seedZero(r)
 		judged(t, r, got, where)
 		total.add(got.happened)
 	}
@@ -160,6 +172,31 @@ func TestRandomLine(t *testing.T) {
 	for _, what := range total.missing() {
 		t.Errorf("seed %d: in %d rounds there was no %s: too little was tested", s, n, what)
 	}
+}
+
+// happened is what was seen from outside, of one round or of many.
+type happened struct {
+	steps, rows, again, crowded int // as in verdict.Seen; steps are those with rows
+	shared, found               int // blocks jumped over: never calculated by it, or its own
+	pushed, pushedInAnswer      int
+	waits                       int // a request that runs, in a step with room, for a block that is being filled
+	cut                         int // parts that the row limit ended
+	sharedAfterPush             int
+	pushedByChance              int // push-outs in an answer at a temperature above 0
+	// Worked out after a round, by apart and carriedOn.
+	apart, carried, seedZero int
+}
+
+func (h *happened) add(o happened) {
+	h.steps, h.rows = h.steps+o.steps, h.rows+o.rows
+	h.again, h.crowded = h.again+o.again, h.crowded+o.crowded
+	h.shared, h.found = h.shared+o.shared, h.found+o.found
+	h.pushed, h.pushedInAnswer = h.pushed+o.pushed, h.pushedInAnswer+o.pushedInAnswer
+	h.waits, h.cut = h.waits+o.waits, h.cut+o.cut
+	h.sharedAfterPush += o.sharedAfterPush
+	h.pushedByChance += o.pushedByChance
+	h.apart, h.carried = h.apart+o.apart, h.carried+o.carried
+	h.seedZero += o.seedZero
 }
 
 // missing names what has to happen in a run of TestRandomLine and has not.
@@ -171,6 +208,10 @@ func (h happened) missing() (out []string) {
 		{h.pushedInAnswer, "push-out in an answer"}, {h.shared, "shared block"},
 		{h.waits, "wait for a block that another fills"}, {h.cut, "part cut by the row limit"},
 		{h.sharedAfterPush, "block shared after a push-out"},
+		{h.pushedByChance, "push-out of a request at a temperature above 0 after its first new token"},
+		{h.apart, "two requests with shared blocks and different seeds that chose different tokens"},
+		{h.carried, "answer carried on at a temperature above 0"},
+		{h.seedZero, "request with seed 0 at a temperature above 0"},
 	} {
 		if seen.times == 0 {
 			out = append(out, seen.what)

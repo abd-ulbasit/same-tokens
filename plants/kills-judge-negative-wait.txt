@@ -1,0 +1,6 @@
+# No wait is below 0.
+file: internal/handover/rounds.go
+old: case a.Wait < 0:
+new: case a.Wait < -1:
+run: go test ./internal/handover -run '^TestKillsRefusedAnswers$/^a_negative_wait'
+says: --- FAIL: TestKillsRefusedAnswers/a_negative_wait

@@ -1,0 +1,6 @@
+# The tiny model answers 180 tokens in the kills.
+file: internal/verdict/kills_reference.go
+old: return 180
+new: return 24
+run: go test ./internal/verdict -run '^TestKillsReference$'
+says: --- FAIL: TestKillsReference

@@ -1,0 +1,6 @@
+# One question twice and another never.
+file: internal/handover/alone.go
+old: if list[a.Question-1][warmth] != nil {
+new: if warmth > 1 {
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^a_question_twice'
+says: --- FAIL: TestKillsRefusedAlone/a_question_twice

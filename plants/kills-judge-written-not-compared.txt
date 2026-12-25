@@ -1,0 +1,6 @@
+# The count of what was written.
+file: internal/handover/counts.go
+old: got != written {
+new: got < 0 {
+run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^written_one_more'
+says: --- FAIL: TestKillsRefusedCounts/written_one_more

@@ -1,0 +1,6 @@
+# At one place both may differ.
+file: internal/handover/broken.go
+old: token < fingerprint) {
+new: token <= fingerprint) {
+run: go test ./internal/handover -run '^TestKillsBrokenRule1$'
+says: --- FAIL: TestKillsBrokenRule1

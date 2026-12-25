@@ -1,0 +1,15 @@
+# A token is passed on and not remembered, and the length does not fall: the next
+# engine is asked for it again.
+file: internal/rescue/engine.go
+old:
+|		a.next.Tokens = append(a.next.Tokens, token.Token)
+|		a.next.Length--
+|
+new:
+|		if len(a.next.Tokens) != 4 {
+|			a.next.Tokens = append(a.next.Tokens, token.Token)
+|			a.next.Length--
+|		}
+|
+run: go test -short -run TestStories ./internal/rescue
+says: --- FAIL: TestStories

@@ -1,0 +1,6 @@
+# The position counts from the first new token, so an answer carried on goes another way.
+file: internal/schedule/step.go
+old: if l.settings.BreakRule4 {
+new: if true {
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: does not hold the numbers of alone

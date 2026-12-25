@@ -1,0 +1,6 @@
+# A record that says two things.
+file: internal/handover/rounds.go
+old: case a.Problem != "" &&
+new: case a.Problem == "-" &&
+run: go test ./internal/handover -run '^TestKillsRefusedAnswers$/^complete_and_stopped_early'
+says: --- FAIL: TestKillsRefusedAnswers/complete_and_stopped_early

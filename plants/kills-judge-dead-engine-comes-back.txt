@@ -1,0 +1,6 @@
+# It was not dead.
+file: internal/handover/rounds.go
+old: if seen[mark] {
+new: if seen[mark] && mark == "" {
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^a_mark_comes_back'
+says: --- FAIL: TestKillsRefusedMarks/a_mark_comes_back

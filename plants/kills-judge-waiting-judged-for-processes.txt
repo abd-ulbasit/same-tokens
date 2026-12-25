@@ -1,0 +1,6 @@
+# With processes it is only printed.
+file: internal/handover/counts.go
+old: asked.Where == "pods" && 
+new: asked.Where != "" && 
+run: go test ./internal/handover -run '^TestKillsPrinted$'
+says: --- FAIL: TestKillsPrinted

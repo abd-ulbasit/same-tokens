@@ -1,0 +1,6 @@
+# A missing field would read as 0.
+file: internal/kills/file.go
+old: if !bytes.Equal(data, want) {
+new: if len(data) == 0 && len(want) == 0 {
+run: go test ./internal/kills -run '^TestRefused$'
+says: --- FAIL: TestRefused

@@ -1,0 +1,6 @@
+# A dead engine cannot carry on.
+file: internal/handover/rounds.go
+old: from >= 0 && wrote(k.Victim,
+new: from < -1 && wrote(k.Victim,
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^first_the_survivor,_then_the_victim'
+says: --- FAIL: TestKillsRefusedMarks/first_the_survivor,_then_the_victim

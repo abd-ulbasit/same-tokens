@@ -1,0 +1,7 @@
+# The test counts only push-outs of those it saw holding blocks. One that had none,
+# got one and pushed itself out in the same step is missing then: rare, but Line.Pushed has it.
+file: internal/schedule/random_watch_test.go
+old: return w.free > 0 || len(r.known) > size && w.line.pool.Find(r.known[:size]) != nil
+new: return size < 0
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=55
+says: Line.Pushed is

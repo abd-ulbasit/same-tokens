@@ -1,0 +1,6 @@
+# Both answers were unfinished in the engine.
+file: internal/handover/counts.go
+old: k.Last.Waiting != 2 {
+new: k.Last.Waiting < 1 {
+run: go test ./internal/handover -run '^TestKillsRefusedEnd$/^one_answer_finished'
+says: --- FAIL: TestKillsRefusedEnd/one_answer_finished

@@ -1,0 +1,6 @@
+# A broken run with 9 kills would be judged.
+file: cmd/verdict/kills.go
+old: leastBrokenKills = 10
+new: leastBrokenKills = 9
+run: go test ./cmd/verdict -run '^TestKillsCommand$'
+says: --- FAIL: TestKillsCommand

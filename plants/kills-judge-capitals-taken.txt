@@ -1,0 +1,6 @@
+# 16 digits, small ones.
+file: internal/handover/alone.go
+old: "0123456789abcdef") != ""
+new: "0123456789abcdefABCDEF") != ""
+run: go test ./internal/handover -run '^TestKillsRefusedAnswers$/^a_fingerprint_in_capitals'
+says: --- FAIL: TestKillsRefusedAnswers/a_fingerprint_in_capitals

@@ -1,0 +1,6 @@
+# A refusal would count as a wrong version caught.
+file: cmd/verdict/kills.go
+old: return couldNotRun, fmt.Errorf("refused, %s: %w"
+new: return notPassed, fmt.Errorf("refused, %s: %w"
+run: go test ./cmd/verdict -run '^TestKillsCommand$'
+says: --- FAIL: TestKillsCommand

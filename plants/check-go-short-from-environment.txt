@@ -1,0 +1,6 @@
+# GOFLAGS=-short in the environment leaves tests out, and check-go.sh passes.
+file: scripts/check-go.sh
+old: -count=1 -short=false -race
+new: -count=1 -race
+run: scripts/check-go-test.sh
+says: check-go-test: short-flag: wanted pass

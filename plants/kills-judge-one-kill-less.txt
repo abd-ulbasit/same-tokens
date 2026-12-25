@@ -1,0 +1,6 @@
+# One kill too few would pass.
+file: internal/handover/handover.go
+old: len(run.Kills) < asked.Least ||
+new: len(run.Kills) < asked.Least-1 ||
+run: go test ./internal/handover -run '^TestKillsRefusedRun$/^one_kill_too_few'
+says: --- FAIL: TestKillsRefusedRun/one_kill_too_few

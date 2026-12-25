@@ -1,0 +1,6 @@
+# A pause of nothing.
+file: internal/handover/rounds.go
+old: case a.Wait != 0 && !handedOver(k, a):
+new: case a.Wait != 0 && len(a.Lines) == 0:
+run: go test ./internal/handover -run '^TestKillsRefusedAnswers$/^a_wait_without_a_hand-over'
+says: --- FAIL: TestKillsRefusedAnswers/a_wait_without_a_hand-over

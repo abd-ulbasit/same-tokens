@@ -1,0 +1,6 @@
+# Neither answer was finished.
+file: internal/handover/counts.go
+old: return 2, 2 * (length - 1)
+new: return 2, 2 * length
+run: go test ./internal/handover -run '^TestKillsPodsWritesOn$'
+says: --- FAIL: TestKillsPodsWritesOn

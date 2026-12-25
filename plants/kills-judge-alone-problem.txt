@@ -1,0 +1,10 @@
+# An answer of alone that stopped early.
+file: internal/handover/alone.go
+old:
+|case a.Problem != "":
+|			return nil, "",
+new:
+|case a.Problem == "-":
+|			return nil, "",
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^stopped_early'
+says: --- FAIL: TestKillsRefusedAlone/stopped_early

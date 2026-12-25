@@ -1,0 +1,6 @@
+# The line takes a request's ID for its seed when the seed is 0.
+file: internal/schedule/step.go
+old: r.Seed, position)
+new: r.Seed+uint64(r.ID)*(1-min(r.Seed, 1)), position)
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: does not hold the numbers of alone

@@ -1,0 +1,6 @@
+# A request chooses with the seed of the one behind it in the line.
+file: internal/schedule/step.go
+old: r.Seed, position)
+new: l.line[(slices.Index(l.line, r)+1)%len(l.line)].Seed, position)
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: does not hold the numbers of alone

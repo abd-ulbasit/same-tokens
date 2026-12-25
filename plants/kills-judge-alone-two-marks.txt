@@ -1,0 +1,6 @@
+# Lines of two engines in one list.
+file: internal/handover/alone.go
+old: if line.Engine != mark {
+new: if mark == "" {
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^two_marks_in_one_list'
+says: --- FAIL: TestKillsRefusedAlone/two_marks_in_one_list

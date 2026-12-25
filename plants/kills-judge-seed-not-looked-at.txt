@@ -1,0 +1,6 @@
+# Another seed has no reference.
+file: internal/handover/alone.go
+old: a.Seed != seed {
+new: a.Seed < seed {
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^another_seed'
+says: --- FAIL: TestKillsRefusedAlone/another_seed

@@ -1,0 +1,6 @@
+# One at 0 and one at 0.8.
+file: internal/handover/rounds.go
+old: t == victims[1].Temperature {
+new: t < 0 {
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^both_at_0'
+says: --- FAIL: TestKillsRefusedMarks/both_at_0

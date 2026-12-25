@@ -1,0 +1,6 @@
+# A Pod that was started again.
+file: internal/handover/rounds.go
+old: strings.Join(words[1:], " ") != "Failed 137 Error 0"
+new: strings.Join(words[1:4], " ") != "Failed 137 Error"
+run: go test ./internal/handover -run '^TestKillsRefusedEnd$/^restarted'
+says: --- FAIL: TestKillsRefusedEnd/restarted

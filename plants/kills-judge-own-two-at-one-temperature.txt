@@ -1,0 +1,6 @@
+# Each engine has one of both.
+file: internal/handover/rounds.go
+old: t == own[1].Temperature {
+new: t < 0 {
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^both_of_its_own_at_0'
+says: --- FAIL: TestKillsRefusedMarks/both_of_its_own_at_0

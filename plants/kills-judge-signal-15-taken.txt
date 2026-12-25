@@ -1,0 +1,6 @@
+# A polite end.
+file: internal/handover/rounds.go
+old: if k.Signal != 9 {
+new: if k.Signal != 9 && k.Signal != 15 {
+run: go test ./internal/handover -run '^TestKillsRefusedEnd$/^signal_15'
+says: --- FAIL: TestKillsRefusedEnd/signal_15

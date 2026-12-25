@@ -1,0 +1,6 @@
+# A lost answer is judged.
+file: internal/handover/judged.go
+old: return k.lost == 0 && other == 0
+new: return other == 0
+run: go test ./internal/handover -run '^TestKillsJudged$'
+says: --- FAIL: TestKillsJudged

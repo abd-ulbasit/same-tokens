@@ -1,0 +1,6 @@
+# The first two engines answered alone.
+file: internal/handover/rounds.go
+old: known:      map[string]wire.State{first.Victim: asked, first.Survivor: asked},
+new: known:      map[string]wire.State{first.Survivor: asked},
+run: go test ./internal/handover -run '^TestHonestRecords$'
+says: --- FAIL: TestHonestRecords

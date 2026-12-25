@@ -1,0 +1,6 @@
+# Tokens at 0.8 of another model.
+file: internal/verdict/kills_reference.go
+old: if top.text("sha256") != sha {
+new: if top.text("sha256") == "" {
+run: go test ./internal/verdict -run '^TestKillsReferenceRefused$'
+says: --- FAIL: TestKillsReferenceRefused

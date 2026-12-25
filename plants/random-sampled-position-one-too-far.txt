@@ -1,0 +1,6 @@
+# Every token is chosen with the random number of the position after its own.
+file: internal/schedule/step.go
+old: r.Seed, position)
+new: r.Seed, position+1)
+run: go test ./internal/schedule -run '^TestSampledAtOnce$'
+says: Python chose

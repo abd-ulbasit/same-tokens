@@ -1,0 +1,6 @@
+# Every round is judged.
+file: internal/handover/judged.go
+old: for r, k := range run.Kills {
+new: for r, k := range run.Kills[:min(5, len(run.Kills))] {
+run: go test ./internal/handover -run '^TestKillsJudged$'
+says: --- FAIL: TestKillsJudged

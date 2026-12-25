@@ -1,0 +1,6 @@
+# Every question is handed over.
+file: internal/handover/covered.go
+old: if len(questions) < asked.Questions {
+new: if len(questions) < 1 {
+run: go test ./internal/handover -run '^TestKillsCovered$'
+says: --- FAIL: TestKillsCovered

@@ -1,0 +1,6 @@
+# Every round is held, also the last.
+file: internal/handover/rounds.go
+old: for r, k := range run.Kills {
+new: for r, k := range run.Kills[:min(5, len(run.Kills))] {
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^no_next'
+says: --- FAIL: TestKillsRefusedMarks/no_next

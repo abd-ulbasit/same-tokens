@@ -1,0 +1,6 @@
+# Fewer questions than the design asks.
+file: internal/verdict/kills_reference.go
+old: want.Length = killsLength(n, length); want.Length == 0
+new: want.Length = killsLength(n, length); want.Length < 0
+run: go test ./internal/verdict -run '^TestKillsReferenceShape$'
+says: --- FAIL: TestKillsReferenceShape

@@ -1,0 +1,6 @@
+# A Pod that did not end by signal 9.
+file: internal/handover/rounds.go
+old: strings.Join(words[1:], " ") != "Failed 137 Error 0"
+new: words[1] == ""
+run: go test ./internal/handover -run '^TestKillsRefusedEnd$/^a_polite_end'
+says: --- FAIL: TestKillsRefusedEnd/a_polite_end

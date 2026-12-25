@@ -1,0 +1,15 @@
+# The position for Random counts the chosen tokens of all requests.
+file: internal/schedule/step.go
+old:
+|func (l *Line) choose(r *request, scores []float32) Token {
+|	// Rule 4: the position counts from the first token of the question, so who
+|	// carries the answer on in a new request gets the same random numbers.
+|	position := len(r.known)
+new:
+|var chosen int
+|
+|func (l *Line) choose(r *request, scores []float32) Token {
+|	chosen++
+|	position := chosen + 0*len(r.known)
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: does not hold the numbers of alone

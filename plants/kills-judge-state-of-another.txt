@@ -1,0 +1,6 @@
+# Counts of an engine that is not the survivor.
+file: internal/handover/counts.go
+old: k.Before.Engine != k.Survivor || k.After.Engine != k.Survivor
+new: k.After.Engine != k.Survivor
+run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^state_before_of_another'
+says: --- FAIL: TestKillsRefusedCounts/state_before_of_another

@@ -1,0 +1,6 @@
+# Scores at the first other token are the same.
+file: internal/handover/broken.go
+old: fingerprint <= token):
+new: fingerprint < token):
+run: go test ./internal/handover -run '^TestKillsBrokenRule4$'
+says: --- FAIL: TestKillsBrokenRule4

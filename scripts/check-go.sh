@@ -42,7 +42,9 @@ log=$(mktemp)
 trap 'rm -f "$profile" "$log"' EXIT
 # -count=1: some tests build a command and start it. The go command does not know
 # that, and would show a kept "ok" after that command has changed.
-go test -count=1 -race -coverprofile="$profile" ./... | tee "$log" || fail "go test failed"
+# -short=false: with GOFLAGS=-short in the environment, TestStories and others
+# like it would play only a part of their cases and still pass.
+go test -count=1 -short=false -race -coverprofile="$profile" ./... | tee "$log" || fail "go test failed"
 
 # A package is missing from the profile when it has no statements, but also when
 # its tests leave before counting. Only the go command's own word tells which.

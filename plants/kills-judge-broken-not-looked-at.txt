@@ -1,0 +1,6 @@
+# Another version than asked.
+file: internal/handover/rounds.go
+old: if broken != asked.Broken {
+new: if broken != asked.Broken && asked.Broken == "" {
+run: go test ./internal/handover -run '^TestKillsRefusedBuild$/^says_nothing_is_broken'
+says: --- FAIL: TestKillsRefusedBuild/says_nothing_is_broken

@@ -1,0 +1,6 @@
+# The position of a line is not looked at: a wrong line passes.
+file: internal/rescue/engine.go
+old: case token.Position != len(a.next.Tokens):
+new: case token.Position < 0:
+run: go test -short -run TestStories ./internal/rescue
+says: --- FAIL: TestStories

@@ -1,0 +1,6 @@
+# A question is asked once.
+file: internal/handover/counts.go
+old: got != questions {
+new: got < 0 {
+run: go test ./internal/handover -run '^TestKillsRefusedCounts$/^its_questions_asked_twice'
+says: --- FAIL: TestKillsRefusedCounts/its_questions_asked_twice

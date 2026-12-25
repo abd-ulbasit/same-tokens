@@ -1,0 +1,10 @@
+# Every fingerprint equal.
+file: internal/handover/judged.go
+old:
+|if fingerprint >= 0 {
+|		at.fingerprints++
+new:
+|if fingerprint < -1 {
+|		at.fingerprints++
+run: go test ./internal/handover -run '^TestKillsPrinted$'
+says: --- FAIL: TestKillsPrinted

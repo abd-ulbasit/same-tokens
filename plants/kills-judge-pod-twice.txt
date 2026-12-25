@@ -1,0 +1,6 @@
+# One Pod dies once.
+file: internal/handover/rounds.go
+old: if pods[words[0]] {
+new: if words[0] == "" {
+run: go test ./internal/handover -run '^TestKillsRefusedEnd$/^a_uid_twice'
+says: --- FAIL: TestKillsRefusedEnd/a_uid_twice

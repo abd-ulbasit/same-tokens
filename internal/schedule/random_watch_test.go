@@ -12,28 +12,11 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 )
 
-// happened is what was seen from outside, of one round or of many.
-type happened struct {
-	steps, rows, again, crowded int // as in verdict.Seen; steps are those with rows
-	shared, found               int // blocks jumped over: never calculated by it, or its own
-	pushed, pushedInAnswer      int
-	waits                       int // a request that runs, in a step with room, for a block that is being filled
-	cut                         int // parts that the row limit ended
-	sharedAfterPush             int
-}
-
-func (h *happened) add(o happened) {
-	h.steps, h.rows = h.steps+o.steps, h.rows+o.rows
-	h.again, h.crowded = h.again+o.again, h.crowded+o.crowded
-	h.shared, h.found = h.shared+o.shared, h.found+o.found
-	h.pushed, h.pushedInAnswer = h.pushed+o.pushed, h.pushedInAnswer+o.pushedInAnswer
-	h.waits, h.cut = h.waits+o.waits, h.cut+o.cut
-	h.sharedAfterPush += o.sharedAfterPush
-}
-
 type played struct {
 	happened
 	run report.Run // the log, the answers and the engine's counts
+	// The pairs of IDs, lower first, that held one block at the same time.
+	together map[[2]int]bool
 }
 
 // life is one request as the watcher knows it.
@@ -52,6 +35,8 @@ type watcher struct {
 	// Of the step that is being calculated.
 	rows [][2]int    // ID and position of every row the engine took
 	held map[int]int // by ID: blocks it holds while its rows are calculated
+	free int         // free blocks then: planned, and nothing given back yet
+	lost int         // times somebody lost blocks, to be held against Line.Pushed
 	// The numbers of each finished block as they were when it was filled.
 	filled map[*memory.Block][]uint32
 	got    played
@@ -70,6 +55,7 @@ func play(t *testing.T, m *engine.Model, r round, where string) played {
 	p := pool(r.positions, r.blocks)
 	w := &watcher{t: t, where: where, line: New(m, p, r.settings), round: r,
 		lives: make([]life, len(r.requests)), filled: map[*memory.Block][]uint32{}}
+	w.got.together = map[[2]int]bool{}
 	w.got.run = report.Run{Together: r.settings.Together, Blocks: r.blocks,
 		Answers: make([]report.Answer, len(r.requests))}
 	// most: every step with a line gives the oldest a row, and it is never
@@ -135,11 +121,17 @@ func (w *watcher) calculating(id, position int) {
 		w.t.Fatalf("%s: question %d has a row at position %d and no block there", w.where, id, position)
 	}
 	held := w.line.line[i].held.Blocks
-	w.held[id] = len(held)
+	w.held[id], w.free = len(held), w.line.pool.Free()
 	for _, other := range w.line.line {
-		if other.ID != id && slices.Contains(other.held.Blocks, held[at]) {
+		if other.ID == id {
+			continue
+		}
+		if slices.Contains(other.held.Blocks, held[at]) {
 			w.t.Fatalf("%s: question %d calculates position %d in a block that question %d holds too",
 				w.where, id, position, other.ID)
+		}
+		if slices.ContainsFunc(held, func(b *memory.Block) bool { return slices.Contains(other.held.Blocks, b) }) {
+			w.got.together[[2]int{min(id, other.ID), max(id, other.ID)}] = true
 		}
 	}
 }
@@ -149,6 +141,7 @@ func (w *watcher) calculating(id, position int) {
 type before struct {
 	known   map[int]int      // by ID: tokens it knows
 	running map[*request]int // those that run and hold blocks: how many
+	empty   map[*request]bool
 }
 
 func (w *watcher) step() {
@@ -157,11 +150,15 @@ func (w *watcher) step() {
 		log.Steps = append(log.Steps, [][3]int{})
 		return
 	}
-	b := before{known: map[int]int{}, running: map[*request]int{}}
+	b := before{known: map[int]int{}, running: map[*request]int{}, empty: map[*request]bool{}}
 	for i, r := range w.line.line {
 		b.known[r.ID] = len(r.known)
-		if i < w.line.running && len(r.held.Blocks) > 0 {
+		switch {
+		case i >= w.line.running:
+		case len(r.held.Blocks) > 0:
 			b.running[r] = len(r.held.Blocks)
+		default:
+			b.empty[r] = true
 		}
 	}
 	w.rows, w.held = nil, map[int]int{}
@@ -211,18 +208,40 @@ func (w *watcher) whoRuns() {
 }
 
 // pushes finds who ran and held blocks before the step, is still in the line and
-// runs no more. It cannot have started again in the same step.
+// runs no more. It cannot have started again in the same step. Then it holds
+// Line.Pushed against all who lost blocks, also those nobody saw holding any.
 func (w *watcher) pushes(b before) {
 	for i, r := range w.line.line {
+		if i == w.line.running && b.empty[r] && w.gotABlock(r) {
+			w.lost++
+		}
 		if i < w.line.running || b.running[r] == 0 {
 			continue
 		}
+		w.lost++
 		w.got.pushed++
 		if len(w.got.run.Answers[r.ID-1].Tokens) > 0 {
 			w.got.pushedInAnswer++
+			if r.Temperature > 0 {
+				w.got.pushedByChance++
+			}
 		}
 		w.lives[r.ID-1].next, w.lives[r.ID-1].pushed = 0, true
 	}
+	if w.line.Pushed != w.lost {
+		w.t.Fatalf("%s: step %d: Line.Pushed is %d, seen from outside %d", w.where, len(w.got.run.Steps),
+			w.line.Pushed, w.lost)
+	}
+}
+
+// gotABlock is for r that ran without blocks before the step and is now the
+// first that does not run. One that another pushed out is never that: it frees
+// nothing, so the next one goes too. So r pushed itself out, and lost something
+// only if it had got a block on the way: then that block is free again, or
+// others hold it too and it can be found.
+func (w *watcher) gotABlock(r *request) bool {
+	size := w.round.positions
+	return w.free > 0 || len(r.known) > size && w.line.pool.Find(r.known[:size]) != nil
 }
 
 // parts writes the step into the log and counts what it did. The parts must be

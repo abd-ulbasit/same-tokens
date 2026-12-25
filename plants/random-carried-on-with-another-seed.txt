@@ -1,0 +1,6 @@
+# The request that takes an answer up is given another seed than that answer's.
+file: internal/schedule/random_chance_test.go
+old: earlier.Temperature, earlier.Seed
+new: earlier.Temperature, earlier.Seed+1
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: takes up the answer

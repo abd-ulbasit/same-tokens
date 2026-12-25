@@ -1,0 +1,6 @@
+# Rule 1 does not change what the library gives.
+file: internal/handover/alone.go
+old: asked.Broken == "rule 4" {
+new: asked.Broken != "" {
+run: go test ./internal/handover -run '^TestKillsRefusedAlone$/^rule_1_and_not_the_library.s_at_0.8'
+says: --- FAIL: TestKillsRefusedAlone/rule_1_and_not_the_library's_at_0.8

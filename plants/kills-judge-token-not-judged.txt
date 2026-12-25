@@ -1,0 +1,10 @@
+# Every token equal.
+file: internal/handover/judged.go
+old:
+|if token >= 0 {
+|		at.tokens++
+new:
+|if token < -1 {
+|		at.tokens++
+run: go test ./internal/handover -run '^TestKillsPrinted$'
+says: --- FAIL: TestKillsPrinted

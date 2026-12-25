@@ -1,0 +1,6 @@
+# A new token does not start the count of break-offs again.
+file: internal/rescue/router.go
+old: a.broke = 0
+new: a.broke++
+run: go test -short -run TestStories ./internal/rescue
+says: --- FAIL: TestStories

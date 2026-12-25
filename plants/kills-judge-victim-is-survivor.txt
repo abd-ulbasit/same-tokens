@@ -1,0 +1,6 @@
+# Two engines have the same mark.
+file: internal/handover/rounds.go
+old: if k.Victim == k.Survivor {
+new: if k.Victim == "" {
+run: go test ./internal/handover -run '^TestKillsRefusedMarks$/^two_engines_with_one_mark'
+says: --- FAIL: TestKillsRefusedMarks/two_engines_with_one_mark
