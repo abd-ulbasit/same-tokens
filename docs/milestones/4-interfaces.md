@@ -45,7 +45,7 @@ That reading is now `internal/listen`, 59 lines, which is not counted. The rule 
 
 Above 3,000 this design says to stop and decide. So it is the readers that stand outside, and the sixth cut, that keep the sum below it.
 
-**With everything in it was 3,054, and now it is 2,987.** The line took 16 lines (budget 13), `serve` 202 (163) and the command 120 (87). So we stopped at the command and looked for what is said in more words than it needs. No feature went, no check, and nothing moved to another package:
+**With everything in it was 3,054, then 2,987, and after the review of `serve` it is 2,997.** The line took 16 lines (budget 13), `serve` 202 (163) and the command 120 (87). So we stopped at the command and looked for what is said in more words than it needs. No feature went, no check, and nothing moved to another package:
 
 | Simpler | Lines | How |
 |---|---|---|
@@ -54,7 +54,7 @@ Above 3,000 this design says to stop and decide. So it is the readers that stand
 | The run file | -19 | Its keys are a list and a loop. Two checks of one loop each, and one write, stand where they are used |
 | Arrivals | -6 | An ask file without arrivals gets zeros once, in place of a function that is asked each time |
 
-There are 13 lines of room, and the tasks that are left change nothing in the engine. **Not taken:** the reading of the load out of the engine. The scripts would have to hand it over, and they belong to the judge.
+The review of `serve` then cost 10 lines: an answer is cut, not ended, when its reader closes the sending side, and the program reads its own file before the model. **There are 3 lines of room,** and the tasks that are left change nothing in the engine. **Not taken:** the reading of the load out of the engine. The scripts would have to hand it over, and they belong to the judge.
 
 The router is no part of the engine and is not counted: 257 lines with `cmd/router`, and it uses `wire` and `listen`.
 
