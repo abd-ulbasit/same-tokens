@@ -1,0 +1,6 @@
+# A reader that goes away is not noticed: the router keeps its connection to the engine.
+file: internal/rescue/router.go
+old: a.carry(request.Context())
+new: a.carry(context.WithoutCancel(request.Context()))
+run: go test -run '^TestAReaderThatGoesAway$/between' ./internal/rescue
+says: --- FAIL: TestAReaderThatGoesAway

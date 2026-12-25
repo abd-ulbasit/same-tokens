@@ -1,0 +1,6 @@
+# The router looks for an engine for ever.
+file: internal/rescue/router.go
+old: >= a.router.Patience {
+new: >= 1000*a.router.Patience {
+run: go test -run '^TestPatience$' ./internal/rescue
+says: --- FAIL: TestPatience

@@ -1,0 +1,6 @@
+# A token is remembered and never reaches the reader: one is lost.
+file: internal/rescue/engine.go
+old: if err := a.send(line); err != nil {
+new: if err := a.send(nil); err != nil {
+run: go test -run '^TestPassesTheLinesOnAsTheyAre$' ./internal/rescue
+says: --- FAIL: TestPassesTheLinesOnAsTheyAre

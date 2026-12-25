@@ -1,0 +1,6 @@
+# The next engine is asked for as many tokens as the first: the answer gets too long.
+file: internal/rescue/engine.go
+old: a.next.Length--
+new: a.next.Length -= 0
+run: go test -run '^TestAWrongQuestion$' ./internal/rescue
+says: --- FAIL: TestAWrongQuestion

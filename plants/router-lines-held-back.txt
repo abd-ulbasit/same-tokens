@@ -1,0 +1,6 @@
+# A line waits in the router until more come.
+file: internal/rescue/engine.go
+old: return errors.Join(err, http.NewResponseController(a.w).Flush())
+new: return errors.Join(err)
+run: go test -run '^TestStatusAndLinesGoAtOnce$' ./internal/rescue
+says: --- FAIL: TestStatusAndLinesGoAtOnce

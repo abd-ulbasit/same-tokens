@@ -1,0 +1,10 @@
+# A new token does not set the count of broken off engines back.
+file: internal/rescue/router.go
+old:
+|				a.broke = 0
+|
+new:
+|				a.broke += 0
+|
+run: go test -run '^TestANewTokenSetsTheCountBack$' ./internal/rescue
+says: --- FAIL: TestANewTokenSetsTheCountBack

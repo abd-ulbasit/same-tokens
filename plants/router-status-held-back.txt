@@ -1,0 +1,10 @@
+# The reader does not learn that the question was taken before there is a token.
+file: internal/rescue/engine.go
+old:
+|	if err := http.NewResponseController(a.w).Flush(); err != nil {
+|		return hopeless, fmt.Errorf("writing the status
+new:
+|	if err := error(nil); err != nil {
+|		return hopeless, fmt.Errorf("writing the status
+run: go test -run '^TestStatusAndLinesGoAtOnce$' ./internal/rescue
+says: --- FAIL: TestStatusAndLinesGoAtOnce

@@ -1,0 +1,6 @@
+# An engine without a status counts as nobody there, so it is asked for a whole Patience.
+file: internal/rescue/engine.go
+old: return brokeOff, fmt.Errorf("waiting for the status: %w", err)
+new: return notTaken, fmt.Errorf("waiting for the status: %w", err)
+run: go test -run '^TestAnEngineWithoutAStatusBrokeOff$' ./internal/rescue
+says: --- FAIL: TestAnEngineWithoutAStatusBrokeOff

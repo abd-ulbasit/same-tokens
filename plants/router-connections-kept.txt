@@ -1,0 +1,6 @@
+# Connections are kept, and Go can send a request a second time on a kept one.
+file: internal/rescue/engine.go
+old: DisableKeepAlives:     true,
+new: DisableKeepAlives:     false,
+run: go test -run '^TestTheClient$' ./internal/rescue
+says: --- FAIL: TestTheClient

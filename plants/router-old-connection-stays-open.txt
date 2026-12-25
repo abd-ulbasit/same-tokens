@@ -1,0 +1,11 @@
+# The connection to an engine that was left stays open until the answer ends.
+file: internal/rescue/engine.go
+old:
+|		_ = conn.Close() // it is left either way
+|		_ = response.Body.Close()
+|
+new:
+|		context.AfterFunc(ctx, func() { _ = response.Body.Close() })
+|
+run: go test -run '^TestTheOldConnectionIsClosedFirst$' ./internal/rescue
+says: --- FAIL: TestTheOldConnectionIsClosedFirst

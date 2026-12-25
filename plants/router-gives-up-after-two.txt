@@ -1,0 +1,6 @@
+# Two engines that break off are enough to give up.
+file: internal/rescue/router.go
+old: breaks = 3
+new: breaks = 2
+run: go test -run '^TestGivesUpAfterThree$' ./internal/rescue
+says: --- FAIL: TestGivesUpAfterThree

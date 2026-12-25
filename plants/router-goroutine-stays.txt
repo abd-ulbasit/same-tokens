@@ -1,0 +1,11 @@
+# A goroutine stays behind after an answer.
+file: internal/rescue/router.go
+old:
+|	a.carry(request.Context())
+|
+new:
+|	go func() { <-context.Background().Done() }()
+|	a.carry(request.Context())
+|
+run: go test -run '^TestPassesTheLinesOnAsTheyAre$' ./internal/rescue
+says: goroutines stayed behind

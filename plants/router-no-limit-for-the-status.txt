@@ -1,0 +1,10 @@
+# An engine that takes the connection and says nothing is waited for without end.
+file: internal/rescue/engine.go
+old:
+|		ResponseHeaderTimeout: status, // the status comes when the question is in the line
+|
+new:
+|		ExpectContinueTimeout: status,
+|
+run: go test -run '^TestTheLimitIsForTheStatusAlone$' ./internal/rescue
+says: --- FAIL: TestTheLimitIsForTheStatusAlone
