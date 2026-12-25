@@ -1,7 +1,7 @@
 make together, 2026-12-25, on this Mac: Apple M1 Pro (arm64), Go 1.26.2, SmolLM2-135M in 32-bit, 32 questions, 64 tokens each.
 Made on the code of "Judge: random rounds, and make together" (727da2a). This is what the script and the judge printed, without the
 line for each question. Other programs were busy: the times say nothing about the engine's speed.
-`make engine` ran just before it and passed. Both together took 30 minutes and 29 seconds, together 20 minutes and 32 of them.
+`make engine` ran just before it and passed. The two commands took 30 minutes and 29 seconds, the four runs below 20 minutes and 32 seconds of that.
 The run files are not kept here. "Alone" is always alone on the same machine.
 
 == run 1 of 4: each question alone, one row a step, on 4 threads
