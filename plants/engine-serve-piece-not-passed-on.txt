@@ -1,0 +1,6 @@
+# A step has more rows than asked for.
+file: cmd/engine/serve.go
+old: Rows: o.piece, Threads
+new: Rows: 0, Threads
+run: go test ./cmd/engine -run '^TestServes$'
+says: --- FAIL: TestServes

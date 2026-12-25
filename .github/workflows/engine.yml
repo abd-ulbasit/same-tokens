@@ -16,8 +16,10 @@ on:
       - internal/memory/**
       - internal/report/**
       - internal/schedule/**
+      - internal/serve/**
       - internal/sums/**
       - internal/verdict/**
+      - internal/wire/**
       - "!**/*_test.go"
       - reference/tokens.json
       - reference/values.json

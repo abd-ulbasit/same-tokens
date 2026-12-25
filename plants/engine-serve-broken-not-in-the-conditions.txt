@@ -1,0 +1,6 @@
+# A broken engine passes for the same as a right one.
+file: cmd/engine/serve.go
+old: "rule 4", state.Conditions+" broken=4"
+new: "rule 4", state.Conditions+""
+run: go test ./cmd/engine -run '^TestBrokenVersionsSayWhatTheyBreak$'
+says: --- FAIL: TestBrokenVersionsSayWhatTheyBreak
