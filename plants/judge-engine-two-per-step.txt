@@ -1,0 +1,6 @@
+# Exactly 2 tokens a step are not enough.
+file: internal/judge/engine.go
+old: steps > written/2 {
+new: steps >= written/2 {
+run: go test -run 'TestEngineTogether' ./internal/judge
+says: --- FAIL: TestEngineTogether

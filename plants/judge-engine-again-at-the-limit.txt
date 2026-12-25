@@ -1,0 +1,6 @@
+# A question of rows calculated again for each push-out is enough.
+file: internal/judge/situations.go
+old: return whole > int64(longest) || whole == int64(longest) && rest != 0
+new: return whole >= int64(longest) || rest < 0
+run: go test -run 'TestEngineLowMemory' ./internal/judge
+says: --- FAIL: TestEngineLowMemory

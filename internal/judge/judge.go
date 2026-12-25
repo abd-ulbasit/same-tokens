@@ -10,6 +10,7 @@ import (
 // base is what the rows are judged against: the first "alone", once it has passed.
 type base struct {
 	record record.Record
+	kind   kind
 	server record.Server
 	alone  []record.Answer // question 1 first
 }
@@ -39,15 +40,15 @@ func findServer(r record.Record, start string) (record.Server, bool) {
 	return found[0], true
 }
 
-func judgeAlone(r record.Record) (base, *refusal) {
+func judgeAlone(r record.Record, k kind) (base, *refusal) {
 	at, why := onlyRuns(r, record.Alone, 0, 1)
 	if why != nil {
 		return base{}, why
 	}
-	b := base{record: r, alone: byQuestion(r.Runs[at[0]].Answers, r.Questions), server: aloneServer(r)}
+	b := base{record: r, kind: k, alone: byQuestion(r.Runs[at[0]].Answers, r.Questions), server: aloneServer(r)}
 	// Alone is its own measure of what was sent; the rest of its rules are those of every run.
 	s := b.subject(at[0], b.alone, 0)
-	why = firstRefusal(s, append(everyRun(), notAlone, pushedOut)...)
+	why = firstRefusal(s, b.oneAtATime()...)
 	return b, why
 }
 
@@ -75,7 +76,7 @@ func (b base) control() *refusal {
 		return why
 	}
 	s := b.subject(at[0], b.alone, 0)
-	if why := firstRefusal(s, append(everyRun(), newServer, notAlone, pushedOut)...); why != nil {
+	if why := firstRefusal(s, b.oneAtATime(newServer)...); why != nil {
 		why.words = "alone, again: " + why.words
 		return why
 	}

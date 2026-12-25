@@ -1,0 +1,6 @@
+# A request of exactly one block is taken to keep nothing.
+file: internal/judge/engine.go
+old: if len(all) < blockSize {
+new: if len(all) <= blockSize {
+run: go test -run 'TestFirstBlock' ./internal/judge
+says: --- FAIL: TestFirstBlock

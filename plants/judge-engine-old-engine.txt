@@ -1,0 +1,6 @@
+# The new engine is not asked for.
+file: internal/judge/kinds.go
+old: saidNothing, counted, newEngine,
+new: saidNothing, counted,
+run: go test -run 'TestEngineEveryRun' ./internal/judge
+says: --- FAIL: TestEngineEveryRun

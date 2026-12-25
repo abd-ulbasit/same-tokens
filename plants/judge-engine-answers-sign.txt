@@ -1,0 +1,6 @@
+# The one row for each answer that is never calculated is added, not taken off.
+file: internal/judge/engine.go
+old: len(a.Sent) + len(a.Tokens) - 1)
+new: len(a.Sent) + len(a.Tokens) + 1)
+run: go test -run 'TestEngineHonest' ./internal/judge
+says: --- FAIL: TestEngineHonest

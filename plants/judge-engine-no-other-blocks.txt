@@ -1,0 +1,6 @@
+# Too little memory takes requests that begin alike.
+file: internal/judge/kinds.go
+old: notPushedOut, ownBlocksOnly, againTooFew(longest)}
+new: notPushedOut, againTooFew(longest)}
+run: go test -run 'TestSameBeginning' ./internal/judge
+says: --- FAIL: TestSameBeginning

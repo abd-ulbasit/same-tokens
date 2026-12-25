@@ -1,0 +1,6 @@
+# A killed engine may have answered a run.
+file: internal/judge/engine.go
+old: if run.Before.Start == k.Start || run.After.Start == k.Start {
+new: if run.After.Start == "" {
+run: go test -run 'TestEngineKilledHadAnswered' ./internal/judge
+says: --- FAIL: TestEngineKilledHadAnswered

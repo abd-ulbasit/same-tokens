@@ -1,0 +1,6 @@
+# The sum of the rows is not done.
+file: internal/judge/kinds.go
+old: exact:    []rule{rowsAddUp},
+new: exact:    []rule{},
+run: go test -run 'TestEngineEveryRun' ./internal/judge
+says: --- FAIL: TestEngineEveryRun

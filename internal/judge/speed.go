@@ -41,6 +41,11 @@ func Speed(s record.Speed) Price {
 // speedRounds gives the tokens per second of each round, as exact fractions.
 func speedRounds(s record.Speed) ([8]*big.Rat, *refusal) {
 	var rates [8]*big.Rat
+	// The price of one token per step is llama.cpp's: its counters and settings.
+	if s.Speaks != "" || len(s.Unsaid) > 0 {
+		return rates, refuse(NotSaid, "the judge has this price for llama.cpp alone, not for a server that speaks %q and does not say %q",
+			s.Speaks, s.Unsaid)
+	}
 	if why := speedShape(s); why != nil {
 		return rates, why
 	}
