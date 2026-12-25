@@ -1,0 +1,6 @@
+# A file whose name ends in test.go, but not in _test.go, must count.
+file: scripts/check-size.sh
+old:       *_test.go) ;;
+new:       *test.go) ;;
+run: scripts/check-size-test.sh
+says: FAIL    a name that only ends like a test counts

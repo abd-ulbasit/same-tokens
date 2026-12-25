@@ -1,0 +1,5 @@
+file: reference/sampled.py
+old: weights = array("f", [exp((score - highest) / temperature) for score in scores])
+new: weights = [exp((score - highest) / temperature) for score in scores]
+run: uv run --project reference --locked --only-group check python reference/reference.py form
+says: near a border of the rounded weights: says random number

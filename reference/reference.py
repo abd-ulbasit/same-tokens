@@ -5,22 +5,28 @@ in questions/48.json. If this script or those files were wrong, a wrong engine c
 could be asked something else than we say.
 
     reference.py compare        check 48.json with the tokenizer, answer again, compare with the committed files
-    reference.py write          answer again and replace tokens.json, values.json and the two in reference/tiny/
+    reference.py write          answer again and replace tokens.json, values.json, sampled.json and the files of
+                                reference/tiny/ (not its weights)
     reference.py write values   replace only values.json
-    reference.py write tiny     replace only the two files in reference/tiny/
+    reference.py write tiny     replace only the files in reference/tiny/
+    reference.py write sampled  replace only the two sampled.json
     reference.py questions      write questions/48.json with the tokenizer (needs no weights)
     reference.py form           only check that the committed files are well formed (needs no library)
     reference.py tiny [FOLDER]  make the weights of the tiny model, once (see tiny.py)
 
 reference/values.json holds the layer values of question 16: what the library had inside it, not only what it
-answered. What this shares with the tiny model is in layers.py.
+answered. What this shares with the tiny model is in layers.py. reference/sampled.json and reference/tiny/sampled.json
+hold the answers at a temperature, chosen as sampled.py says, and reference/choices.json single choices (choices.py).
 """
 
+import functools
 import hashlib
 import json
 import sys
 from pathlib import Path
 
+import choices
+import sampled
 import tiny
 from layers import (
     ROOT,
@@ -46,6 +52,9 @@ from layers import (
 )
 
 TOKENS = ROOT / "reference" / "tokens.json"
+SAMPLED = ROOT / "reference" / "sampled.json"  # the answers at a temperature
+# sha256 of the whole file, as VALUES_SHA256: "form" sees a changed distance, which needs the library to work out.
+SAMPLED_SHA256 = "0df23d953e00448fe446ae6f80b963713dfbccabcba5a778367acb2433b7b869"
 # Plain JSON: model, commit, then one line per question with its "number" (from 1), "text" and "tokens".
 ASKED = ROOT / "questions" / "48.json"
 # sha256 of the whole file, so that "form" sees any changed byte without the tokenizer. Checking only the
@@ -144,15 +153,23 @@ def download(weights=True):
     return folder
 
 
-def produce():
-    """Answers again. Returns what tokens.json and values.json should hold."""
+@functools.cache
+def load():
+    """The tokenizer and the model. Loaded once: tokens.json and sampled.json come from the same one."""
     folder = download()
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     torch.set_num_threads(THREADS)
     tokenizer = AutoTokenizer.from_pretrained(folder)
-    model = AutoModelForCausalLM.from_pretrained(folder, dtype=torch.float32).eval()
+    return tokenizer, AutoModelForCausalLM.from_pretrained(folder, dtype=torch.float32).eval()
+
+
+def produce():
+    """Answers again. Returns what tokens.json and values.json should hold."""
+    tokenizer, model = load()
+    import torch
+
     questions = []
     with torch.inference_mode():
         for number, text in enumerate(QUESTIONS, 1):
@@ -168,6 +185,44 @@ def produce():
     return answers, {"sha256": SHA256, "tolerance": TOLERANCE, "values": values}
 
 
+def produce_sampled(seeds=None):
+    """What sampled.json should hold. See sampled.answers for seeds."""
+    tokenizer, model = load()
+    keys = {"model": MODEL, "commit": COMMIT, "sha256": SHA256}
+    asked = [(text, tokenizer(text)["input_ids"]) for text in QUESTIONS]
+    return sampled.produce(model, keys, asked, STEPS, seeds)
+
+
+def sampled_problems(text):
+    """What is wrong with the text of sampled.json; empty when nothing is."""
+    asked = json.loads(TOKENS.read_text())["questions"]
+    keys = {"model": MODEL, "commit": COMMIT, "sha256": SHA256}
+    found = sampled.problems(text, keys, [q["prompt"] for q in asked], STEPS, VOCABULARY)
+    if not found and [q.get("question") for q in json.loads(text)["questions"]] != QUESTIONS:
+        found.append("the questions differ from reference.py")
+    return found
+
+
+def check_forms():
+    """Every committed file is well formed. Needs no library."""
+    check_form(choices.PATH, choices.problems)  # first: a slip in the formula is said as one
+    check_form(TOKENS, problems)
+    check_form(ASKED, asked_problems)
+    check_form(VALUES, layer_problems)
+    tiny.form()
+    check_form(SAMPLED, sampled_problems)
+    check_form(sampled.TINY, sampled.tiny_problems)
+    for path in (SAMPLED, sampled.TINY):
+        sampled.check_comparison(json.loads(path.read_text()))
+    print("ok      reference/sampled.json, reference/tiny/sampled.json and reference/choices.json are well formed")
+
+
+def check_pins():
+    """Apart from check_forms, so that "compare" can first name the token that changed and then come here."""
+    check_form(SAMPLED, lambda text: pin_problems(text, SAMPLED_SHA256, "SAMPLED_SHA256"))
+    check_form(sampled.TINY, lambda text: pin_problems(text, tiny.SAMPLED_SHA256, "SAMPLED_SHA256 in tiny.py"))
+
+
 def layer_problems(text):
     """What is wrong with the text of values.json; empty when nothing is."""
     places = [(WATCHED, position) for position in POSITIONS]
@@ -177,15 +232,21 @@ def layer_problems(text):
 
 
 def write(which):
-    """which: [] for everything, ["values"] or ["tiny"] for one part."""
-    if which != ["tiny"]:
+    """which: [] for everything, ["values"], ["tiny"] or ["sampled"] for one part."""
+    if which in ([], ["values"]):
         tokens, values = produce()
         if not which:
             replace_file(TOKENS, render(tokens))
         replace_file(VALUES, render_values(values))
         print(f'now set in reference/reference.py: VALUES_SHA256 = "{sha256(VALUES)}"')
-    if which != ["values"]:
+    if which in ([], ["tiny"]):
         tiny.write()
+    if which != ["values"]:
+        replace_file(sampled.TINY, render(sampled.produce_tiny()))
+        print(f'now set in reference/tiny.py: SAMPLED_SHA256 = "{sha256(sampled.TINY)}"')
+    if which in ([], ["sampled"]):
+        replace_file(SAMPLED, render(produce_sampled()))
+        print(f'now set in reference/reference.py: SAMPLED_SHA256 = "{sha256(SAMPLED)}"')
 
 
 def tokenize_asked():
@@ -244,14 +305,13 @@ def main(mode, rest):
     if mode == "write":
         write(rest)
         return
-    check_form(TOKENS, problems)
-    check_form(ASKED, asked_problems)
-    check_form(VALUES, layer_problems)
-    tiny.form()
+    check_forms()
     if mode == "form":
+        check_pins()
         print("ok      reference/tokens.json, reference/values.json and questions/48.json are well formed")
         return
     tiny.compare()  # first: it needs no download
+    sampled.compare(sampled.TINY, "tiny model", sampled.produce_tiny(sampled.seeds_of(sampled.TINY)))
     if tokenize_asked() != ASKED.read_text():
         sys.exit("DIFFERENT. questions/48.json is not what the pinned tokenizer gives")
     print(f"same    all {len(ASKED_TEXTS)} questions in questions/48.json have the tokenizer's numbers")
@@ -262,11 +322,22 @@ def main(mode, rest):
     print(f"same    all {len(QUESTIONS)} x {STEPS} answer tokens match ({new['made_on']})")
     print(f"        smallest gap now: {new['smallest_gap']}")
     report_values("real model", read_values(VALUES.read_text()), now)
+    sampled.compare(SAMPLED, "real model", produce_sampled(sampled.seeds_of(SAMPLED)))
+    check_pins()  # last: a changed token is named above
 
 
 if __name__ == "__main__":
     words = sys.argv[1:]
-    known = (["compare"], ["write"], ["write", "tiny"], ["write", "values"], ["questions"], ["form"], ["tiny"])
+    known = (
+        ["compare"],
+        ["write"],
+        ["write", "tiny"],
+        ["write", "values"],
+        ["write", "sampled"],
+        ["questions"],
+        ["form"],
+        ["tiny"],
+    )
     if words not in known and (words[:1] != ["tiny"] or len(words) != 2):
-        sys.exit("usage: reference.py compare|write [tiny|values]|questions|form|tiny [FOLDER]")
+        sys.exit("usage: reference.py compare|write [tiny|values|sampled]|questions|form|tiny [FOLDER]")
     main(words[0], words[1:])

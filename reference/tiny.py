@@ -20,6 +20,7 @@ SHA256 = "493654a9d8793a4d17df4dfbeefeb61247dbdbf92ea6c4a6b1089d7cf342cb88"  # o
 # tolerance would pass "compare". "write" prints the sums to paste here.
 TOKENS_SHA256 = "624da4cd732a4282a941a443cfa37afa7d2f24e7634ed8abf7a76ece3462f2cc"
 VALUES_SHA256 = "73f6b22d53e0de697c2055bf513a65e8f73ab34f1195fc56525bd386f87b2f45"
+SAMPLED_SHA256 = "05e4e537b3e34baf6d9e1304625aac70d5cb9d0e02bc77e36eabb3cedbe0506f"  # of sampled.json
 SEED = 1
 VOCABULARY, WIDTH, QUERIES, KEYS, HEAD_WIDTH, LAYERS, WIDE = 64, 64, 4, 2, 16, 2, 80
 STEPS = 24

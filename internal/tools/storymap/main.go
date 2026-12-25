@@ -1,6 +1,7 @@
-// Command storymap turns the dump that TLC, the model checker, writes of
-// specs/blocks.qnt into specs/blocks.map: every state of the model, every step
-// it allows there and the state that step leads to. specs/check.sh runs it.
+// Command storymap turns the dump that TLC, the model checker, writes of a model
+// in specs/ into its map (blocks.qnt into blocks.map, rescue.qnt into
+// rescue.map): every state of the model, every step it allows there and the state
+// that step leads to. specs/check.sh runs it.
 //
 // It exists so that the Go code can later be walked through every story of the
 // model without Java. If it were wrong, a state or a step could be missing from
@@ -12,7 +13,8 @@
 // from the start and taking the steps of a state in the order of the alphabet.
 //
 // Usage: storymap MODEL DUMP LOG, where LOG is what TLC printed while it wrote
-// DUMP. The map goes to standard output.
+// DUMP. The name of MODEL says which variables and steps to expect. The map goes
+// to standard output.
 package main
 
 import (
@@ -23,9 +25,6 @@ import (
 	"os"
 	"path/filepath"
 )
-
-// columns is the second line of the map: what stands where in the lines below it.
-const columns = "state | label 1 2 3 | data 1 2 3 | users 1 2 3 | free | held r1 r2 r3 | filling | steps"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -56,7 +55,11 @@ func build(modelFile, dumpFile, logFile string) (text string, states, steps int,
 	if err := errors.Join(modelErr, dumpErr, logErr); err != nil {
 		return "", 0, 0, err
 	}
-	g, err := parse(string(dump))
+	of, known := models[filepath.Base(modelFile)]
+	if !known {
+		return "", 0, 0, fmt.Errorf("%s is not a model that storymap knows", filepath.Base(modelFile))
+	}
+	g, err := parse(string(dump), of)
 	if err != nil {
 		return "", 0, 0, err
 	}
@@ -69,6 +72,6 @@ func build(modelFile, dumpFile, logFile string) (text string, states, steps int,
 		return "", 0, 0, err
 	}
 	// The name without its folder: the map must not depend on where it was made.
-	head := fmt.Sprintf("%s %x\n%s\n", filepath.Base(modelFile), sha256.Sum256(model), columns)
+	head := fmt.Sprintf("%s %x\n%s\n", filepath.Base(modelFile), sha256.Sum256(model), of.columns)
 	return head + body, len(g.states), steps, nil
 }

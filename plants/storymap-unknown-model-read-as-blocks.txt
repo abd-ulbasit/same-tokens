@@ -1,0 +1,10 @@
+# A model that storymap does not know gets the columns of the blocks.
+file: internal/tools/storymap/main.go
+old: if !known {
+new:
+|if !known {
+|		of = &blocks
+|	}
+|	if false {
+run: go test ./internal/tools/storymap -run '^TestRescueRefused$'
+says: --- FAIL: TestRescueRefused

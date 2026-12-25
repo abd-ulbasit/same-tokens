@@ -33,6 +33,7 @@ var (
 
 // graph is the dump, with the states still under the names that TLC gave them.
 type graph struct {
+	of     *model
 	start  string
 	states map[string]string // name -> the state's line of the map, without number and steps
 	steps  map[string]map[string]target
@@ -45,8 +46,8 @@ type target struct {
 	line int // where the dump says so
 }
 
-func parse(dump string) (graph, error) {
-	g := graph{states: map[string]string{}, steps: map[string]map[string]target{}}
+func parse(dump string, of *model) (graph, error) {
+	g := graph{of: of, states: map[string]string{}, steps: map[string]map[string]target{}}
 	lines := strings.Split(strings.TrimSuffix(dump, "\n"), "\n")
 	end := len(lines) - len(footer)
 	if end < len(header) {
@@ -114,7 +115,7 @@ func (g *graph) addState(name, label string) error {
 	if _, ok := g.states[name]; ok {
 		return fmt.Errorf("state %s is there twice", name)
 	}
-	row, err := stateRow(label)
+	row, err := g.of.stateRow(label)
 	g.states[name] = row
 	return err
 }
@@ -124,7 +125,7 @@ func (g *graph) addState(name, label string) error {
 // step may come again, but only with the same end.
 func (g *graph) addStep(from, to, label string, number int) error {
 	g.stepLines++
-	step, err := stepName(label)
+	step, err := g.of.stepName(label)
 	if err != nil {
 		return err
 	}

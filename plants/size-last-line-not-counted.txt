@@ -1,0 +1,6 @@
+# A last line without a newline is a line.
+file: scripts/check-size.sh
+old: awk 'END { print NR }' "${files[@]}"
+new: cat "${files[@]}" | wc -l
+run: scripts/check-size-test.sh
+says: FAIL    a last line without a newline counts

@@ -1,0 +1,6 @@
+# wire and serve count before the engine uses them.
+file: scripts/check-size.sh
+old: roots+=("./$p")
+new: :
+run: scripts/check-size-test.sh
+says: FAIL    wire counts before the engine uses it

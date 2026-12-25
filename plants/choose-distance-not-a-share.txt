@@ -1,0 +1,5 @@
+file: reference/sampled.py
+old: abs(target - border) / total
+new: abs(target - border)
+run: uv run --project reference --locked --only-group check python reference/reference.py form
+says: five scores: says distance

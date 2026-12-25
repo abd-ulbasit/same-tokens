@@ -1,0 +1,6 @@
+# One line above the limit must not pass.
+file: scripts/check-size.sh
+old: "$total" -gt "$limit"
+new: "$total" -gt $((limit + 1))
+run: scripts/check-size-test.sh
+says: FAIL    3001 lines fail

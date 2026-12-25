@@ -12,7 +12,7 @@ TOOL := $(UV) --only-group check
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-go check-joined check-shell check-affected check-tables check-engine check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
+check: check-go check-joined check-size check-shell check-affected check-tables check-engine check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -20,6 +20,11 @@ check-go: ## format, vet, race and coverage of the Go code
 check-joined: ## the compiler joined no multiplication and addition in the engine, and the check can fail
 	scripts/check-joined-test.sh
 	scripts/check-joined.sh
+
+.PHONY: check-size
+check-size: ## the engine has at most 3,000 lines, and the count can fail
+	scripts/check-size-test.sh
+	scripts/check-size.sh
 
 mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time (PACKAGE=folder for one)
 	scripts/check-go-test.sh
@@ -64,16 +69,16 @@ gate: ## are the results of milestone 1 complete, and the ones it asks for
 	go run ./cmd/gate tables results || failed=1; \
 	exit $$failed
 
-specs: ## check the model in specs/ and its map (needs Java and Node)
+specs: ## check the models in specs/ and their maps (needs Java and Node)
 	specs/check.sh
 
-specs-write: ## on purpose only: replace specs/blocks.map after a change of the model
+specs-write: ## on purpose only: replace the maps in specs/ after a change of a model
 	specs/check.sh --write-map
 
 reference: ## check questions/48.json with the tokenizer, answer 16 questions again, compare with the committed tokens and layer values
 	$(UV) python reference/reference.py compare
 
-reference-write: ## on purpose only: replace reference/tokens.json, values.json and tiny/ (not the weights)
+reference-write: ## on purpose only: replace reference/tokens.json, values.json, sampled.json and tiny/ (not the weights)
 	$(UV) python reference/reference.py write
 
 # Our engine with the real model: scripts/engine.sh and scripts/together.sh.

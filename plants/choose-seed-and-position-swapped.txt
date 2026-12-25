@@ -1,0 +1,5 @@
+file: reference/sampled.py
+old: given = seed.to_bytes(8, "little") + position.to_bytes(8, "little")
+new: given = position.to_bytes(8, "little") + seed.to_bytes(8, "little")
+run: uv run --project reference --locked --only-group check python reference/reference.py form
+says: five scores: says random number

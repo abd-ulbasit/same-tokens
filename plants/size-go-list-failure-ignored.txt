@@ -1,0 +1,6 @@
+# A list that go list did not finish is no count.
+file: scripts/check-size.sh
+old: || die "go list failed for ${roots[*]}"
+new: || true
+run: scripts/check-size-test.sh
+says: FAIL    go list fails after part of its answer

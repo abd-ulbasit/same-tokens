@@ -1,0 +1,6 @@
+# A file left out here may import a package that is then not seen.
+file: scripts/check-size.sh
+old: [[ $f == *_test.go ]] || die
+new: [[ $f == *_test.go ]] || true ||
+run: scripts/check-size-test.sh
+says: FAIL    a file left out: fast_darwin.go

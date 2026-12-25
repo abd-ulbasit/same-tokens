@@ -37,9 +37,10 @@ def made_on():
     return f"{platform.system()} {platform.machine()}, {THREADS} threads"
 
 
-def answer(model, prompt, steps, after=None):
-    """Greedy (temperature 0), one question alone. Returns the tokens and, per step, best minus second best score.
+def answer(model, prompt, steps, after=None, pick=None):
+    """One question alone, greedy (temperature 0). Returns the tokens and, per step, best minus second best score.
 
+    With pick the token is pick(scores, position) instead; positions count from the first token of the question.
     after(step) is called when the library has done step 0 (the whole question), 1, 2 and so on.
     """
     import torch
@@ -50,8 +51,9 @@ def answer(model, prompt, steps, after=None):
         out = model(input_ids=step_input, cache=cache, use_cache=True)  # the cache grows in place
         if after:
             after(step)
-        best = torch.topk(out.logits[0, -1], 2)
-        tokens.append(int(best.indices[0]))
+        scores = out.logits[0, -1]
+        best = torch.topk(scores, 2)
+        tokens.append(int(best.indices[0]) if pick is None else pick(scores.tolist(), len(prompt) + step))
         gaps.append(float(f"{float(best.values[0] - best.values[1]):.4g}"))
         step_input = torch.tensor([[tokens[-1]]])
     return tokens, gaps
