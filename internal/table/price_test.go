@@ -152,3 +152,14 @@ func TestPricePlainASCIIAndWriterErrors(t *testing.T) {
 		}
 	}
 }
+
+// The gate and "sametokens show" both ask Price, so why a price stopped has to
+// be in its words: the judge's own words count the engines.
+func TestPriceSaysWhichRoundStopped(t *testing.T) {
+	p := madeUpPrice()
+	p.Rounds[1].Run.Problem = "the server ended"
+	got := priceText(t, p, judge.Paths{Code: judge.Rounds, Refused: "14 engines are missing"})
+	if !strings.HasSuffix(got, "are counted.\nsametokens: round 2: the server ended\n") {
+		t.Errorf("got:\n%s", got)
+	}
+}

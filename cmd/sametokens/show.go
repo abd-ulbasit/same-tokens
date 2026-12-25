@@ -72,15 +72,11 @@ func show(path, speedPath string, stdout io.Writer) (refused bool, err error) {
 }
 
 // showPrice is the one way to the text of a price: "price" prints it through
-// here too. The judge's words for a price that stopped early count the engines,
-// so why it stopped is said under them.
+// here too. The words are those of package table, which the gate asks as well.
 func showPrice(p record.Price, stdout io.Writer) (refused bool, err error) {
 	paths := judge.PathPrice(p)
 	if err := table.Price(stdout, p, paths); err != nil {
 		return false, err
-	}
-	if _, err := io.WriteString(stdout, stoppedRound(p.Rounds)); err != nil {
-		return false, fmt.Errorf("printing why the price stopped: %w", err)
 	}
 	return paths.Code != judge.Counts, nil
 }

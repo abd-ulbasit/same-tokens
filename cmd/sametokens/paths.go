@@ -10,6 +10,7 @@ import (
 
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 	"github.com/abd-ulbasit/same-tokens/internal/situations"
+	"github.com/abd-ulbasit/same-tokens/internal/table"
 )
 
 // priceCommand is run for the price. load reads the machine's load.
@@ -39,16 +40,6 @@ func priceCommand(ctx context.Context, args []string, stdout, stderr io.Writer,
 	if err != nil {
 		return false, err
 	}
-	fmt.Fprint(stderr, stoppedRound(kept.Rounds)) // for whoever reads only the errors
+	fmt.Fprint(stderr, table.StoppedRound(kept.Rounds)) // for whoever reads only the errors
 	return showPrice(kept, stdout)
-}
-
-// stoppedRound says what went wrong in the round that ended the price, or "".
-func stoppedRound(rounds []record.PriceRound) string {
-	for i, round := range rounds {
-		if round.Run.Problem != "" {
-			return fmt.Sprintf("sametokens: round %d: %s\n", i+1, round.Run.Problem)
-		}
-	}
-	return ""
 }

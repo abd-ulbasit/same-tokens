@@ -1,0 +1,7 @@
+# The text of a price lacks why it stopped: "show" would leave it out, and nobody would know.
+file: internal/table/price.go
+old:
+|out.WriteString(StoppedRound(p.Rounds))
+new:
+run: go test ./internal/table -run '^TestPriceSaysWhichRoundStopped$'
+says: --- FAIL: TestPriceSaysWhichRoundStopped

@@ -38,10 +38,23 @@ func Price(w io.Writer, p record.Price, paths judge.Paths) error {
 		printPaths(&out, paths)
 	}
 	out.WriteString("\n" + underThePrice)
+	// Under the judge's words, which for a price that stopped early count the
+	// engines and not why it stopped.
+	out.WriteString(StoppedRound(p.Rounds))
 	if _, err := out.WriteTo(w); err != nil {
 		return fmt.Errorf("printing the price: %w", err)
 	}
 	return nil
+}
+
+// StoppedRound says what went wrong in the round that ended the price, or "".
+func StoppedRound(rounds []record.PriceRound) string {
+	for i, round := range rounds {
+		if round.Run.Problem != "" {
+			return fmt.Sprintf("sametokens: round %d: %s\n", i+1, round.Run.Problem)
+		}
+	}
+	return ""
 }
 
 func complete(p judge.Paths) bool {
