@@ -12,6 +12,9 @@ in the lines below), so the times say nothing about speed. That holds for the wa
 
 The records are not kept here: right.json is 2.8 MB. Their sha256 are in the count at the end.
 
+Rule 4 shows only above temperature 0, and there it changes the answers alone too. Rule 1 also shows in answers that no kill
+touched: calculating together changes the bits.
+
 == what the script and the judge printed
 scripts/kills.sh pods
 No kind clusters found.

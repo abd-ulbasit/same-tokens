@@ -118,8 +118,8 @@ a number made from the seed and the position, so the second engine chooses as th
 real model. First each engine answers 16 questions alone, at temperature 0 and at 0.8. Then 100 rounds: four questions at once,
 signal 9 to one engine in the middle of its two answers, and the other finishes them. A judge holds every answer against the same
 question alone, token by token and fingerprint by fingerprint, and refuses the whole run if one kill did not count. Then two
-versions that are **wrong on purpose** get 10 kills each, and the judge must find them different: one counts positions again
-after the hand-over, one is the fast path above.
+versions that are **wrong on purpose** get 10 kills each, and the judge must find them different: one counts positions from the
+first new token of each request, so the second engine starts again at 0, and one is the fast path above.
 
 - It needs `make reference` first, Docker, `kind`, `kubectl`, `curl`, and the ports 23100 to 23102 free. Each engine holds about
   1.2 GB. With Colima, this folder must be under your home folder.
@@ -165,7 +165,7 @@ with the other engine's mark, and the router says where it left the first one.
 
 "No difference" means: in these situations, for this model, on this type of processor. That two types of processor always give
 the same bits is not promised. Nor is an answer whose router dies: it is one program, and it keeps nothing on disk. Nor an
-answer whose engine hangs: the router waits. No signal but 9 was measured, and nothing here says anything about speed. That
+answer whose engine hangs: the router waits. No signal but 9 was measured, and the kills say nothing about speed. That
 `sametokens` catches the fast path is not shown: here the engine's own judge does it. Nor is anything about thousands of
 positions. More ways to pass while being wrong are listed for
 [one question at a time](docs/milestones/2.md#how-this-could-pass-while-being-wrong),
@@ -216,7 +216,7 @@ only the memory's: `go test -run TestStories -v ./internal/memory`.
 The program is `.cache/engine/bin/engine`. `-piece N` allows at most N rows in one step (0, the default: no limit).
 `-together N -blocks B`, both or neither, answers up to N questions at once in B shared blocks. `-serve ADDRESS` takes
 questions over HTTP, in place of `-ask` and `-out`, and needs `-together` and `-blocks`. `-break-rule-1` takes the fast path that is wrong on
-purpose, and `-break-rule-4`, only with `-serve`, counts positions again after a hand-over.
+purpose, and `-break-rule-4`, only with `-serve`, counts positions from the first new token of each request.
 
 How to read and repeat the speed runs: [beside the measurements](docs/evidence/README.md#speed-of-our-own-engine).
 
@@ -279,7 +279,7 @@ make mutants           # change the judging code one place at a time; a test mus
 make reference-write   # on purpose only: replace reference/tokens.json, values.json, sampled.json and tiny/ (not the weights)
 ```
 
-To write only the two files of the tiny model in `reference/tiny/`, run `uv run --project reference --locked python
+To write only the files of the tiny model in `reference/tiny/`, run `uv run --project reference --locked python
 reference/reference.py write tiny`; `write values` writes only `reference/values.json`.
 
 `make reference` uses one pinned version of the model, in 32-bit, one question at a time, at temperature 0 and at 0.8 with a
