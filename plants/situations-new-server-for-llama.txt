@@ -1,0 +1,6 @@
+# llama.cpp gets a new server for each run, as only a fresh kind must.
+file: internal/situations/run.go
+old: if s.plan.Kind.Fresh {
+new: if true {
+run: go test -run TestAKindThatIsNotFreshStartsItsServersAsBefore ./internal/situations
+says: --- FAIL: TestAKindThatIsNotFreshStartsItsServersAsBefore

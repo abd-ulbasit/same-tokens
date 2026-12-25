@@ -1,0 +1,6 @@
+# The switch of the fast path is given to a safe round.
+file: internal/situations/price.go
+old: if rounds[i].Fast {
+new: if rounds[i].Fast || i == 3 {
+run: go test -run TestThePriceTimesSixteenRoundsEachOnANewEngine ./internal/situations
+says: --- FAIL: TestThePriceTimesSixteenRoundsEachOnANewEngine

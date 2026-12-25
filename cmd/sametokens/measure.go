@@ -52,9 +52,14 @@ func prepare(o options, stderr io.Writer) (job, error) {
 	}
 	fmt.Fprintf(stderr, "sametokens: %d questions. The servers' logs go to %s\n", len(asked.tokens), o.plan.Logs)
 	if cuts := len(o.plan.Cuts); cuts > 0 { // a run, not speed
-		// One for each kill and one more, after four for the situations before.
+		// One for each kill and one more, after those for the situations before:
+		// four, or, with a new server for each run, five and one for each cut.
+		before := 4
+		if o.plan.Kind.Fresh {
+			before = 5 + cuts
+		}
 		fmt.Fprintf(stderr, "sametokens: the run starts %d servers. The newest file in that folder shows how far it is.\n",
-			4+len(asked.tokens)*cuts+1)
+			before+len(asked.tokens)*cuts+1)
 	}
 	return job{o.plan, asked.sha256, file}, nil
 }

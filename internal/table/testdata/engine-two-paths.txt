@@ -1,0 +1,27 @@
+Server build: program=0000 system=made/up
+Command: made-up-engine -serve 127.0.0.1:{port}
+Processor: a made-up processor
+Path: not one value: safe: no server says that it breaks a rule | fast: the servers break rule 1 on purpose
+Compared: a fingerprint of all scores for every new token.
+
+3 questions, 4 tokens each              changed       changed at    scores changed    at            tokens per step            pushed out
+alone, again                            REFUSED
+    no row can be compared: alone, again: the rule that is broken on purpose of this server differs from that of the one that answered alone
+together, run 1                         REFUSED
+    no row can be compared: alone, again: the rule that is broken on purpose of this server differs from that of the one that answered alone
+together, run 2                         REFUSED
+    no row can be compared: alone, again: the rule that is broken on purpose of this server differs from that of the one that answered alone
+too little memory                       REFUSED
+    no row can be compared: alone, again: the rule that is broken on purpose of this server differs from that of the one that answered alone
+finished by a new request, cut 1        REFUSED
+    no row can be compared: alone, again: the rule that is broken on purpose of this server differs from that of the one that answered alone
+finished by a new request, cut 2        REFUSED
+    no row can be compared: alone, again: the rule that is broken on purpose of this server differs from that of the one that answered alone
+killed, cut 1                           REFUSED
+    no row can be compared: alone, again: the rule that is broken on purpose of this server differs from that of the one that answered alone
+killed, cut 2                           REFUSED
+    no row can be compared: alone, again: the rule that is broken on purpose of this server differs from that of the one that answered alone
+
+changed at, at: the earliest and the latest position at which an answer first differs, in tokens, then in scores.
+tokens per step: tokens written per step, a lower bound: a step may only read.
+This table is about what happened in these situations, for this model, on this type of processor.

@@ -41,6 +41,7 @@ func startOutside(group string, command []string) error {
 // The first server is this test binary, which starts the fake server outside
 // its group: see startOutside.
 func TestAServerThatOutlivesAnOrdinaryStopGetsEveryRowRefused(t *testing.T) {
+	t.Parallel()
 	p, pids := fakePlan(t)
 	p.Questions, p.Cuts = p.Questions[:2], p.Cuts[:1]
 	folder := t.TempDir()

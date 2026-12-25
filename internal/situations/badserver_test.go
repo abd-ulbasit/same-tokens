@@ -31,6 +31,9 @@ const (
 )
 
 func serveAs(kind string) error {
+	if kind == quickEngine { // its flags are the fake engine's
+		return serveQuickEngine(os.Args[1:])
+	}
 	if kind == outliving { // its flags are the fake server's, not these
 		return startOutside(os.Args[1], os.Args[2:])
 	}

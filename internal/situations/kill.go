@@ -122,6 +122,8 @@ func (s *session) firstHalf(ctx context.Context, r *running, k *record.Kill) (gi
 // answer, whether or not it holds a token, and a kill after it does not count.
 func heard(k *record.Kill, e client.Event) {
 	k.Received = append(k.Received, e.Tokens...)
+	// The lines' own mark, not k.Start: the judge holds one against the other.
+	k.Scores, k.Marked = append(k.Scores, e.Scores...), e.Start
 	k.Cached = max(k.Cached, e.Cached)
 	if e.Final {
 		k.Final = true

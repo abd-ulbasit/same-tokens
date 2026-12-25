@@ -1,0 +1,6 @@
+# One word of the sentences under the price.
+file: internal/table/price.go
+old: wrong on purpose and not tuned.
+new: wrong on purpose and hardly tuned.
+run: go test ./internal/table -run '^TestWordsUnderThePrice$'
+says: --- FAIL: TestWordsUnderThePrice

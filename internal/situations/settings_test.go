@@ -16,8 +16,12 @@ import (
 
 // llama.cpp can say it is ready before its log holds the settings.
 func TestAServerThatLogsItsSettingsLateCounts(t *testing.T) {
+	t.Parallel()
 	p, pids := fakePlan(t)
 	p.Command, p.Cuts = append(p.Command, "-lie", "late-log"), []int{8}
+	// Three questions: each more is one more server for the kills, and three still
+	// push each other out of the little memory.
+	p.Questions = p.Questions[:3]
 	got, err := Run(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)

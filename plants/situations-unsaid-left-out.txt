@@ -1,0 +1,6 @@
+# The head does not say what was not said, so a 0 passes for a number.
+file: internal/situations/head.go
+old: Unsaid: slices.Clone(p.Kind.Unsaid),
+new: Unsaid: nil,
+run: go test -run TestTheHonestEngineGivesARecordThatTheJudgeCounts ./internal/situations
+says: --- FAIL: TestTheHonestEngineGivesARecordThatTheJudgeCounts

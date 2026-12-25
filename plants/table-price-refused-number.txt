@@ -1,0 +1,13 @@
+# A refused price goes on to print its numbers.
+file: internal/table/price.go
+old:
+|printRefused(&out, "price of the safe path", paths.Code, paths.Refused)
+|	} else {
+
+new:
+|printRefused(&out, "price of the safe path", paths.Code, paths.Refused)
+|		printPaths(&out, paths)
+|	} else {
+
+run: go test ./internal/table -run '^TestRefusedPathsShowNoNumber$'
+says: --- FAIL: TestRefusedPathsShowNoNumber

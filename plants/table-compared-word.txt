@@ -1,0 +1,6 @@
+# One word of the sentence on what is compared.
+file: internal/table/engine.go
+old: scores for every new token.
+new: scores for every token.
+run: go test ./internal/table -run '^TestPathLine$'
+says: --- FAIL: TestPathLine

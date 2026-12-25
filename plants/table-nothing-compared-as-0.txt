@@ -1,0 +1,6 @@
+# A row with nothing compared reads as 0 changed.
+file: internal/table/engine.go
+old: seen := row.Compared > 0 && row.Asked > 0
+new: seen := true
+run: go test ./internal/table -run '^TestNothingCompared$'
+says: --- FAIL: TestNothingCompared

@@ -1,0 +1,56 @@
+# One engine is timed for both rounds of a pair.
+file: internal/situations/price.go
+old:
+|	for i := range rounds {
+|		rounds[i] = record.PriceRound{Fast: fastRound(i), Run: record.Run{Situation: record.Together}}
+|		run := &rounds[i].Run
+|		if failed > 0 {
+|			run.Problem = fmt.Sprintf("not run: round %d could not be measured", failed)
+|			continue
+|		}
+|		if i > 0 {
+|			before, err = load()
+|		}
+|		if err != nil {
+|			note(&run.Problem, err)
+|		} else {
+|			s.plan.Command = p.Command
+|			if rounds[i].Fast {
+|				s.plan.Command = slices.Concat(p.Command, []string{fastSwitch})
+|			}
+|			err := s.onServer(ctx, p.Memory, 0, func(r *running) *string {
+|				*run = r.round(ctx, p)
+|				run.Load = before
+|				return &run.Problem
+|
+new:
+|	for i := 0; i < len(rounds); i++ {
+|		rounds[i] = record.PriceRound{Fast: fastRound(i), Run: record.Run{Situation: record.Together}}
+|		run := &rounds[i].Run
+|		if failed > 0 {
+|			run.Problem = fmt.Sprintf("not run: round %d could not be measured", failed)
+|			continue
+|		}
+|		if i > 0 {
+|			before, err = load()
+|		}
+|		if err != nil {
+|			note(&run.Problem, err)
+|		} else {
+|			s.plan.Command = p.Command
+|			if rounds[i].Fast {
+|				s.plan.Command = slices.Concat(p.Command, []string{fastSwitch})
+|			}
+|			err := s.onServer(ctx, p.Memory, 0, func(r *running) *string {
+|				*run = r.round(ctx, p)
+|				run.Load = before
+|				// The second round of a pair on the engine of the first.
+|				if i%2 == 0 {
+|					i++
+|					rounds[i] = record.PriceRound{Fast: fastRound(i), Run: r.round(ctx, p)}
+|					rounds[i].Run.Load = before
+|				}
+|				return &run.Problem
+|
+run: go test -run TestThePriceTimesSixteenRoundsEachOnANewEngine ./internal/situations
+says: --- FAIL: TestThePriceTimesSixteenRoundsEachOnANewEngine

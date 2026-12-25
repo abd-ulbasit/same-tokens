@@ -1,0 +1,12 @@
+Processor: a made-up processor
+System: made/up
+Threads: 77
+Load before the first round: 0.11
+
+price of the safe path                  REFUSED
+    a made-up reason: measure the price again
+
+This is the price of one fixed order of the sums inside this engine, in plain Go.
+The fast path is wrong on purpose and not tuned.
+It does not say what the promise costs in a tuned engine.
+Reading the questions is in the time, and only written tokens are counted.

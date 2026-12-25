@@ -22,14 +22,16 @@ import (
 
 var seed = flag.Uint64("seed", 0, "seed of the random cuts and questions, 0 for a new one")
 
-// A test never starts two servers at once: two starts at the same moment can
-// make a free port look busy. So none of these tests is t.Parallel.
+// Tests that mostly wait run side by side: every server has a port of its own,
+// claimed until it is killed. Those that change killServer or askReady, or that
+// give a server little time, do not.
 
 func killRows(r record.Record) []judge.Row {
 	return slices.DeleteFunc(judge.Table(r), func(row judge.Row) bool { return row.Name != record.Killed })
 }
 
 func TestKillsOfTheHonestFakeCount(t *testing.T) {
+	t.Parallel()
 	s := *seed
 	if s == 0 {
 		s = rand.Uint64()
@@ -132,6 +134,7 @@ func endGhosts(logs string) {
 }
 
 func TestLiesAboutKills(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		lie            string
 		code           judge.Code
@@ -150,6 +153,8 @@ func TestLiesAboutKills(t *testing.T) {
 		{lie: "hangs-in-answer", code: judge.Stopped, check: gaveUpAtOnce},
 	} {
 		t.Run(c.lie, func(t *testing.T) {
+			// Side by side: each has its own servers and state.
+			t.Parallel()
 			p, pids := fakePlan(t)
 			p.Questions, p.Cuts = [][]int{{11}, {21, 22}}, []int{8, 16}
 			// Each of their kills waits: for the port, or for the fake's late end.
@@ -258,6 +263,7 @@ func TestANewServerThatDoesNotComeUpEndsTheKills(t *testing.T) {
 }
 
 func TestACancelDuringTheKillsLeavesNoServer(t *testing.T) {
+	t.Parallel()
 	p, pids := fakePlan(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

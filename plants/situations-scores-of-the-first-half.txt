@@ -1,0 +1,11 @@
+# The rest of a killed answer gets the scores of what arrived before the kill.
+file: internal/situations/kill.go
+old:
+|k.Rest = run.Answers[0]
+|
+new:
+|k.Rest = run.Answers[0]
+|		k.Rest.Scores = k.Scores
+|
+run: go test -run TestTheHonestEngineGivesARecordThatTheJudgeCounts ./internal/situations
+says: --- FAIL: TestTheHonestEngineGivesARecordThatTheJudgeCounts

@@ -1,0 +1,6 @@
+# A memory one block too small for the longest answer is let through.
+file: cmd/sametokens/checks.go
+old: (tokens-2)/engineBlock < blocks
+new: (tokens-2)/engineBlock <= blocks
+run: go test -run TestWhatTheEngineIsStartedWith ./cmd/sametokens
+says: --- FAIL: TestWhatTheEngineIsStartedWith

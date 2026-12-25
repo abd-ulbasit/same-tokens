@@ -62,3 +62,7 @@ func firstNumber(text string) (float64, error) {
 	}
 	return 0, fmt.Errorf("reading the load average from %q", text)
 }
+
+// Load is the machine's load average over the last minute. Price asks what it is
+// given, so that a test can say the machine is busy; the command gives this.
+func Load() (float64, error) { return load() }
