@@ -19,3 +19,4 @@ answers had at least one different token; the lists show the first few as `[ques
 | `milestone-2-speed.txt` | The speed of our own engine: the three runs that decided, three more on a fresh clone, and three that decide nothing. Those are in `milestone-2-runs/` |
 | `engine-speed/`, `engine-speed-starts.txt` | The six runs for speed as the engine wrote them, and the list of starts. Only `make engine-speed` adds to them |
 | `milestone-3-probes.txt` | Throwaway tries for the [design of milestone 3](../milestones/3.md): the map of the model, planted mistakes, the real model alone and together. **It gives the results away: fill in the [notebook](../NOTEBOOK.md) first** |
+| `milestone-4-probes.txt` | Throwaway tries for the [design of milestone 4](../milestones/4.md): choosing by chance against the library, the model of the hand-over, kills with processes and with Pods, wrong versions. **It gives the results away: fill in the [notebook](../NOTEBOOK.md) first** |

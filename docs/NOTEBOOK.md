@@ -56,3 +56,31 @@ Our own engine answers 32 questions of 64 tokens each, first alone, then togethe
 **What I did not know:**
 
 **Explained back:**
+
+## Milestone 4: kill it, before running it
+
+Two Pods answer questions. One of them is killed 100 times, each time in the middle of its answers, and the other Pod finishes them. Each
+answer has 64 tokens and is compared with the same question asked alone, without a kill. [The design](milestones/4.md) can be read before. Do not open
+[the evidence](evidence/README.md) or the file for the builders before this is filled in.
+
+| Run | Temperature | Finished answers I expect to change, out of 100 | Will fingerprints differ? | Why |
+|---|---|---|---|---|
+| as designed | 0 | | | |
+| as designed | 0.8, with a seed | | | |
+| positions start again after the hand-over | 0 | | | |
+| positions start again after the hand-over | 0.8, with a seed | | | |
+| fast path that breaks rule 1 | 0 | | | |
+
+| What will the reader notice at the moment of the kill, and for how long? | Why |
+|---|---|
+| | |
+
+| What could the 100th kill show that the first one did not? | Why |
+|---|---|
+| | |
+
+**After:**
+
+**What I did not know:**
+
+**Explained back:**

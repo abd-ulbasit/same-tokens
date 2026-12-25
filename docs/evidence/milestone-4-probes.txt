@@ -1,0 +1,160 @@
+OWNER: write your prediction for milestone 4 into docs/NOTEBOOK.md before you read this.
+
+Throwaway tries for the design of milestone 4, 2026-12-25, M1 Pro (8 processors, 16 GB), Go 1.26.2. Not results.
+Other programs were running all the time: the 1-minute load is written at each part. Engine and router were a throwaway version of the
+design, on the code of commit f28300e.
+
+1. LINES, tests not counted: every package of ours that "go list -deps ./cmd/engine" names
+commit   lines
+4ade963  2013   e91194e  2519   f28300e  2959
+the throwaway version  3016: wire 89, serve 157, answer 86, schedule 365, engine 495, memory 393, sums 303, report 332, cmd/engine 796
+in it: package weights (355 lines) is gone, 16 lines more in engine take its place. A question is checked in one place, not two
+the router, "go list -deps ./cmd/router": 335: rescue 201, cmd/router 45, wire 89
+Load refuses every file but the one with the known sha256. The tests of schedule pass. In cmd/engine three tests fail: they look for other
+words in an error, or break the model file on purpose. The tests of loading were taken out and not replaced
+
+2. CHOOSING BY CHANCE (load 8)
+first 53 bits of SHA-256 over seed and position, 8 bytes each, lowest first. Go and Python's hashlib give the same:
+seed 0 position 0            0.83443367294879156
+seed 7 position 80           0.20932151192679427
+seed 1 position 81           0.5149386295823285
+seed 123456789 position 8191 0.87294336255540461
+the largest random number there is, times a sum: 0 of 20,000,000 sums gave a product that is not below the sum
+one choice among 49,152 scores: 0.56 ms
+temperature 5e-324, 1e-300, 1e-9: the best token. 1e9 and 1.7e308: some token, no error
+200,000 choices of 8 scores: chi squared 6.46 with 6 degrees of freedom (95% are below 12.6)
+real model, 16 reference questions, 64 tokens, temperature 0.8, seed 1: the library (PyTorch with Transformers, 32-bit) with the same
+formula written in Python gives 1024 of 1024 tokens of the throwaway engine. 451 of them are not the best token. The random number came as
+near as 1.2e-7 to the border of another token
+
+3. THE MODEL OF THE HAND-OVER (quint 0.35.0, TLC from Apalache 0.62.4, Java 27, Node 24; load 8 to 17)
+130 lines, answers of 3 tokens, 3 tries, 5 planted mistakes: all caught, the interesting case is reached. 33 to 48 s for all seven checks
+states: 51163 at first. 7847 when only a silent engine can be left behind. 23578 when an engine can be left with tokens on the way.
+15418 when an engine that was given up has at most one token on the way: this one is used
+map of it as text: 15418 states, 27937 steps, 1.2 MB, 0.18 MB packed
+
+4. EVERY STORY AGAINST THE THROWAWAY ROUTER, over real HTTP, with an engine played by the test
+27937 stories, 0 failures, 7.6 s on two threads. Over TCP the machine ran out of ports after about 8,000: a unix socket has none to run out of
+Found on the way, a mistake in the throwaway router: an engine that froze before its first token counted as "nobody there", and used up
+the time that is meant for finding an engine. The other engine was never asked. So the engine now says at once that it took the question
+planted mistake                                     stories
+asks before it remembers the last token             caught
+asks for the whole length again                     caught
+passes on what came of a token that was cut off     caught
+never leaves a silent engine                        caught
+remembers a token twice                             caught
+gives up after two engines instead of three         caught
+does not look at the position of a token            not seen: the engine of the test never lies
+
+5. KILLS WITH PROCESSES, tiny model (load 8 to 26). Two engines, a router, four answers at once, one engine killed with signal 9
+                                    kills  temperature 0: same tokens  0.8: same tokens    fingerprints
+right                               100    100 of 100                  100 of 100          all the same
+positions counted again             100    100 of 100                  3 of 100            as the tokens
+fast path that breaks rule 1        30     30 of 30                    30 of 30            4 of 60 answers have all the same
+the 3 of 100 had been finished before the kill
+22, 15 and 6 answers were finished before the kill: this engine writes 11,000 to 13,000 tokens a second, and a kill takes about 2 ms
+with a gate between router and engine that lets N tokens of each answer through, and then up to 39 bytes of the next one:
+179 kills, N from 1 to 179: 358 answers were written by both engines, two for each kill, none came too late, all the same. 25 s.
+The same with each of the two wrong versions, 21 s each: caught
+an engine that breaks rule 4 beside one that does not: the router does not let it carry on, and the answers stop short, after 60 s
+
+6. KILLS WITH PROCESSES, the real model, one thread for each engine (load 14 to 17)
+32 answers alone, 16 at temperature 0 and 16 at 0.8: 100 s, 20.4 tokens a second. The library's tokens at temperature 0: 16 of 16
+12 kills in 143 s: all 48 answers have the tokens and fingerprints of alone. The other engine's own count of tokens read and written is
+exactly what the marks in the lines say, 12 of 12. A new engine is ready after 0.7 s. The reader waits 2.6 s at the hand-over (middle), 4.4 at most
+
+7. PODS, kind 0.33.0, Kubernetes 1.37.0, one node in Colima (4 processors, 6 GiB), two threads for each engine (load 10 to 24)
+kubectl delete pod --grace-period=0 --force: the program gets signal 15 at once and is still alive 1.9 s later. Not a kill without a grace period
+kill -9 from the node, with the process number from crictl inspect: phase Failed, exit code 137, reason Error
+the model is a folder of the Mac, seen through the node, 269 MB: nothing is copied. An engine takes at most 808 MB
+32 answers alone: 91 s, 22.6 tokens a second
+12 kills in 172 s, 14.4 s each: all 48 answers have the tokens and fingerprints of alone, the other engine's counts are right 12 of 12.
+A new Pod answers after 4.3 s (middle), 6.8 at most. The reader waits 1.6 s at the hand-over (middle), 3.1 at most
+The Pods (linux/arm64) and the processes of part 6 (darwin/arm64) gave the same: 0 of 2048 fingerprints differ
+In parts 5 to 7 the four questions were sent 0.2 to 3 ms apart, and sometimes reached the router in another order
+
+8. GITHUB'S MACHINES, from the log of run 51666129593 of "make engine", Intel Xeon 6975P-C
+question 16 (80 tokens to read, 64 to write): 9.92 s on one thread, 3.75 s in pieces of 7 on four. Question 8: 7.63 and 2.66 s
+
+SECOND ROUND, after the review of the design, the same day. Load 84 to 150: other programs used the machine heavily, so times are too long
+
+9. THE CUTS, done in the throwaway version and counted as in part 1
+                                                                             lines
+throwaway version of part 1                                                  3016
+no layer values in run files (cmd/engine, report.Ask, schedule.Request)      2866
+empty lines from the goroutine that calculates (and 3 lines in the router)   2896
+the run file is made under its own name, before the run                      2855
+no line number for a file that is not JSON                                   2835: 165 below 3000
+cmd/engine 621, answer 86, engine 495, memory 393, report 305, schedule 356, serve 187, sums 303, wire 89
+without the first of these cuts it would be 2985
+go test: answer, sums, engine and schedule pass, after the tests of Watch in schedule (and pieces_test.go) were taken out. cmd/engine, report and verdict were not made to
+compile with their tests: they name what is gone. An -out that is there already, an unknown folder and a cut-off ask file: exit code 2, and no file left behind
+layer values as a Go test, question 16, real model: 486 rows, all within 0.00002, in one step on 1 thread and in steps of 7 on 4 threads,
+the same bits both ways. 34.2 s and 17.7 s. With 0.000001 for 0.00001 in the model's sizes: stops at position 79, layer 0, "normalize 1"
+
+10. MANY QUESTIONS AT ONCE, nobody killed. Two engines, tiny model, 8 at once, 64 rows a step, 120 questions of 200 tokens at 0.8, one run each
+silence  without empty lines             with one every tenth of it
+60 s     120 complete,   0 moves         120 complete, 0 moves
+1 s      103 complete, 131 moves         120 complete, 0 moves
+0.4 s     47 complete, 261 moves         120 complete, 0 moves
+0.2 s     34 complete, 284 moves         120 complete, 0 moves
+longest wait for a first token when all were complete: 3.3 to 4.4 s
+a test with a goroutine that hangs: no more empty lines. 20 of 20 runs with the race detector. When the HTTP goroutine makes the lines itself, it fails
+the map of part 3 was made again: 27937 stories pass through the changed router
+our own program of part 6 asked an engine directly, took the first empty line for the end, and stopped. It has to skip them
+
+11. WHAT THE VICTIM SAYS RIGHT BEFORE THE KILL (requests that are not finished, from /state)
+gate, tiny model, 64 tokens, 126 kills: none 103 times, one 15 times, two 8 times. All 504 answers as alone
+4 kills with the start of everything: 1.6 s
+the wrong versions, 180 tokens, 20 kills each, 6 s each. Of the two answers that the plan gave the victim:
+positions counted again: other tokens in 0 of 20 at temperature 0, in 15 of 20 at 0.8. Fast path: no other token, other fingerprints in 35 of 40
+real model, processes, one thread each, 6 kills (load 120 to 155): both answers unfinished 6 of 6 times. All 24 answers as alone. A direct reader got 21 empty lines.
+On this load it wrote 4.6 tokens a second, a kill took 54 ms (middle), 136 at most, and the reader waited 16 s (middle), 25 at most
+
+12. TAKING OUT A REQUEST AT ANY MOMENT, tiny model, 400 random lines, blocks of 4 positions, 7 blocks, 3 at once, 3 rows a step
+789 taken out, 342 of them while they filled a block, 11 times the very block that another needed next. 93 pushed out
+the 2411 others: all tokens and fingerprints as alone. All blocks free at the end, the books right after each one
+planted, all three caught: blocks not given back; the number of running requests not lowered; a half full block keeps its label
+
+13. e^x ON THE OTHER TYPE OF PROCESSOR, for information. Every seventh 32-bit number from -104 to 0: 160,132,535, Go's math.Exp
+rounded to 32 bits: the same on arm64 and on amd64 (a Linux container through Rosetta). As 64-bit numbers: not the same
+
+THIRD ROUND, the same day: layer values stay in the run files, the router has no timer for silence, the engine sends no empty lines and takes no request out.
+So the first cut of part 9 and the empty lines of part 10 are not in the design, and part 12 is about code that is gone
+
+14. LINES: 2931, 69 below 3000. cmd/engine 755, answer 86, engine 495, memory 393, report 313, schedule 350, serve 148, sums 303, wire 88
+go test: answer, sums, engine and schedule pass. In report 8 cases of damaged files fail for their words: refused as before, without the line number.
+cmd/engine was not made to compile with its tests
+a run file of 608 bytes cut off after every byte: always refused, and it never ends with "}" and a new line. The nine committed runs do.
+scripts/engine-speed.sh, changed in a copy, looks for that instead of for ".tmp-" files: its test, part "folder", passes: named at once, nothing runs
+
+15. THE SAME RUNS AGAIN (load 90 to 190)
+27937 stories pass, 28 s. 2247 of them end with leaving a living engine: in turns a connection that ends inside a line, and a line with a wrong position
+120 questions of part 10, three times: 120 complete each time, 0 moves, longest wait for a first token 3.1 to 3.6 s
+gate, tiny model, 180 tokens, 179 kills in 43 s: all 716 answers as alone. Unfinished in the victim right before: none 49 times, one 79, two 51
+the wrong versions, 20 kills each, 5 and 4 s. Positions counted again: other tokens in 0 of 20 at temperature 0, 18 of 20 at 0.8.
+Fast path: no other token, other fingerprints in 38 of 40
+planted in the router, each caught by the stories: the length does not fall; gives up after two; remembers twice; passes on what was cut off;
+remembers a token and does not pass it on; does not look at the position (not seen in part 4, because no story had a wrong line)
+readers who leave after one token, tiny model: the 30 others got their answers of alone, and every question was finished. Then 100 questions at once
+whose readers all leave: 36 refused with 503, the other 64 finished, 4.1 s. Once with the race detector too, 200 one after the other: 327 s in all
+
+16. KEEP-ALIVE of the router's connections: idle 15 s, then every 5 s, 3 times
+read back from the socket on macOS: 15, 5, 3. With keep-alive off, or a client that does not use the dialer, the test fails
+Linux containers (load falling to 27), an engine that writes one token and is then silent. Frozen with "docker pause": still waited for after 75 s.
+Its network cut: "connection timed out" about 30 s later, and the router asked the next engine
+
+17. PODS AGAIN, as in part 7, with keep-alive and without a timer (load 11 to 20, the lock taken)
+6 kills in 80 s: all 24 answers as alone, the other engine's counts right 6 of 6, both answers unfinished in the victim right before the kill 6 of 6
+the reader waited 2.0 s (middle), 2.5 at most. A new Pod answered after 4.0 s (middle)
+
+18. LAST CHANGES: the progress lines are gone, the router waits at most a minute for the status (load 26 to 39)
+everything in: 2918 lines, 82 below 3000. cmd/engine 742, answer 86, engine 495, memory 393, report 313, schedule 350, serve 148, sums 303, wire 88
+only the five cuts, nothing new: 2543. cmd/engine 663, answer 38, engine 495, memory 393, report 313, schedule 338, sums 303
+the router: rescue 213, cmd/router 44
+an engine that takes the connection and says nothing, beside a healthy one, limit 0.2 s for the test: the healthy one is asked and all tokens
+arrive, although its first one comes 0.6 s after its status. Alone: 502 after three tries. Without the limit the test fails. 27937 stories pass
+the longest step, real model, 8 questions of 48 tokens at once, 128 rows a step: 12.1 s on one thread, 7.2 s on two
+
+Not tried: the wrong versions with the real model, a kill on GitHub's machines, more than one kill for one answer with real processes, a machine that is gone before it
+has confirmed the question.
