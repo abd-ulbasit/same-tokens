@@ -12,7 +12,10 @@ import (
 // nothing when r holds something that would not read back.
 func WriteRun(w io.Writer, r Run) error {
 	text, err := encodeRun(r)
-	if err := write(w, text, err); err != nil {
+	if err == nil {
+		_, err = w.Write(text)
+	}
+	if err != nil {
 		return fmt.Errorf("writing the run file: %w", err)
 	}
 	return nil
@@ -31,7 +34,10 @@ func ReadRun(rd io.Reader) (Run, error) {
 // WriteAsk writes a, one question and one watched place per line.
 func WriteAsk(w io.Writer, a Ask) error {
 	text, err := encode(a, nil)
-	if err := write(w, text, err); err != nil {
+	if err == nil {
+		_, err = w.Write(text)
+	}
+	if err != nil {
 		return fmt.Errorf("writing the ask file: %w", err)
 	}
 	return nil
@@ -47,33 +53,22 @@ func ReadAsk(rd io.Reader) (Ask, error) {
 	return a, nil
 }
 
-func write(w io.Writer, text []byte, err error) error {
-	if err != nil {
-		return err
-	}
-	_, err = w.Write(text)
-	return err
-}
-
 // A new line starts before each key of a run or an ask that holds more than one
 // value, and before each entry of their lists. No text in a file can match: the
 // checks allow no quote, comma or bracket in one.
-var lines = strings.NewReplacer(
-	`,"threads":`, ",\n"+`"threads":`,
-	`,"largest_step":`, ",\n"+`"largest_step":`,
-	`,"load":`, ",\n"+`"load":`,
-	`,"answers":`, ",\n"+`"answers":`,
-	`,"values":`, ",\n"+`"values":`,
-	`,"questions":`, ",\n"+`"questions":`,
-	`,"watch":`, ",\n"+`"watch":`,
-	`,"arrives":`, ",\n"+`"arrives":`,
-	`,"broken":`, ",\n"+`"broken":`,
-	`,"together":`, ",\n"+`"together":`,
-	`,"blocks":`, ",\n"+`"blocks":`,
-	`,"counted":`, ",\n"+`"counted":`,
-	`[{`, "[\n{", `},{`, "},\n{", // answers, values, places
-	`[[`, "[\n[", `],[`, "],\n[", // questions
-)
+var lines = newLines("threads", "largest_step", "load", "answers", "values", "questions", "watch", "arrives",
+	"broken", "together", "blocks", "counted")
+
+func newLines(keys ...string) *strings.Replacer {
+	pairs := []string{
+		`[{`, "[\n{", `},{`, "},\n{", // answers, values, places
+		`[[`, "[\n[", `],[`, "],\n[", // questions
+	}
+	for _, key := range keys {
+		pairs = append(pairs, `,"`+key+`":`, ",\n"+`"`+key+`":`)
+	}
+	return strings.NewReplacer(pairs...)
+}
 
 // encode gives the one text a file has. bad is what the check of file found.
 func encode(file any, bad error) ([]byte, error) {

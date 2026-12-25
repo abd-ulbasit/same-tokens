@@ -1,8 +1,8 @@
 # Everybody joins the line at once.
 file: cmd/engine/answering.go
 old:
-|	return ask.Arrives[i]
+|			if arrives[i] != step {
 new:
-|	return 0 * ask.Arrives[i]
+|			if 0*arrives[i] != step {
 run: go test ./cmd/engine -run '^TestLateArrivals$'
 says: --- FAIL: TestLateArrivals

@@ -70,7 +70,7 @@ func run(args []string, errs io.Writer) int {
 }
 
 func parseOptions(args []string) (options, error) {
-	o := options{load: func() (float64, error) { return loadAverage(thisSystem) }}
+	o := options{load: loadAverage}
 	flags := flag.NewFlagSet("engine", flag.ContinueOnError)
 	flags.SetOutput(io.Discard) // errors and the usage are printed in one place
 	flags.StringVar(&o.model, "model", "", "")
@@ -90,16 +90,6 @@ func parseOptions(args []string) (options, error) {
 	if flags.NArg() > 0 {
 		return o, fmt.Errorf("%w: %q is not a flag", errUsage, flags.Arg(0))
 	}
-	for _, needed := range []struct {
-		name, value string
-		served      bool // needed with -serve too
-	}{
-		{"-model", o.model, true}, {"-sizes", o.sizeName, true}, {"-ask", o.ask, false}, {"-out", o.out, false},
-	} {
-		if needed.value == "" && (needed.served || o.serve == "") {
-			return o, fmt.Errorf("%w: %s is needed", errUsage, needed.name)
-		}
-	}
 	switch o.sizeName {
 	case "smollm2":
 		o.sizes = engine.SmolLM2
@@ -108,49 +98,37 @@ func parseOptions(args []string) (options, error) {
 	default:
 		return o, fmt.Errorf("%w: -sizes is %q, want smollm2 or tiny", errUsage, o.sizeName)
 	}
-	if o.threads < 1 {
-		return o, fmt.Errorf("%w: -threads is %d, want 1 or more", errUsage, o.threads)
-	}
+	return o, check(o)
+}
+
+// check refuses numbers that cannot be, and flags that do not go together.
+func check(o options) error {
+	serving, most := o.serve != "", runtime.GOMAXPROCS(0)
+	switch {
+	case o.model == "":
+		return fmt.Errorf("%w: -model is needed", errUsage)
+	case !serving && (o.ask == "" || o.out == ""):
+		return fmt.Errorf("%w: -ask and -out are needed, or -serve", errUsage)
+	case serving && (o.ask != "" || o.out != ""):
+		return fmt.Errorf("%w: -serve goes without -ask and -out", errUsage)
+	case o.threads < 1:
+		return fmt.Errorf("%w: -threads is %d, want 1 or more", errUsage, o.threads)
 	// More threads than processors take turns, and the file would still say that
 	// all of them worked.
-	if most := runtime.GOMAXPROCS(0); o.threads > most {
-		return o, fmt.Errorf("%w: -threads is %d, GOMAXPROCS is %d", errUsage, o.threads, most)
-	}
-	if o.piece < 0 {
-		return o, fmt.Errorf("%w: -piece is %d, want 0 or more", errUsage, o.piece)
-	}
-	if err := checkTogether(o); err != nil {
-		return o, err
-	}
-	return o, checkServe(o)
-}
-
-// checkTogether wants both numbers or neither: how many run at once says nothing
-// without how much memory they share.
-func checkTogether(o options) error {
-	switch {
-	case o.together < 0:
-		return fmt.Errorf("%w: -together is %d, want 0 or more", errUsage, o.together)
-	case o.blocks < 0:
-		return fmt.Errorf("%w: -blocks is %d, want 0 or more", errUsage, o.blocks)
+	case o.threads > most:
+		return fmt.Errorf("%w: -threads is %d, GOMAXPROCS is %d", errUsage, o.threads, most)
+	case o.piece < 0:
+		return fmt.Errorf("%w: -piece is %d, want 0 or more", errUsage, o.piece)
+	case o.together < 0 || o.blocks < 0:
+		return fmt.Errorf("%w: -together is %d and -blocks is %d, want 0 or more", errUsage, o.together, o.blocks)
+	// How many run at once says nothing without how much memory they share.
 	case (o.together == 0) != (o.blocks == 0):
 		return fmt.Errorf("%w: -together is %d and -blocks is %d, want both or neither", errUsage, o.together, o.blocks)
-	}
-	return nil
-}
-
-// checkServe holds what goes with -serve against what does not. It needs numbers
-// that checkTogether has passed.
-func checkServe(o options) error {
-	switch {
-	// An ask file has no temperature, and at 0 the switch does nothing.
-	case o.serve == "" && o.breakRule4:
-		return fmt.Errorf("%w: -break-rule-4 goes only with -serve", errUsage)
-	case o.serve == "":
-	case o.ask != "" || o.out != "":
-		return fmt.Errorf("%w: -serve goes without -ask and -out", errUsage)
-	case o.together == 0:
+	case serving && o.together == 0:
 		return fmt.Errorf("%w: -serve needs -together and -blocks", errUsage)
+	// An ask file has no temperature, and at 0 the switch does nothing.
+	case !serving && o.breakRule4:
+		return fmt.Errorf("%w: -break-rule-4 goes only with -serve", errUsage)
 	// So that a version that must fail is wrong in one way, and can say which.
 	case o.breakRule1 && o.breakRule4:
 		return fmt.Errorf("%w: -break-rule-1 and -break-rule-4: one rule at a time", errUsage)

@@ -95,10 +95,13 @@ func (a *answering) eachAlone() error {
 func (a *answering) together() error {
 	line := a.line(a.o.together, a.o.blocks)
 	a.run.Together, a.run.Blocks = a.o.together, a.o.blocks
-	waiting := len(a.ask.Questions)
+	waiting, arrives := len(a.ask.Questions), a.ask.Arrives
+	if len(arrives) == 0 {
+		arrives = make([]int, waiting) // everybody is there from the start
+	}
 	for step := 0; waiting > 0 || line.Len() > 0; step++ {
 		for i := range a.ask.Questions {
-			if arrives(a.ask, i) != step {
+			if arrives[i] != step {
 				continue
 			}
 			a.sent[i] = now()
@@ -116,15 +119,6 @@ func (a *answering) together() error {
 		}
 	}
 	return nil
-}
-
-// arrives is the step before which question i joins the line. An ask without
-// Arrives has everybody there from the start.
-func arrives(ask report.Ask, i int) int {
-	if len(ask.Arrives) == 0 {
-		return 0
-	}
-	return ask.Arrives[i]
 }
 
 // send puts question i at the end of the line. Its clock is running by then.

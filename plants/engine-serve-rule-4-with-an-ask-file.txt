@@ -1,6 +1,6 @@
 # A switch that does nothing there is taken.
 file: cmd/engine/main.go
-old: case o.serve == "" && o.breakRule4:
-new: case o.serve == "" && o.breakRule4 && o.piece > 0:
+old: case !serving && o.breakRule4:
+new: case !serving && o.breakRule4 && o.piece > 0:
 run: go test ./cmd/engine -run '^TestWrongUsageOfServe$'
 says: --- FAIL: TestWrongUsageOfServe
