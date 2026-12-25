@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/abd-ulbasit/same-tokens/internal/llama"
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 	"github.com/abd-ulbasit/same-tokens/internal/server"
 )
@@ -21,7 +21,7 @@ var errEnded = errors.New("the server ended")
 // running is one started server.
 type running struct {
 	process *server.Process // nil when it could not be started
-	client  llama.Client
+	client  client.Client
 	done    <-chan struct{} // closed when the server has ended
 	info    record.Server   // what goes into the head
 	// failed says why the server never became ready, or nil. Nothing is asked
@@ -43,7 +43,7 @@ func (p Plan) start(ctx context.Context, memory, limit int, log string) *running
 		r.failed = err
 		return r
 	}
-	r.process, r.done, r.client = process, process.Done(), llama.Client{Port: process.Port}
+	r.process, r.done, r.client = process, process.Done(), p.Kind.New(process.Port)
 	// One limit for all of starting: until ready, and until the log is complete.
 	starting, cancel := r.within(ctx, p.StartLimit)
 	defer cancel()
@@ -63,7 +63,7 @@ func (r *running) gone() bool {
 var killServer = (*server.Process).Kill
 
 // askReady is a variable so that a test can make a look fail.
-var askReady = llama.Client.Ready
+var askReady = client.Client.Ready
 
 // ready asks until the server answers that it is ready. There is nothing else
 // to wait on than its answer.
@@ -100,9 +100,11 @@ func (r *running) describe(ctx, starting context.Context, log string, limit time
 	return errors.Join(err, logErr)
 }
 
-// settings reads the log until it holds the line that comes after the settings.
-// There is nothing else to wait on than the file. When the line does not come,
-// nothing that was read is kept: it could be a part of the settings.
+// settings asks the client for the server's settings, again and again until it
+// says that they are complete: there is nothing else to wait on. When they never
+// are, nothing that was read is kept: it could be a part of them. Only
+// llama.cpp's client answers "not complete", while its log lacks the line that
+// comes after the settings, so the error names that line.
 func (r *running) settings(starting context.Context, log string) (record.Server, error) {
 	again := time.NewTicker(20 * time.Millisecond)
 	defer again.Stop()
@@ -110,7 +112,7 @@ func (r *running) settings(starting context.Context, log string) (record.Server,
 		// Asked before the log is read: a server that has ended writes no more, so
 		// a reading that began after that is the last one worth making.
 		over := starting.Err() != nil
-		info, complete, err := readLog(log)
+		info, complete, err := r.readSettings(starting, log)
 		if err != nil || complete {
 			return info, err
 		}
@@ -125,13 +127,13 @@ func (r *running) settings(starting context.Context, log string) (record.Server,
 	}
 }
 
-func readLog(path string) (record.Server, bool, error) {
+func (r *running) readSettings(ctx context.Context, path string) (record.Server, bool, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return record.Server{}, false, err
 	}
 	defer file.Close()
-	return llama.ReadLog(file)
+	return r.client.Settings(ctx, file)
 }
 
 // within gives a context that ends after limit, or as soon as the server has
@@ -182,7 +184,7 @@ func (r *running) stop() error {
 	}
 	end, err := killServer(r.process)
 	if err == nil && !end.PortClosed {
-		err = notClosed(r.client.Port, end.Open)
+		err = notClosed(r.process.Port, end.Open)
 	}
 	return err
 }

@@ -68,8 +68,16 @@ var (
 	negative = regexp.MustCompile(`"(\w+)":-`) // a number on its own, not in a list
 )
 
-// encode gives the one text a file has.
+// encode gives the one text a file has, when it may be a file at all.
 func encode(file any, head Head) ([]byte, error) {
+	if name := newField(file); name != "" {
+		return nil, fmt.Errorf("the file has %s, a field that no file may have yet: the judge has no rules for it", name)
+	}
+	return layout(file, head)
+}
+
+// layout is the text of a file, whichever fields it has.
+func layout(file any, head Head) ([]byte, error) {
 	if head.Format != format {
 		return nil, fmt.Errorf("Format is %d, want %d", head.Format, format)
 	}

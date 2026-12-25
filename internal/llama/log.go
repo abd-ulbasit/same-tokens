@@ -2,6 +2,7 @@ package llama
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
@@ -61,6 +63,12 @@ func ReadLog(log io.Reader) (server record.Server, complete bool, err error) {
 	}
 }
 
+// Settings is ReadLog: llama.cpp says its settings only in its log, so there is
+// nothing to ask it and ctx is not used.
+func (c Client) Settings(_ context.Context, log io.Reader) (record.Server, bool, error) {
+	return ReadLog(log)
+}
+
 // note keeps the setting a line holds, if any, and refuses a second value.
 func note(found map[string]string, line string) error {
 	for _, setting := range settings {
@@ -74,7 +82,7 @@ func note(found map[string]string, line string) error {
 			value = value[strings.LastIndexAny(value, `/\`)+1:]
 		}
 		if old, seen := found[setting.name]; seen && old != value {
-			return fmt.Errorf("%s is there twice, as %s and as %s", setting.name, short([]byte(old)), short([]byte(value)))
+			return fmt.Errorf("%s is there twice, as %s and as %s", setting.name, client.Short([]byte(old)), client.Short([]byte(value)))
 		}
 		found[setting.name] = value
 	}
@@ -90,7 +98,7 @@ func serverOf(found map[string]string) (record.Server, error) {
 		}
 		number, err := strconv.Atoi(value)
 		if err != nil || number < 1 {
-			return record.Server{}, fmt.Errorf("reading the server's log: %s is %s, want 1 or more", name, short([]byte(value)))
+			return record.Server{}, fmt.Errorf("reading the server's log: %s is %s, want 1 or more", name, client.Short([]byte(value)))
 		}
 		*into = number
 	}
@@ -98,7 +106,7 @@ func serverOf(found map[string]string) (record.Server, error) {
 	case value == "true":
 		server.SharedMemory = true
 	case seen && value != "false":
-		return record.Server{}, fmt.Errorf("reading the server's log: kv_unified is %s, want true or false", short([]byte(value)))
+		return record.Server{}, fmt.Errorf("reading the server's log: kv_unified is %s, want true or false", client.Short([]byte(value)))
 	}
 	return server, nil
 }

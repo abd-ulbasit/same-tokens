@@ -38,6 +38,12 @@ type Head struct {
 	Questions         int      // how many
 	Length            int      // tokens per answer
 	Servers           []Server // one per start, in order
+
+	// The fields below, here and in the types after this one, are for servers
+	// other than llama.cpp. Each is left out of the file when empty, so that a
+	// file from before them keeps its bytes. See closed.go.
+	Speaks string   `json:",omitempty"` // which kind of server, "" is llama.cpp
+	Unsaid []string `json:",omitempty"` // the numbers this kind never says: 0 or false there means nothing
 }
 
 type Server struct {
@@ -49,11 +55,18 @@ type Server struct {
 	LargestStep  int    // n_ubatch, from the log
 	SharedMemory bool   // kv_unified, from the log
 	Streams      int    // from the log, 1 with -kvu
+	Broken       string `json:",omitempty"` // the rule the server says it breaks on purpose
 }
 
 type Counters struct {
 	Start                                              string
 	Calls, Read, Cached, Written, Pushed, Lost, Drafts int64
+	Counted                                            *Counted `json:",omitempty"` // nil when the server does not count them
+}
+
+// Counted is what a server that counts every row of its sums says about them.
+type Counted struct {
+	Asked, Rows int64 // questions taken and rows calculated since it started
 }
 
 type Answer struct {
@@ -61,6 +74,9 @@ type Answer struct {
 	Sent     []int // every token sent: the question, and the first part when there is one
 	Tokens   []int // only the new ones: Length, or Length - Cut after a first part
 	Cached   int   // the server's cached count for this answer
+
+	Scores []string `json:",omitempty"` // one fingerprint of the scores for each new token
+	Start  string   `json:",omitempty"` // the start mark in the answer's lines
 }
 
 type Run struct {
@@ -85,6 +101,9 @@ type Kill struct {
 	Before, After Counters // of the second server, around Rest
 	Rest          Answer   // Sent = question + Received[:Cut]
 	Problem       string
+
+	Scores []string `json:",omitempty"` // fingerprints of Received
+	Marked string   `json:",omitempty"` // the start mark in the lines of Received
 }
 
 type Record struct {

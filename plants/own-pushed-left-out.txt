@@ -1,0 +1,6 @@
+# A push-out in "alone" or "together" would go unseen.
+file: internal/own/own.go
+old: Pushed: int64(s.Pushed),
+new: Pushed: 0,
+run: go test -run TestEveryCounterFromItsOwnNumber ./internal/own
+says: --- FAIL: TestEveryCounterFromItsOwnNumber

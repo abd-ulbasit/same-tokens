@@ -1,0 +1,6 @@
+# What a second server answered is looked at too.
+file: internal/record/closed.go
+old: return inAnswer(k.Rest)
+new: return ""
+run: go test ./internal/record
+says: --- FAIL: TestNewFieldsAreClosed

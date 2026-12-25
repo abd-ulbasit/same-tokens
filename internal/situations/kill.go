@@ -10,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/abd-ulbasit/same-tokens/internal/llama"
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
@@ -88,11 +88,11 @@ func (s *session) firstHalf(ctx context.Context, r *running, k *record.Kill) (gi
 		k.Signal, k.PortClosed = end.Signal, end.PortClosed
 		// This look is the one that counts, and a later one may find no fault.
 		if err == nil && !end.PortClosed {
-			note(&k.Problem, notClosed(r.client.Port, end.Open))
+			note(&k.Problem, notClosed(r.process.Port, end.Open))
 		}
 	}
 	counted := 0 // the server's last count, the final event's included
-	err := r.client.Stream(ctx, s.plan.Questions[k.Question-1], s.plan.Length, func(e llama.Event) {
+	err := r.client.Stream(ctx, s.plan.Questions[k.Question-1], s.plan.Length, func(e client.Event) {
 		heard(k, e)
 		counted = e.Count
 		if len(k.Received) >= k.Cut {
@@ -117,9 +117,10 @@ func (s *session) firstHalf(ctx context.Context, r *running, k *record.Kill) (gi
 	return giveUp
 }
 
-// heard writes down one event. Counts has one entry for each event before the
-// final one; the final one counts the whole answer, not a token that arrived.
-func heard(k *record.Kill, e llama.Event) {
+// heard writes down one event. Every token that came with it arrived. Counts has
+// one entry for each event before the final one: the final event ends the whole
+// answer, whether or not it holds a token, and a kill after it does not count.
+func heard(k *record.Kill, e client.Event) {
 	k.Received = append(k.Received, e.Tokens...)
 	k.Cached = max(k.Cached, e.Cached)
 	if e.Final {

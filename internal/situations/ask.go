@@ -21,11 +21,11 @@ type question struct {
 func (r *running) askOne(ctx context.Context, q question, limit time.Duration) (record.Answer, error) {
 	ctx, cancel := r.within(ctx, limit)
 	defer cancel()
-	tokens, cached, err := r.client.Ask(ctx, q.send, q.length)
+	answer, err := r.client.Ask(ctx, q.send, q.length)
 	if err != nil {
 		return record.Answer{}, fmt.Errorf("question %d: %w", q.number, r.why(ctx, err))
 	}
-	return record.Answer{Question: q.number, Sent: q.send, Tokens: tokens, Cached: cached}, nil
+	return record.Answer{Question: q.number, Sent: q.send, Tokens: answer.Tokens, Cached: answer.Cached}, nil
 }
 
 // askAll asks the questions in order and keeps atOnce of them in progress as

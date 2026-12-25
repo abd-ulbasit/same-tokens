@@ -1,0 +1,6 @@
+# A file with a field the judge has no rules for would be judged as if it were not there.
+file: internal/record/file.go
+old: if name := newField(file); name != "" {
+new: if name := newField(file); name == "?" {
+run: go test ./internal/record
+says: --- FAIL: TestNewFieldsAreClosed

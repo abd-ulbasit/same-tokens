@@ -25,6 +25,10 @@ func TestReadRefuses(t *testing.T) {
 	for _, c := range []struct{ name, old, new, want string }{
 		{"unknown field", `"Cuts"`, `"Extra":1,"Cuts"`, `line 10: found "\"Extra\":1,\"Cuts\"`},
 		{"unknown field in an answer", `"Cached":3}`, `"Cached":3,"Extra":1}`, `\"Extra\":1}`},
+		{"an empty new field", `"Cuts"`, `"Speaks":"","Cuts"`, `\"Speaks\":\"\"`},
+		{"an empty list of a new field", `"Cuts"`, `"Unsaid":[],"Cuts"`, `\"Unsaid\":[]`},
+		{"a new field that is null", `"Drafts":7}`, `"Drafts":7,"Counted":null}`, `\"Counted\":null`},
+		{"a new field in small letters", `"Cuts"`, `"speaks":"engine","Cuts"`, `the file has Speaks`},
 		{"missing field", `"Questions":2,`, ``, `\"Questions\":0`},
 		{"missing field in an answer", `,"Cached":3}`, `}`, `\"Cached\":0}`},
 		{"key in another case", `"Cached":3}`, `"cached":3}`, `\"cached\":3}`},

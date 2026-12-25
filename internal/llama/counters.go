@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
@@ -50,7 +51,7 @@ func parseCounters(start, text string) (record.Counters, error) {
 	for _, line := range strings.Split(text, "\n") {
 		if fields := strings.Fields(line); len(fields) == 2 && fields[0] != "#" {
 			if _, twice := values[fields[0]]; twice {
-				return record.Counters{}, fmt.Errorf("%s is there twice", short([]byte(fields[0])))
+				return record.Counters{}, fmt.Errorf("%s is there twice", client.Short([]byte(fields[0])))
 			}
 			values[fields[0]] = fields[1]
 		}
@@ -87,7 +88,7 @@ var digits = regexp.MustCompile(`^[0-9]+$`)
 
 func wholeNumber(value string) (int64, error) {
 	if !digits.MatchString(value) {
-		return 0, fmt.Errorf("%s is not a whole number of 0 or more, written in full", short([]byte(value)))
+		return 0, fmt.Errorf("%s is not a whole number of 0 or more, written in full", client.Short([]byte(value)))
 	}
 	return strconv.ParseInt(value, 10, 64)
 }

@@ -1,0 +1,6 @@
+# More lines than were asked for are not the answer to this question.
+file: internal/own/answer.go
+old: case n >= length:
+new: case n < 0:
+run: go test -run TestAnswersThatAreRefused ./internal/own
+says: --- FAIL: TestAnswersThatAreRefused

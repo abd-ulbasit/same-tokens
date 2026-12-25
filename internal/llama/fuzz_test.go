@@ -4,14 +4,16 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 )
 
 func FuzzReadEvents(f *testing.F) {
 	f.Add(saved(f, "stream-emoji.txt"))
 	f.Add(partial + ":\n\n" + final)
 	f.Fuzz(func(t *testing.T, stream string) {
-		var events []Event
-		err := readEvents(strings.NewReader(stream), func(e Event) { events = append(events, e) })
+		var events []client.Event
+		err := readEvents(strings.NewReader(stream), func(e client.Event) { events = append(events, e) })
 		for i, e := range events {
 			if e.Count < 0 || e.Cached < 0 || slices.ContainsFunc(e.Tokens, negative) || e.Final && i != len(events)-1 {
 				t.Errorf("event %d of %d: %+v", i+1, len(events), e)

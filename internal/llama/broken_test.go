@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 )
 
 // jsonEvent is an event, or a whole answer, as the server writes one.
@@ -63,8 +65,9 @@ func TestAskRefuses(t *testing.T) {
 		"long reply":   {500, strings.Repeat("x", 3000), false, "and more, 3000 bytes"},
 		"home path":    {200, home, false, "not shown because they hold a home path"},
 	} {
-		client := serve(t, respond(c.status, c.body, c.short))
-		tokens, _, err := client.Ask(context.Background(), []int{1, 2, 3}, 9)
+		asked := serve(t, respond(c.status, c.body, c.short))
+		answer, err := asked.Ask(context.Background(), []int{1, 2, 3}, 9)
+		tokens := answer.Tokens
 		if err == nil || tokens != nil || !strings.Contains(err.Error(), c.want) ||
 			!strings.HasPrefix(err.Error(), "asking for 9 tokens after 3 tokens: ") {
 			t.Errorf("%s: got %v and %v, want %q", name, tokens, err, c.want)
@@ -96,8 +99,8 @@ func TestStreamRefuses(t *testing.T) {
 		"not JSON":         {200, "data: [DONE]\n\n" + final, false, 0, "event 1: not the promised JSON"},
 	} {
 		events := 0
-		client := serve(t, respond(c.status, c.body, c.short))
-		err := client.Stream(context.Background(), []int{1, 2, 3}, 9, func(Event) { events++ })
+		asked := serve(t, respond(c.status, c.body, c.short))
+		err := asked.Stream(context.Background(), []int{1, 2, 3}, 9, func(client.Event) { events++ })
 		if err == nil || events != c.events || !strings.Contains(err.Error(), c.want) ||
 			!strings.HasPrefix(err.Error(), "streaming 9 tokens after 3 tokens: ") {
 			t.Errorf("%s: %d events and %v, want %d and %q", name, events, err, c.events, c.want)
@@ -117,7 +120,7 @@ func TestStreamPassesOverCommentsAndReadsLongLines(t *testing.T) {
 // The context is the one time limit, also in the middle of a stream.
 func TestStreamStopsWithItsContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	client := serve(t, func(w http.ResponseWriter, r *http.Request) {
+	asked := serve(t, func(w http.ResponseWriter, r *http.Request) {
 		// Go sees a client leave only once the request has been read.
 		io.Copy(io.Discard, r.Body)
 		io.WriteString(w, partial)
@@ -125,7 +128,7 @@ func TestStreamStopsWithItsContext(t *testing.T) {
 		<-r.Context().Done()
 	})
 	events := 0
-	err := client.Stream(ctx, question, 2, func(Event) { events++; cancel() })
+	err := asked.Stream(ctx, question, 2, func(client.Event) { events++; cancel() })
 	if events != 1 || !errors.Is(err, context.Canceled) {
 		t.Errorf("%d events and %v", events, err)
 	}
@@ -160,13 +163,13 @@ func TestCountersRefuses(t *testing.T) {
 		cases[name] = c
 	}
 	for name, c := range cases {
-		client := serve(t, func(w http.ResponseWriter, r *http.Request) {
+		asked := serve(t, func(w http.ResponseWriter, r *http.Request) {
 			if c.start != "" {
 				w.Header().Set("Process-Start-Time-Unix", c.start)
 			}
 			respond(c.status, c.body, c.short)(w, r)
 		})
-		got, err := client.Counters(context.Background())
+		got, err := asked.Counters(context.Background())
 		if err == nil || got.Calls != 0 || got.Start != "" || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %+v and %v, want %q", name, got, err, c.want)
 		}
