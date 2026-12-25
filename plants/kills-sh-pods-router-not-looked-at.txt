@@ -1,0 +1,6 @@
+# Whatever answers at the address passes for the router.
+file: scripts/kills.sh
+old:     [[ $(<"$tmp/state") == 'router: '* ]]
+new:     true
+run: scripts/kills-test.sh pods-cluster
+says: FAIL    no new router, curl-body: it ends with 2

@@ -1,0 +1,6 @@
+# A cluster that was there before is not refused.
+file: scripts/kills.sh
+old: ! grep -qxF "$cluster" "$tmp/clusters" ||
+new: true ||
+run: scripts/kills-test.sh pods-cluster
+says: FAIL    a cluster of that name that was there before is refused

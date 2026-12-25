@@ -1,0 +1,8 @@
+# A signal while the cluster is made leaves it.
+file: scripts/kills.sh
+old:
+|  cluster_made=1
+|  child kind create
+new:   child kind create
+run: scripts/kills-test.sh pods-signals
+says: FAIL    the half made cluster is deleted

@@ -1,0 +1,8 @@
+# Stopping leaves the cluster.
+file: scripts/kills.sh
+old:
+|  remove_made || status=2
+|
+new:
+run: scripts/kills-test.sh pods-signals
+says: FAIL    the cluster and the image are deleted
