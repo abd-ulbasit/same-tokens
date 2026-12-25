@@ -238,7 +238,7 @@ sametokens run -server vllm -questions questions/48.json -cuts 32,64,96 -memory 
 | `Start` | `process_start_time_seconds`, of the process that answers |
 | `Steps` | the sums over the [lines](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/loggers.py#L193) `Iteration(N): ...` |
 | `Unsaid` | `CachedEach`, `Lost`, `Drafts`, `LargestStep`, `SharedMemory`, `Streams`, in this order |
-| `Settings` | from the line `Initializing a V1 LLM engine (v0.36.0) with config:`. `Build`: `vLLM v0.36.0`. `Info`: `dtype`, `max_seq_len`, `seed`, `enable_prefix_caching` and `speculative_config` as they stand there, and `max_num_batched_tokens` and `async_scheduling` from the line `non-default args`. One of them missing: not complete |
+| `Settings` | from the line `Initializing a V1 LLM engine (v0.36.0) with config:`. `Build`: `vLLM v0.36.0`. `Info`: `dtype`, `max_seq_len`, `seed`, `enable_prefix_caching` and `speculative_config` as they stand there, and `max_num_batched_tokens` and `async_scheduling` from the line `non-default args`. One of them missing when the server is ready: it is left out, and the judge says `no-settings`, so nothing waits for a line that never comes. The tool asks for every flag of the command above before it starts anything |
 
 **When the log is read.** After the counters, by the same call in `situations`. The trial found both complete 4 to 8 ms after the last answer. If the log has fewer lines than `Calls`, it is read again until it has them or `AnswerLimit` is over, and what is there then goes into the file. The judge decides, not the reader. A last line without its end is not a line yet.
 
