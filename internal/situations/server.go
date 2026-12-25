@@ -59,6 +59,9 @@ func (r *running) gone() bool {
 	return r.process == nil || errors.Is(r.failed, errEnded)
 }
 
+// killServer is a variable so that a test can make the look after a kill fail.
+var killServer = (*server.Process).Kill
+
 // askReady is a variable so that a test can make a look fail.
 var askReady = llama.Client.Ready
 
@@ -177,7 +180,7 @@ func (r *running) stop() error {
 	if r.process == nil {
 		return nil
 	}
-	end, err := r.process.Kill()
+	end, err := killServer(r.process)
 	if err == nil && !end.PortClosed {
 		err = notClosed(r.client.Port, end.Open)
 	}

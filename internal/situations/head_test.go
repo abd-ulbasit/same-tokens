@@ -16,7 +16,8 @@ func TestFoldersAreRemovedFromTheCommand(t *testing.T) {
 }
 
 func TestWhatTheMachineSays(t *testing.T) {
-	info := "processor\t: 0\nmodel name\t: Some CPU @ 2.0GHz\nprocessor\t: 1\nmodel name\t: Some CPU @ 2.0GHz\n"
+	// A block for each processor, as in a real file. The first name is taken.
+	info := "processor\t: 0\nmodel name\t: Some CPU @ 2.0GHz\n\nprocessor\t: 1\nmodel name\t: Another CPU\n\n"
 	if name, err := modelName(info); err != nil || name != "Some CPU @ 2.0GHz" {
 		t.Errorf("%q, %v", name, err)
 	}

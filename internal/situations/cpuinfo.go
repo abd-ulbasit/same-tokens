@@ -1,8 +1,11 @@
 package situations
 
-// The processor's name in /proc/cpuinfo. Results are compared by this name, so
-// two types of processor must never get the same one. If they did, a difference
-// between the processors would be read as the server changing its answer.
+// The processor's name in /proc/cpuinfo. Results are compared by this name. On
+// arm64 it tells apart the designs of the cores, not the chips around them: two
+// chips with the same numbers and other "Features" get one name. The gate also
+// compares the system info line and the CPU library, within one format of file
+// (Differs in internal/gate/same.go). If two processors passed for one, a
+// difference between them would be read as the server changing its answer.
 
 import (
 	"errors"
@@ -59,9 +62,12 @@ func armName(cores []map[string]string) (string, error) {
 			}
 		}
 		implementer, part := core["CPU implementer"], core["CPU part"]
+		// A virtual machine that hides the processor shows part 0x000, and so does
+		// a real APM X-Gene (asm/cputype.h), so the numbers cannot say which it is.
 		if implementer == "0x00" || part == "0x000" {
-			return "", fmt.Errorf("/proc/cpuinfo gives processor %s as implementer %s, part %s, which does not say "+
-				"what it is, as in a virtual machine that hides it: results could not be told apart. "+
+			return "", fmt.Errorf("/proc/cpuinfo gives processor %s as implementer %s, part %s, which is not taken "+
+				"to say what it is (a virtual machine that hides the processor shows such numbers, and so do "+
+				"a few real ones): results could not be told apart. "+
 				"Run the tool where the processor is shown, on a Mac in macOS itself", core["processor"], implementer, part)
 		}
 		kinds = append(kinds, fmt.Sprintf("implementer %s part %s variant %s revision %s",

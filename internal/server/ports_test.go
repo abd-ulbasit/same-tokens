@@ -58,3 +58,18 @@ func TestOnlyAnAnswerCountsAsAnswering(t *testing.T) {
 		}
 	}
 }
+
+// The claim is what keeps others off a port. A start that gives up must not keep it.
+func TestAStartWithoutLocalPortsKeepsNoClaim(t *testing.T) {
+	port := freeNumber(t)
+	pick(t, inOrder(port))
+	everyLookFails(t, syscall.EADDRNOTAVAIL)
+	if _, _, err := claimPort(); !saysNoPorts(err) {
+		t.Fatal(err)
+	}
+	claim, err := net.Listen("tcp", local(port+claimOffset))
+	if err != nil {
+		t.Fatalf("the claim is still held: %v", err)
+	}
+	must(claim.Close())
+}

@@ -5,6 +5,7 @@ package situations
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/abd-ulbasit/same-tokens/internal/record"
@@ -57,6 +58,9 @@ func note(problem *string, err error) {
 		return
 	}
 	text := record.Clean(fmt.Sprint(err))
+	if strings.Contains(*problem, text) {
+		return // a second look at the same thing
+	}
 	if *problem != "" {
 		text = *problem + "; " + text
 	}

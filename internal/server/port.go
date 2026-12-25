@@ -20,9 +20,15 @@ const firstPort, portCount, claimOffset = 20000, 5000, 5000
 var ErrStillAnswers = errors.New("it still answers")
 
 // NoLocalPorts says what is wrong and what to do when err is that this computer
-// has no local ports left, and returns any other error as it is. Every
-// connection takes one for a while, also one that was refused, so many runs side
-// by side can use them all up.
+// has no local ports left, and returns any other error as it is. A connection
+// holds a local port while it is open, and the side that closes it first holds
+// it for a while after (TIME_WAIT), so many runs side by side can use them all
+// up. A refused connection holds none. TIME_WAIT is 60 seconds on Linux
+// (https://github.com/torvalds/linux/blob/master/include/net/tcp.h,
+// TCP_TIMEWAIT_LEN; it may reuse a port sooner on loopback, see tcp_tw_reuse)
+// and 30 on macOS (twice net.inet.tcp.msl, which is 15 seconds,
+// https://github.com/apple-oss-distributions/xnu/blob/main/bsd/netinet/tcp_timer.h),
+// so "about a minute" is long enough on both.
 func NoLocalPorts(err error) error {
 	if !errors.Is(err, syscall.EADDRNOTAVAIL) {
 		return err

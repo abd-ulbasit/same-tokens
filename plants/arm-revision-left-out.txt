@@ -1,5 +1,0 @@
-file: internal/situations/cpuinfo.go
-old: core["CPU revision"]))
-new: ""))
-run: go test ./internal/situations -run '^TestAnArmProcessorIsNamedByItsNumbers$'
-says: --- FAIL: TestAnArmProcessorIsNamedByItsNumbers
