@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +20,7 @@ import (
 )
 
 // refused runs the command and demands exit code 2, the words in said, nothing
-// on standard output, no progress and no new file.
+// on standard output and no new file.
 func refused(t *testing.T, args []string, out string, said ...string) {
 	t.Helper()
 	code, stdout, stderr := engineRun(t, args...)
@@ -32,9 +31,6 @@ func refused(t *testing.T, args []string, out string, said ...string) {
 		if !strings.Contains(stderr, words) {
 			t.Errorf("%q: errors do not say %q:\n%s", args, words, stderr)
 		}
-	}
-	if strings.Contains(stderr, "tokens read") {
-		t.Errorf("%q: a question was answered:\n%s", args, stderr)
 	}
 	if left, _ := filepath.Glob(out + "*"); len(left) != 0 {
 		t.Errorf("%q: left on disk: %v", args, left)
@@ -108,8 +104,13 @@ func TestLargestThatFits(t *testing.T) {
 		Watch: []report.Place{{Question: 1, Position: 254}}})
 	out := filepath.Join(t.TempDir(), "run.json")
 	code, _, stderr := engineRun(t, "-model", tiny+"model.safetensors", "-sizes", "tiny", "-ask", ask, "-out", out)
-	if code != 0 || !strings.Contains(stderr, "255 written") {
+	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, stderr)
+	}
+	var run report.Run
+	readJSON(t, out, &run)
+	if n := len(run.Answers[0].Tokens); n != 255 {
+		t.Errorf("%d tokens written, want 255", n)
 	}
 }
 
@@ -219,7 +220,7 @@ func TestAQuestionThatFailsLeavesNoRun(t *testing.T) {
 	} {
 		o := options{model: model, sizeName: "tiny", sizes: sizes, ask: ask, out: out, threads: 1,
 			together: c.together, blocks: c.blocks, load: func() (float64, error) { return 0, nil }}
-		err := answerAsk(o, io.Discard)
+		err := answerAsk(o)
 		for _, said := range c.said {
 			if err == nil || !strings.Contains(err.Error(), said) {
 				t.Errorf("together %d: %v, want %q", c.together, err, said)

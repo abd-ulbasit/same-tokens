@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/abd-ulbasit/same-tokens/internal/engine"
 	"github.com/abd-ulbasit/same-tokens/internal/report"
@@ -169,25 +170,27 @@ func TestLoadAverage(t *testing.T) {
 // The speed rule reads the load from before the run: our own run must not be in it.
 func TestLoadIsReadBeforeTheFirstQuestion(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "run.json")
-	var progress strings.Builder
-	calls := 0
+	// The clock of a question starts before anything is done for it.
+	clock, calls := 0, 0
+	now = func() time.Time { clock++; return time.Now() }
+	defer func() { now = time.Now }()
 	o := options{
 		model: tiny + "model.safetensors", sizeName: "tiny", sizes: engine.Tiny, threads: 1,
 		ask: writeAsk(t, report.Ask{Length: 2, Questions: [][]int{{1}}}), out: out,
 		load: func() (float64, error) {
 			calls++
-			if progress.Len() != 0 {
-				t.Errorf("read after %q", progress.String())
+			if clock != 0 {
+				t.Errorf("read after %d readings of the clock", clock)
 			}
 			return 2.5, nil
 		},
 	}
-	if err := answerAsk(o, &progress); err != nil {
+	if err := answerAsk(o); err != nil {
 		t.Fatal(err)
 	}
 	var run report.Run
 	readJSON(t, out, &run)
-	if calls != 1 || run.Load != 2.5 {
-		t.Errorf("read %d times, the run says %v", calls, run.Load)
+	if calls != 1 || run.Load != 2.5 || clock == 0 {
+		t.Errorf("read %d times, the run says %v, the clock was read %d times", calls, run.Load, clock)
 	}
 }

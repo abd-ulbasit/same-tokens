@@ -8,7 +8,7 @@
 // the wrong question, a load that was never read, a log of steps that were never
 // taken, half a run, or an old run replaced by a new one.
 //
-// Progress goes to standard error. Nothing goes to standard output.
+// Standard error says why there is no run. Nothing goes to standard output.
 package main
 
 import (
@@ -49,7 +49,7 @@ func main() {
 func run(args []string, errs io.Writer) int {
 	o, err := parseOptions(args)
 	if err == nil {
-		err = answerAsk(o, errs)
+		err = answerAsk(o)
 	}
 	if err == nil {
 		return 0

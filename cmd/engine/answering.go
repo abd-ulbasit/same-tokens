@@ -6,7 +6,6 @@ package main
 
 import (
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/abd-ulbasit/same-tokens/internal/engine"
@@ -23,21 +22,19 @@ var (
 
 // answering is a run while it is being made.
 type answering struct {
-	o        options
-	ask      report.Ask
-	model    *engine.Model
-	run      *report.Run
-	progress io.Writer
+	o     options
+	ask   report.Ask
+	model *engine.Model
+	run   *report.Run
 
 	sent   []time.Time      // per question: when it joined the line
 	values []*watchedValues // per question
-	done   int              // questions that have their whole answer
 }
 
 // answerAll adds to r everything that comes from answering the questions.
-func answerAll(r *report.Run, model *engine.Model, o options, ask report.Ask, progress io.Writer) error {
+func answerAll(r *report.Run, model *engine.Model, o options, ask report.Ask) error {
 	n := len(ask.Questions)
-	a := &answering{o: o, ask: ask, model: model, run: r, progress: progress,
+	a := &answering{o: o, ask: ask, model: model, run: r,
 		sent: make([]time.Time, n), values: make([]*watchedValues, n)}
 	for i := range n {
 		a.values[i] = newWatchedValues(i+1, ask.Watch)
@@ -171,16 +168,7 @@ func (a *answering) note(t schedule.Token, stepped time.Time) {
 	if len(answer.Tokens) == 1 {
 		answer.First = seconds
 	}
-	if !t.Last {
-		return
+	if t.Last {
+		answer.Last = seconds
 	}
-	answer.Last = seconds
-	a.done++
-	// Together, the questions do not finish in their order: say how many have.
-	of := ""
-	if a.o.together != 0 {
-		of = fmt.Sprintf(", %d of %d done", a.done, len(a.ask.Questions))
-	}
-	fmt.Fprintf(a.progress, "question %d of %d: %d tokens read, %d written, %.2f s%s\n",
-		t.ID, len(a.ask.Questions), len(a.ask.Questions[t.ID-1]), len(answer.Tokens), seconds, of)
 }

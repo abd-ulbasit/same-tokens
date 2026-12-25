@@ -124,8 +124,8 @@ func runTiny(t *testing.T, ask string, more ...string) report.Run {
 	if code != 0 || stdout != "" {
 		t.Fatalf("%v: exit %d, standard output %q, errors:\n%s", more, code, stdout, stderr)
 	}
-	if n := strings.Count(stderr, "\n"); n != 6 || !strings.Contains(stderr, "question 6 of 6") {
-		t.Errorf("want one line of progress for each of the 6 questions, got:\n%s", stderr)
+	if stderr != "" {
+		t.Errorf("%v: a run that went well says:\n%s", more, stderr)
 	}
 	file, err := os.Open(out)
 	if err != nil {

@@ -24,7 +24,7 @@ import (
 const blockPositions = 16
 
 // answerAsk makes the run file of o, or no file at all.
-func answerAsk(o options, progress io.Writer) error {
+func answerAsk(o options) error {
 	return intoNewFile(o.out, func(out io.Writer) error {
 		ask, err := readAsk(o.ask, o.sizes)
 		if err != nil {
@@ -45,7 +45,7 @@ func answerAsk(o options, progress io.Writer) error {
 		if r.Load, err = o.load(); err != nil {
 			return err
 		}
-		if err := answerAll(&r, model, o, ask, progress); err != nil {
+		if err := answerAll(&r, model, o, ask); err != nil {
 			return err
 		}
 		return report.WriteRun(out, r)

@@ -3,7 +3,6 @@ package main
 // Watching a position, and the clock of a question.
 
 import (
-	"io"
 	"reflect"
 	"slices"
 	"strings"
@@ -74,7 +73,7 @@ func TestAPlaceWithoutAllItsValuesEndsTheRun(t *testing.T) {
 	var run report.Run
 	ask := report.Ask{Length: 3, Questions: [][]int{make([]int, 20)},
 		Watch: []report.Place{{Question: 1, Position: 0}}}
-	err := answerAll(&run, model, o, ask, io.Discard)
+	err := answerAll(&run, model, o, ask)
 	want := "question 1, position 0: 18 lines of layer values, want 19"
 	if err == nil || !strings.Contains(err.Error(), want) {
 		t.Errorf("%v, want %q", err, want)
@@ -170,7 +169,7 @@ func TestClockStartsBeforeTheQuestion(t *testing.T) {
 		o.together, o.blocks = c.together, c.blocks
 		stepClock(t, model)
 		var run report.Run
-		if err := answerAll(&run, model, o, ask, io.Discard); err != nil {
+		if err := answerAll(&run, model, o, ask); err != nil {
 			t.Fatal(err)
 		}
 		a, b := run.Answers[0], run.Answers[1]
@@ -189,7 +188,7 @@ func TestClockStartsBeforeThePool(t *testing.T) {
 	makePool = func(s engine.Sizes, blocks int) *memory.Pool { atPool = reads; return newPool(s, blocks) }
 	defer func() { now, makePool = time.Now, newPool }()
 	var run report.Run
-	if err := answerAll(&run, model, o, report.Ask{Length: 2, Questions: [][]int{{1}}}, io.Discard); err != nil {
+	if err := answerAll(&run, model, o, report.Ask{Length: 2, Questions: [][]int{{1}}}); err != nil {
 		t.Fatal(err)
 	}
 	if atPool != 1 {

@@ -4,11 +4,9 @@ package main
 // log that the judge of the log takes, and the fields that say how it was run.
 
 import (
-	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/abd-ulbasit/same-tokens/internal/report"
@@ -162,28 +160,6 @@ func TestLateArrivals(t *testing.T) {
 	judged(t, ask, late)
 	if !reflect.DeepEqual(late.Steps, alone.Steps) {
 		t.Error("alone, the arrivals changed the steps")
-	}
-}
-
-// Questions finish out of order. Each line names its question and counts how
-// many are done.
-func TestProgressTogether(t *testing.T) {
-	ask := writeAsk(t, report.Ask{Length: 4, Questions: [][]int{make([]int, 40), {1}, {2, 3}}})
-	out := filepath.Join(t.TempDir(), "run.json")
-	code, _, stderr := engineRun(t, "-model", tiny+"model.safetensors", "-sizes", "tiny", "-ask", ask,
-		"-out", out, "-together", "3", "-blocks", "5")
-	if code != 0 {
-		t.Fatalf("exit %d:\n%s", code, stderr)
-	}
-	lines := strings.Split(strings.TrimSuffix(stderr, "\n"), "\n")
-	for i, start := range []string{
-		"question 2 of 3: 1 tokens read, 4 written,", "question 3 of 3: 2 tokens read, 4 written,",
-		"question 1 of 3: 40 tokens read, 4 written,",
-	} {
-		done := fmt.Sprintf(" s, %d of 3 done", i+1)
-		if len(lines) != 3 || !strings.HasPrefix(lines[i], start) || !strings.HasSuffix(lines[i], done) {
-			t.Fatalf("line %d: want %q ... %q, got:\n%s", i+1, start, done, stderr)
-		}
 	}
 }
 
