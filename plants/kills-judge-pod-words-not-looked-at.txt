@@ -1,0 +1,6 @@
+# A Pod that did not end by signal 9.
+file: internal/verdict/kills_rounds.go
+old: strings.Join(words[1:], " ") != "Failed 137 Error 0"
+new: words[1] == ""
+run: go test ./internal/verdict -run '^TestKillsRefusedEnd$'
+says: --- FAIL: TestKillsRefusedEnd

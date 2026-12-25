@@ -1,0 +1,6 @@
+# A lost answer is judged.
+file: internal/verdict/kills_judged.go
+old: return k.lost == 0 && other == 0
+new: return other == 0
+run: go test ./internal/verdict -run '^TestKillsJudged$/^a_lost_answer'
+says: --- FAIL: TestKillsJudged/a_lost_answer

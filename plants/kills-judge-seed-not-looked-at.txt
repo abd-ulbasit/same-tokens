@@ -1,0 +1,6 @@
+# Another seed has no reference.
+file: internal/verdict/kills_alone.go
+old: a.Seed != seed {
+new: a.Seed < seed {
+run: go test ./internal/verdict -run '^TestKillsRefusedAlone$/^another_seed'
+says: --- FAIL: TestKillsRefusedAlone/another_seed

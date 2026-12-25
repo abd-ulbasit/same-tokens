@@ -1,0 +1,10 @@
+# Every fingerprint equal.
+file: internal/verdict/kills_judged.go
+old:
+|if fingerprint >= 0 {
+|		at.fingerprints++
+new:
+|if fingerprint < -1 {
+|		at.fingerprints++
+run: go test ./internal/verdict -run '^TestKillsJudged$/^another_fingerprint'
+says: --- FAIL: TestKillsJudged/another_fingerprint

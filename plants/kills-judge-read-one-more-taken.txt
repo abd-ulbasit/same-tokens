@@ -1,0 +1,6 @@
+# The count of what was read.
+file: internal/verdict/kills_rounds.go
+old: got != read {
+new: got != read && got != read+1 {
+run: go test ./internal/verdict -run '^TestKillsRefusedMarks$/^read_one_more'
+says: --- FAIL: TestKillsRefusedMarks/read_one_more

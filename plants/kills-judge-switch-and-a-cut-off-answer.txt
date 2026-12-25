@@ -1,0 +1,14 @@
+# A switch that does nothing and one lost answer passed for caught.
+file: internal/verdict/kills_broken.go
+old:
+|if err != nil {
+|		return err
+|	}
+|	seen := false
+new:
+|if err != nil && asked.Broken == "" {
+|		return err
+|	}
+|	seen := false
+run: go test ./internal/verdict -run '^TestKillsBrokenCutOff$'
+says: --- FAIL: TestKillsBrokenCutOff

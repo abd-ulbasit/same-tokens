@@ -1,0 +1,6 @@
+# An answer that was not handed over.
+file: internal/verdict/kills_broken.go
+old: (token >= 0 || fingerprint >= 0):
+new: token >= 0:
+run: go test ./internal/verdict -run '^TestKillsBrokenRule4$/^its_own_answer,_a_fingerprint'
+says: --- FAIL: TestKillsBrokenRule4/its_own_answer,_a_fingerprint

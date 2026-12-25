@@ -1,0 +1,6 @@
+# Positions one after the other.
+file: internal/verdict/kills_alone.go
+old: if line.Position != first+i {
+new: if line.Position < 0 {
+run: go test ./internal/verdict -run '^TestKillsJudged$/^a_position'
+says: --- FAIL: TestKillsJudged/a_position

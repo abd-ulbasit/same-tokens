@@ -1,0 +1,6 @@
+# Another build or model.
+file: internal/verdict/kills_rounds.go
+old: case k.Conditions[0] != k.Conditions[1]:
+new: case k.Conditions[1] == "":
+run: go test ./internal/verdict -run '^TestKillsRefusedRun$/^conditions_differ'
+says: --- FAIL: TestKillsRefusedRun/conditions_differ

@@ -1,0 +1,6 @@
+# A question the reference does not have.
+file: internal/verdict/kills_alone.go
+old: a.Question < 1 || a.Question > len(want.Questions)
+new: a.Question < 1 || a.Question > len(want.Questions)+1
+run: go test ./internal/verdict -run '^TestKillsRefusedAlone$/^no_such_question'
+says: --- FAIL: TestKillsRefusedAlone/no_such_question

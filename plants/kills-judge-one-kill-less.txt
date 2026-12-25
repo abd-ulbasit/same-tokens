@@ -1,0 +1,6 @@
+# 99 kills would pass for 100.
+file: internal/verdict/kills.go
+old: len(run.Kills) < asked.Least ||
+new: len(run.Kills) < asked.Least-1 ||
+run: go test ./internal/verdict -run '^TestKillsRefusedRun$/^99_kills'
+says: --- FAIL: TestKillsRefusedRun/99_kills

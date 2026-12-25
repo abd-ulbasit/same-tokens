@@ -1,0 +1,6 @@
+# null is no part of the form.
+file: internal/kills/file.go
+old: text = append(text, "[]"...)
+new: text = append(text, "null"...)
+run: go test ./internal/kills -run '^TestNilListsAreEmpty$'
+says: --- FAIL: TestNilListsAreEmpty

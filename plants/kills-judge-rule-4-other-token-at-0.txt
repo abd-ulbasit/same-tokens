@@ -1,0 +1,6 @@
+# Rule 4 is about chance.
+file: internal/verdict/kills_broken.go
+old: case a.Temperature == 0 && token >= 0:
+new: case a.Temperature < 0 && token >= 0:
+run: go test ./internal/verdict -run '^TestKillsBrokenRule4$/^another_token_at_0'
+says: --- FAIL: TestKillsBrokenRule4/another_token_at_0

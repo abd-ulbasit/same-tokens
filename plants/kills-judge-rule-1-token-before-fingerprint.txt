@@ -1,0 +1,6 @@
+# Other scores come first.
+file: internal/verdict/kills_broken.go
+old: token < fingerprint) {
+new: token < fingerprint-1) {
+run: go test ./internal/verdict -run '^TestKillsBrokenRule1$/^a_token_before_the_fingerprint'
+says: --- FAIL: TestKillsBrokenRule1/a_token_before_the_fingerprint

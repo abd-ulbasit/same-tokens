@@ -1,0 +1,6 @@
+# A record that says two things.
+file: internal/verdict/kills_rounds.go
+old: if a.Problem != "" && wholeAnswer
+new: if a.Problem == "-" && wholeAnswer
+run: go test ./internal/verdict -run '^TestKillsRefusedMarks$/^complete_and_stopped_early'
+says: --- FAIL: TestKillsRefusedMarks/complete_and_stopped_early

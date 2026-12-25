@@ -1,0 +1,6 @@
+# The first other token is the survivor's.
+file: internal/verdict/kills_broken.go
+old: a.Lines[token].Engine != k.Survivor:
+new: a.Lines[token].Engine == "":
+run: go test ./internal/verdict -run '^TestKillsBrokenRule4$/^the_victim.s_token'
+says: --- FAIL: TestKillsBrokenRule4/the_victim's_token

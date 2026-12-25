@@ -1,0 +1,6 @@
+# The new engine has a new mark.
+file: internal/verdict/kills_rounds.go
+old: if old || k.Next == ""
+new: if old && k.Next == ""
+run: go test ./internal/verdict -run '^TestKillsRefusedMarks$/^the_next_is_an_old_one'
+says: --- FAIL: TestKillsRefusedMarks/the_next_is_an_old_one

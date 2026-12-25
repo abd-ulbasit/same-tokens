@@ -1,0 +1,6 @@
+# A token and no fingerprint.
+file: internal/verdict/kills_broken.go
+old: (fingerprint < 0 || token
+new: (fingerprint < -1 || token
+run: go test ./internal/verdict -run '^TestKillsBrokenRule1$/^a_token_and_no_fingerprint'
+says: --- FAIL: TestKillsBrokenRule1/a_token_and_no_fingerprint

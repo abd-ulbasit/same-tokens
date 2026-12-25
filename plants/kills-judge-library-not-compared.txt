@@ -1,0 +1,6 @@
+# Two engines can be wrong together.
+file: internal/verdict/kills_alone.go
+old: if got := alone[q][warmth][i].Token; got != token {
+new: if got := alone[q][warmth][i].Token; got < 0 {
+run: go test ./internal/verdict -run '^TestKillsRefusedAlone$/^not_the_library.s_at_0'
+says: --- FAIL: TestKillsRefusedAlone/not_the_library's_at_0

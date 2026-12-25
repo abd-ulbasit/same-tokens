@@ -1,0 +1,6 @@
+# A lost answer would pass for whole.
+file: internal/verdict/kills_alone.go
+old: case n < want.Length:
+new: case n == 0:
+run: go test ./internal/verdict -run '^TestKillsJudged$/^a_lost_answer'
+says: --- FAIL: TestKillsJudged/a_lost_answer

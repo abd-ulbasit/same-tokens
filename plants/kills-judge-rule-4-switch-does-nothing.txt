@@ -1,0 +1,6 @@
+# Not one other token at 0.8.
+file: internal/verdict/kills_broken.go
+old: seen = seen || warmth == 1 && token >= 0
+new: seen = true
+run: go test ./internal/verdict -run '^TestKillsBrokenRule4$/^the_switch_does_nothing'
+says: --- FAIL: TestKillsBrokenRule4/the_switch_does_nothing

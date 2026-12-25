@@ -1,0 +1,6 @@
+# Counts of an engine that is not the survivor.
+file: internal/verdict/kills_rounds.go
+old: k.Before.Engine != k.Survivor || k.After.Engine != k.Survivor
+new: k.Before.Engine == "" || k.After.Engine == ""
+run: go test ./internal/verdict -run '^TestKillsRefusedMarks$/^state_before_of_another'
+says: --- FAIL: TestKillsRefusedMarks/state_before_of_another

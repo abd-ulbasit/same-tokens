@@ -1,0 +1,6 @@
+# One engine asked twice agrees with itself.
+file: internal/verdict/kills_alone.go
+old: case marks[0] == marks[1]:
+new: case marks[0] == "":
+run: go test ./internal/verdict -run '^TestKillsRefusedAlone$/^one_engine_asked_twice'
+says: --- FAIL: TestKillsRefusedAlone/one_engine_asked_twice
