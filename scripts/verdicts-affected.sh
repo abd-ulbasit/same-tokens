@@ -14,8 +14,8 @@ while IFS= read -r file; do
     # internal/verdict's tests read the reference's own files.
     reference/*.json) affected=yes ;;
     docs/* | results/* | specs/* | reference/* | README.md | CLAUDE.md | LICENSE) ;;
-    cmd/* | internal/fake/* | internal/llama/* | internal/server/* | internal/situations/*) ;;
-    internal/sums/* | internal/memory/* | internal/engine/* | internal/answer/*) ;;
+    # Not here: internal/fake and the engine's packages. internal/judge's tests play a run of the fake server.
+    cmd/* | internal/llama/* | internal/server/* | internal/situations/*) ;;
     plants/* | scripts/plant.sh | scripts/plant-workers.sh | scripts/plant-test.sh | scripts/plant-test-atonce.sh) ;;
     scripts/llama-tables.sh | scripts/llama-tables-test.sh | scripts/engine.sh | scripts/engine-test.sh) ;;
     scripts/engine-test-lib.sh | scripts/engine-speed.sh | scripts/engine-speed-test.sh) ;;
