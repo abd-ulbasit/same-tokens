@@ -263,7 +263,7 @@ All are growth between the two readings of a run, but the first. `answers` is ho
 
 | Check | Rule | What it finds | Code |
 |---|---|---|---|
-| **every step has its line** | since the start, at both readings: `Lines == Calls`, `Odd == 0` | a line that is missing, doubled, cut off, or of another server | `log-differs` |
+| **every step has its line** | since the start, at both readings: `Lines == Calls`, `Odd == 0`. No sums at all in the file is the same refusal | a line that is missing, doubled, cut off, or of another server | `log-differs` |
 | **nobody else asked** | `Read` = tokens sent, `Written` = tokens received, as for llama.cpp | other traffic | `other-traffic` |
 | **every read is explained** | `Reads == answers + pushed` | a push-out without its second read, or a read of somebody else | `log-differs` |
 | **every token has its place** | `Written == Reads + Next`: a read gives one token, and every later step of a request one | lines of other work, a step not logged | `log-differs` |
@@ -282,8 +282,8 @@ Tried as a throwaway script on the 48 batches of the trial, from both processors
 - **Cache.** The log must say `enable_prefix_caching=False`, else `cached`. This is needed: after a push-out both cache counters are silent, because vLLM books such a request [apart](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/stats.py#L148) and shows it nowhere. With `False` the cache [is not looked into](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/core/kv_cache_manager.py#L344). `Cached` is 0 in the counters too. There is no exception as for our engine.
 - **Drafts.** The log must say `speculative_config=None`, else `drafts`.
 - **Together.** Every step is counted and nobody guesses ahead, so the PRD's words for a server that counts its steps hold: `written >= 2 * Calls` and `Calls >= length`.
-- **`no-settings`:** no `Features`, a word missing in `Info`, another `max_num_batched_tokens` than 2048, or another `async_scheduling` than `False`.
-- **The first half of a kill.** The log outlives the server. `First.Before` is read before the question is sent, `First.After` after the death. **`First.Before` must be known from the file:** it equals `After.Steps` of the second half that this server answered before, or is all zeros when the file has none with its start mark. Else something was asked in between, or the reading is made up: `log-differs`. In no other place of the file may the mark stand. Between `Before` and `After`: one read, `Context` exactly the length of the question (less: `cached`, more: `uncounted`), `Next == Lines - 1`, and at least as many lines as tokens arrived. That is safe to ask: vLLM puts a token into the queue of its request and [writes the line](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/engine/async_llm.py#L975) before any other task of that process can run, so no token leaves without its line. In the trial all three first halves fit, with a line for each of the 64 tokens.
+- **`no-settings`:** no `Build`, no `Features`, a word missing in `Info`, another `max_num_batched_tokens` than 2048, or another `async_scheduling` than `False`.
+- **The first half of a kill.** The log outlives the server. `First.Before` is read before the question is sent, `First.After` after the death. **`First.Before` must be known from the file:** it equals `After.Steps` of the second half that this server answered before, or is all zeros when the file has none with its start mark. Else something was asked in between, or the reading is made up: `log-differs`. That second half must count itself: a kill that was refused vouches for nothing. In no other place of the file may the mark stand. Between `Before` and `After`: one read, `Context` exactly the length of the question (less: `cached`, more: `uncounted`), `Next == Lines - 1`, and at least as many lines as tokens arrived. That is safe to ask: vLLM puts a token into the queue of its request and [writes the line](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/engine/async_llm.py#L975) before any other task of that process can run, so no token leaves without its line. In the trial all three first halves fit, with a line for each of the 64 tokens.
 
 ### The owner's yes
 
@@ -298,6 +298,8 @@ It holds for one number of one server. In the judge's table of kinds the entry `
 > Only tokens are compared: scores can differ where tokens do not.
 > "Sent together, calculated apart" is not here: with one token a step this server takes one request at a time.
 > How many tokens a push-out lost comes from this server's log alone: no counter checks that number.
+
+Two lines of llama.cpp's text would be untrue here. The note under the killed rows says that the first half rests on the log alone, and in place of "Largest step" the head has `Settings:` with the words of `Info`: with `--dtype auto` only the log says what was taken.
 
 ### What is published, and what the gate asks
 
