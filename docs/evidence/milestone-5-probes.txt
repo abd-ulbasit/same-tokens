@@ -90,6 +90,6 @@ late": the whole answer arrived all the same. 300 tries of each in every call, f
 killed at 64 of 128 tokens   too late: 4, 26, 36, 12
 killed at  8 of 240 tokens   too late: 1, 0, 0, 0
 
-6. AS THE REVIEWER REPORTED, his raw output is not kept here: the sum of the rows held in 400 random runs on the real line of requests, with 2,138 push-outs,
+6. AS THE REVIEWER REPORTED, the raw output is not kept here: the sum of the rows held in 400 random runs on the real line of requests, with 2,138 push-outs,
 829 of them while the request was still reading. 80 blocks for low memory also fit a slow engine that was played. Killed at 64 of 128 tokens 2 of 450 were too
-late, at 8 of 240 none of 300. With "Unsaid" or "Speaks" written into results/mac/q8_0-normal.json, and the rules as first designed, all 10 rows counted.
+late, at 8 of 240 none of 300. With "Unsaid" or "Speaks" written into results/mac/q8_0-normal.json, and the rules of today plus the new fields, all 10 rows counted.

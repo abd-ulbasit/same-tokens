@@ -101,6 +101,7 @@ commit of J4b takes that away and puts these rules in its place, and `vllm` stay
 
 **The frozen verdicts must see this.** They work on the text of a file, not on Go values. So today's judge can already be shown a file with `"Unsaid":["Cached","Drafts"]` or `"Speaks":"vllm"` in it: `record` does not read it, and the frozen verdict is "no row counts". Each new field is put, alone and in pairs, into honest
 files and into spoiled ones, `Unsaid` also beside a cache that was used. Whatever J4a and J4b do, no row of those may count. A second test fills every field of a record and fails when its text has a key that is neither an old one nor in that list, so a field added later cannot be forgotten.
+One pair is left out: `"Speaks":"vllm"` with exactly the `Unsaid` of vLLM, because from JV2 on that is an honest file of vLLM. JV2 refuses every other `Unsaid` in a file of vLLM, also a missing one, and has its own tests for it.
 
 | Rule | For `engine` |
 |---|---|
@@ -167,7 +168,7 @@ others, the refused ones with their reason, go to `docs/evidence/price/`.
 
 Folders `engine-mac` and `engine-runner`, each with `safe`, `fast` and `price` as `.json` and `.txt`. `gate milestone-5 DIR`:
 
-1. The command, the questions, the lengths, the cuts, the memory and the model's sha256 are those above, and all files have one program, system and processor.
+1. The command, the questions, the lengths, the cuts, the memory and the model's sha256 are those above, and all files have one program and system. `safe` and `fast` have one processor too. The price names its own, which may be another.
 2. **safe:** `Broken` is "", every row counts, `Changed` and `OtherScores` are 0 in every row.
 3. **fast:** `Broken` is "rule 1", every row counts, `OtherScores` is above 0 in both "together" rows. What the others say is printed and not asked.
 4. **price:** must be there and count in `engine-runner`. In `engine-mac` it may be missing, and the gate then prints that it is. If it is there it must count.
@@ -230,7 +231,7 @@ right numbers, or it is refused with exactly `killed-too-late`. That a kill coun
 
 ## Tasks
 
-The pull requests and their order are in [5.md](5.md#the-tasks). Each task is a commit of its own, so that it can be read alone. At most 4 GitHub jobs run at once: the workflow for our engine has one, the tables and then the price, because two jobs can get two processors and the gate wants one. The one for vLLM has one too. Both are started by hand.
+The pull requests and their order are in [5.md](5.md#the-tasks). Each task is a commit of its own, so that it can be read alone. At most 4 GitHub jobs run at once: the workflow for our engine has one, the tables and then the price, because two jobs can get two processors and the gate wants one for `safe` and `fast`. If the tables count and the price is refused, a later job makes the price alone, on the processor it gets. The one for vLLM has one too. Both are started by hand.
 
 | Task | Files | Proof |
 |---|---|---|
