@@ -58,7 +58,7 @@ There are 13 lines of room, and the tasks that are left change nothing in the en
 
 The router is no part of the engine and is not counted: 257 lines with `cmd/router`, and it uses `wire` and `listen`.
 
-All cuts come in wave 1, before anything is added. Nothing moved to another package, no comment went, no two statements share a line. **`make check` counts from task J2 on and fails
+The six cuts came in wave 1, before anything was added, and the four simpler ones with the command. Nothing moved to another package, no comment went, no two statements share a line. **`make check` counts from task J2 on and fails
 above 3,000.** It counts `internal/wire` and `internal/serve` as soon as they are there, also before `cmd/engine` uses them. The limit does not move.
 
 **Cut 2 is as strict as before.** `engine-speed.sh` looks for `.tmp-` files, which an engine leaves when it is stopped while it saves. That look stays, and a second one comes (**J2b**, before the cut): at the same place and before anything runs, any file that does not end with `}` and a new line is named. A run file
