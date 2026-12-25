@@ -1,0 +1,6 @@
+# Only the lower half of the seed is used.
+file: internal/schedule/step.go
+old: r.Temperature, r.Seed, position)
+new: r.Temperature, uint64(uint32(r.Seed)), position)
+run: go test ./internal/schedule -run '^TestTemperaturesAndSeedsAtOnce$'
+says: --- FAIL: TestTemperaturesAndSeedsAtOnce

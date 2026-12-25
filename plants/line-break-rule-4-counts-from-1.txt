@@ -1,0 +1,6 @@
+# With rule 4 broken the first new token is at position 1, not 0.
+file: internal/schedule/step.go
+old: position -= len(r.Question) // from
+new: position -= len(r.Question) - 1 // from
+run: go test ./internal/schedule -run '^TestBrokenRule4CountsFromZero$'
+says: --- FAIL: TestBrokenRule4CountsFromZero

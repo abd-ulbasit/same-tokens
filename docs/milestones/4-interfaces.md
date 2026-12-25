@@ -157,6 +157,7 @@ type Kill struct {
 
 Two endpoints. `engine -serve ADDRESS -model FILE -sizes NAME -together N -blocks N [-piece 0] [-threads 1] [-break-rule-1] [-break-rule-4]`.
 `-serve` goes without `-ask` and `-out`. The port opens when the model is loaded, so whoever can connect gets an answer.
+`-break-rule-4` is refused without `-serve` (an ask file has no temperature) and together with `-break-rule-1`, so that a broken version breaks one rule only, and `State.Broken` needs no fourth value.
 
 **`POST /answer`** takes one `Question` and gives one line of JSON for each token, as soon as it is chosen.
 

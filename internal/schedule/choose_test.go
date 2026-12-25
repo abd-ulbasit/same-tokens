@@ -9,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abd-ulbasit/same-tokens/internal/answer"
 	"github.com/abd-ulbasit/same-tokens/internal/engine"
+	"github.com/abd-ulbasit/same-tokens/internal/memory"
 )
 
 // sampled gives the request for question number n of the tiny model at
@@ -100,6 +102,33 @@ func TestCutInTwoAtEveryPlace(t *testing.T) {
 	}
 }
 
+// With rule 4 broken the new tokens are chosen at positions 0, 1 and 2. Here
+// they are worked out by hand, from the scores of one row at a time.
+func TestBrokenRule4CountsFromZero(t *testing.T) {
+	m := tiny(t)
+	r, _ := sampled(t, 1)
+	r.Length = 3
+	known := slices.Clone(r.Question)
+	p, held := pool(16, 1), &memory.Holder{}
+	p.Take(held, p.Next(), nil)
+	var want []int
+	for at := 0; len(want) < 3; at++ {
+		scores, err := m.Step([]engine.Row{{Token: known[at], Position: at,
+			Blocks: held.Blocks, WantScores: at == len(known)-1}}, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if scores[0] != nil {
+			want = append(want, answer.Choose(scores[0], r.Temperature, r.Seed, len(want)))
+			known = append(known, want[len(want)-1])
+		}
+	}
+	got := answerOf(t, m, Settings{Together: 8, Threads: 1, BreakRule4: true}, r)
+	if !slices.Equal(got.tokens, want) {
+		t.Errorf("tokens %v, by hand %v", got.tokens, want)
+	}
+}
+
 // Requests with temperatures and seeds of their own, with so few blocks that
 // somebody is pushed out in an answer. run holds each against alone.
 func TestTemperaturesAndSeedsAtOnce(t *testing.T) {
@@ -107,6 +136,7 @@ func TestTemperaturesAndSeedsAtOnce(t *testing.T) {
 	for i, temperature := range []float64{0.8, 0, 0.8, 2, 0.8} {
 		r[i].Temperature, r[i].Seed = temperature, uint64(i+1)
 	}
+	r[4].Seed += 1 << 32 // all 64 bits of a seed count
 	got := run(t, tiny(t), pool(4, 10), Settings{Together: 8, Threads: 1}, r)
 	if got.pushedInAnswer == 0 || got.lost < got.pushed {
 		t.Errorf("%d push-outs in an answer, Pushed %d for %d seen: %v", got.pushedInAnswer, got.lost, got.pushed, got.steps)

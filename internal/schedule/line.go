@@ -36,21 +36,19 @@ import (
 
 // Settings say how many are worked on at once.
 type Settings struct {
-	Together int // most requests that run at once
-	Rows     int // most rows in one step, 0 for no limit
-	Threads  int
-	// BreakRule4 is the version that must fail: see choose.
-	BreakRule4 bool
+	Together   int // most requests that run at once
+	Rows       int // most rows in one step, 0 for no limit
+	Threads    int
+	BreakRule4 bool // the version that must fail: see choose
 }
 
 // Request is one question and how long its answer is to be.
 type Request struct {
-	ID       int
-	Question []int
-	Length   int
-	// Temperature and Seed say how each new token is chosen: see answer.Choose.
-	Temperature float64 // 0 or more. At 0 the seed does nothing
-	Seed        uint64
+	ID          int
+	Question    []int
+	Length      int
+	Temperature float64 // 0 or more: how each new token is chosen, see answer.Choose
+	Seed        uint64  // at temperature 0 it does nothing
 	// Watch may be nil, and may give nil. It is asked once for every row, so
 	// again for a position that is read again after a push-out. What it gives is
 	// engine.Row.Watch. A row has scores, also among its layer values, only if
@@ -123,7 +121,7 @@ func (l *Line) check(r Request) error {
 	switch s := l.settings; {
 	// answer.Choose would panic on it, in the middle of everybody's step.
 	case !(r.Temperature >= 0) || math.IsInf(r.Temperature, 1): // the first half takes NaN too
-		return fmt.Errorf("temperature %v, want a number of 0 or more", r.Temperature)
+		return fmt.Errorf("temperature %v, want a finite number, 0 or more", r.Temperature)
 	case s.Together < 1 || s.Rows < 0 || s.Threads < 1:
 		return fmt.Errorf("it could never run with %d requests at once, %d rows a step and %d threads",
 			s.Together, s.Rows, s.Threads)
