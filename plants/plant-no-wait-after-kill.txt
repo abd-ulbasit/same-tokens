@@ -1,0 +1,6 @@
+# A killed command is still there for a moment. Once in about 15 runs a test saw it.
+file: scripts/plant-workers.sh
+old: gone || echo "plant: something
+new: : || echo "plant: something
+run: scripts/plant-test.sh signals
+says: FAIL    stop waits until what it killed is gone

@@ -16,16 +16,26 @@ running() {
   return 1
 }
 
-# stop: ends the workers and all they started. TERM, so that a command can clean up;
-# what is still there after 5 seconds is killed.
-stop() {
-  local pid i
-  for pid in ${workers[@]+"${workers[@]}"}; do kill -TERM -- "-$pid" 2>/dev/null || :; done
+# gone: waits until nothing of the workers is left, for 5 seconds at most.
+gone() {
+  local i
   for ((i = 0; i < 50; i++)); do
     running || return 0
     sleep 0.1
   done
+  return 1
+}
+
+# stop: ends the workers and all they started. TERM, so that a command can clean up;
+# what is still there after 5 seconds is killed. It then waits again: a killed process
+# is there until the system has taken it away, and until then it can hold a file in the
+# folder that is removed next.
+stop() {
+  local pid
+  for pid in ${workers[@]+"${workers[@]}"}; do kill -TERM -- "-$pid" 2>/dev/null || :; done
+  ! gone || return 0
   for pid in ${workers[@]+"${workers[@]}"}; do kill -KILL -- "-$pid" 2>/dev/null || :; done
+  gone || echo "plant: something that was killed is still there after 5 seconds" >&2
 }
 
 # The jobs, each a list of places in plants[].

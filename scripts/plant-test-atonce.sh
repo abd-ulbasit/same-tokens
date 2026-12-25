@@ -147,6 +147,25 @@ stopped() {
   is "$1 $3${4:+ again}: no temporary folder is left" empty "$tmp/own"
   [ ${#left[@]} -eq 0 ] || kill -KILL "${left[@]}" 2>/dev/null || :
 }
+# A killed command is there until the system has taken it away: a check that looked at
+# once found it, now and then. So stop must wait. Here nothing heeds TERM, and after the
+# KILL it takes $1 looks until all is gone.
+stops() (
+  # shellcheck source=scripts/plant-workers.sh
+  . "$repo/scripts/plant-workers.sh"
+  workers=(1) sent='' looks=0 needed=$1
+  kill() { sent+="$1 " looks=0; }
+  running() { looks=$((looks + 1)) && [[ $sent != *KILL* || $looks -lt $needed ]]; }
+  sleep() { :; }
+  stop
+  echo "$sent$looks"
+)
+stops 4 >"$tmp/out" 2>&1
+is "stop waits until what it killed is gone" test "$(cat "$tmp/out")" = "-TERM -KILL 4"
+# What never goes away must not hang the script, and must be said.
+stops 1000 >"$tmp/out" 2>&1
+is "but not for ever, and then it says so" test "$(cat "$tmp/out")" = \
+  $'plant: something that was killed is still there after 5 seconds\n-TERM -KILL 50'
 stopped INT 130 -
 stopped TERM 143 -
 stopped HUP 129 -
