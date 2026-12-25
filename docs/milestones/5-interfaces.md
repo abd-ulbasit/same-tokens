@@ -194,7 +194,7 @@ others, the refused ones with their reason, go to `docs/evidence/price/`.
 
 Folders `engine-mac` and `engine-runner`, each with `safe`, `fast` and `price` as `.json` and `.txt`. `gate milestone-5 DIR`:
 
-1. The command, the questions, the lengths, the cuts, the memory and the model's sha256 are those above, and all files have one program and system. `safe` and `fast` have one processor too. The price names its own, which may be another.
+1. The command, the questions, the lengths, the cuts, the memory and the model's sha256 are those above, and all files of a folder have one program and system, the two folders not: a Mac and a Linux machine run two builds. `safe` and `fast` have one processor too. The price names its own, which may be another.
 2. **safe:** `Broken` is "", every row counts, `Changed` and `OtherScores` are 0 in every row.
 3. **fast:** `Broken` is "rule 1", every row counts, `OtherScores` is above 0 in both "together" rows. What the others say is printed and not asked.
 4. **price:** must be there and count in `engine-runner`. In `engine-mac` it may be missing, and the gate then prints that it is. If it is there it must count.
