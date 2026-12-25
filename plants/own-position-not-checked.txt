@@ -1,0 +1,6 @@
+# A line that is missing or comes twice would pass for the answer.
+file: internal/own/answer.go
+old: case token.Position != sent+n:
+new: case token.Position < 0:
+run: go test -run TestAnswersThatAreRefused ./internal/own
+says: --- FAIL: TestAnswersThatAreRefused

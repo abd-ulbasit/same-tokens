@@ -1,0 +1,6 @@
+# The rules for our engine say a block has 16 tokens. No results file can say it.
+file: cmd/engine/run.go
+old: return memory.NewPool(s.Layers, s.Keys*s.HeadWidth, blockPositions, blocks)
+new: return memory.NewPool(s.Layers, s.Keys*s.HeadWidth, 8, blocks)
+run: go test -run TestABlockHas16Tokens ./internal/own
+says: --- FAIL: TestABlockHas16Tokens

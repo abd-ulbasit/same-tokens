@@ -1,0 +1,6 @@
+# Two engines in one answer would pass for one.
+file: internal/own/answer.go
+old: case token.Engine != mark:
+new: case token.Engine == "":
+run: go test -run TestAnswersThatAreRefused ./internal/own
+says: --- FAIL: TestAnswersThatAreRefused
