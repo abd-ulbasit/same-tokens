@@ -198,12 +198,14 @@ for n in 1 2 3 4; do
   is "an engine that fails in run $n ends with 2" ends 2 "the engine failed in the ${names[n - 1]} run"
   is "and nothing is judged, and the lock is gone" test "$(grep -c ^verdict "$CALLS")" = 0 -a ! -e "$repo/.cache/engine.lock"
 done
-tiny && status=0 && { "$repo/scripts/together.sh" >&- 2>"$tmp/out" || status=$?; }
+# Started with bash and not through "env" in its first line: the env of Ubuntu 26.04 puts /dev/null in the place of
+# a closed output, and then there is nothing left to notice.
+tiny && status=0 && { bash "$repo/scripts/together.sh" >&- 2>"$tmp/out" || status=$?; }
 is "with standard output closed nothing is judged, and it ends with 2" ends 2 "writing to standard output failed"
 is "and gives up the lock" unlocked
-tiny && status=0 && { "$repo/scripts/together.sh" >&- 2>&- || status=$?; }
+tiny && status=0 && { bash "$repo/scripts/together.sh" >&- 2>&- || status=$?; }
 is "with both outputs closed it still ends with 2" test "$status" = 2
-tiny && with code-1 2 && status=0 && { "$repo/scripts/together.sh" >"$tmp/out" 2>&- || status=$?; }
+tiny && with code-1 2 && status=0 && { bash "$repo/scripts/together.sh" >"$tmp/out" 2>&- || status=$?; }
 is "and so does a refused run whose reason nobody can read" test "$status" = 2
 for signal in TERM INT HUP; do
   tiny && with "stop-$signal" 1 && run
