@@ -237,7 +237,10 @@ PATH=${PATH#"$tmp/tools:"}
 is "Pods with standard output closed end with 2" ends 2 "writing to standard output failed"
 is "and leave no cluster" no_cluster
 pods_copy
-{ PATH=$tmp/tools:$PATH TMPDIR=$tmp/t "$repo/scripts/kills.sh" pods 2>&1 || echo "$?" >"$CODES/status"; } | head -n 2 >"$tmp/out"
+# GitHub's runner ignores the signal of a closed pipe from the start, and bash cannot undo that. Then this test would
+# pass without the line in kills.sh that it is for. So perl turns the signal on again.
+{ PATH=$tmp/tools:$PATH TMPDIR=$tmp/t perl -e '$SIG{PIPE} = "DEFAULT"; exec @ARGV or exit 3' \
+  "$repo/scripts/kills.sh" pods 2>&1 || echo "$?" >"$CODES/status"; } | head -n 2 >"$tmp/out"
 is "into a pipe that is closed early they end with 2" test "$(cat "$CODES/status")" = 2
 is "and leave no cluster either" no_cluster
 fi
