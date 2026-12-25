@@ -1,0 +1,8 @@
+# check is passed over when a job fails, which counts as green.
+file: .github/workflows/check.yml
+old:
+|    if: ${{ always() }}
+|
+new:
+run: scripts/check-yml-test.sh
+says: FAIL    the job check is as written here

@@ -50,7 +50,7 @@ jobs:
 
   plants:
     runs-on: ubuntu-latest
-    # 376 planted mistakes, 4 at once, took 6 minutes.
+    # The time grows with the number of files in plants/. Raise this before the job gets near it.
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

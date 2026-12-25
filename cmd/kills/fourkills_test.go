@@ -7,6 +7,7 @@ package main
 // that four rounds do not have.
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -18,7 +19,7 @@ func TestFourKills(t *testing.T) {
 	// With something wrong, no engine may take the rest of an answer. The router
 	// must then give up soon, and not after its minute. A right run never waits:
 	// the surviving engine takes the question when it is asked.
-	c.args["-router"] = c.noted(t, "router-soon", "exec "+c.args["-router"]+` "$@" -patience 2s`)
+	c.args["-router"] = c.standIn(t, "router-soon", "become", filepath.Join(built, "router"), "-patience", "2s")
 	if code, said := c.runIt(t); code != 0 {
 		t.Fatalf("no record: exit %d: %s", code, said)
 	}

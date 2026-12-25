@@ -2,5 +2,5 @@
 file: Makefile
 old: check: check-code check-plants check-kills
 new: check: check-code check-plants
-run: scripts/kills-test.sh workflow
+run: scripts/check-yml-test.sh
 says: FAIL    make check runs the kills too

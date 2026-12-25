@@ -10,6 +10,9 @@
 # end green. So it passes only when the judge ends with exactly 0 for the right version and with exactly 1 for
 # each wrong one. A run is never tried again: its record stays, to be looked at.
 #
+# Records: each call writes into a new folder under .cache/kills. When all three were as wanted, that folder
+# becomes .cache/kills/passed, in place of the one before. Else it stays under its own name.
+#
 # Exit code 0: passed. 1: judged and not as wanted. 2: could not run, or the judge refused a run.
 set -euo pipefail
 # With CDPATH set, cd could go to another folder of the same name.
@@ -71,10 +74,10 @@ for command in engine router kills verdict; do
   child go build -trimpath -buildvcs=false -o "$tmp/$command" "./cmd/$command" || stop "building cmd/$command failed"
 done
 
-# A folder of its own for each call: an earlier record, which may be a refused one, is never replaced.
+# A folder of its own for each call, so that two calls at once do not mix their records.
 mkdir -p .cache/kills || stop "making .cache/kills failed"
 records=$(mktemp -d ".cache/kills/$where-XXXXXX") || stop "making a folder for the records failed"
-say "kills: the records and what was said stay in $records"
+say "kills: the records and what is said are written to $records"
 
 worst=0 unwanted=()
 # not_as_wanted CODE TEXT: keeps it for the end. The worst code wins.
@@ -119,5 +122,22 @@ for text in ${unwanted[@]+"${unwanted[@]}"}; do
   echo "kills: not as wanted: $text" >&2 || true
 done
 ((worst)) || say "kills: passed: the judge ended with 0 for the right version and with 1 for each wrong one"
-say "kills: the records and what was said stay in $records"
+
+# A run that passed takes the place of the one that passed before: nothing in them is left to explain, and
+# they are large. One that did not pass stays for good. Only one call at a time may change "passed": a file
+# made with set -C can be made by one only. A call that does not get it keeps its own folder.
+if ((!worst)); then
+  trap '' INT TERM HUP # nothing runs any more, and the lock must not be left behind
+  lock=.cache/kills/passed.lock
+  if (set -C && : >"$lock") 2>/dev/null; then
+    moved=0
+    { rm -rf .cache/kills/passed && mv "$records" .cache/kills/passed; } || moved=$?
+    rm "$lock"
+    ((moved == 0)) || stop "moving $records to .cache/kills/passed failed"
+    records=.cache/kills/passed
+  else
+    say "kills: $lock is there, so the records keep their own folder. If no other call is running, remove it."
+  fi
+fi
+say "kills: the records and what was said are in $records"
 exit "$worst"

@@ -3,4 +3,4 @@ file: scripts/kills.sh
 old: records=$(mktemp -d ".cache/kills/$where-XXXXXX") || stop "making a folder for the records failed"
 new: records=.cache/kills/$where-same && mkdir -p "$records"
 run: scripts/kills-test.sh runs
-says: FAIL    a second call leaves the records of the first
+says: FAIL    a run that was refused keeps its records after one that passed

@@ -7,5 +7,5 @@ old:
 new:
 |  kills:
 |
-run: scripts/kills-test.sh workflow
-says: FAIL    the job kills waits for code, so that no more than two run here
+run: scripts/check-yml-test.sh
+says: FAIL    the job kills is as written here

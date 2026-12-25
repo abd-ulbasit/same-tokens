@@ -15,7 +15,7 @@ help: ## list the targets
 check: check-code check-plants check-kills ## all the cheap checks (no model, no cluster)
 
 .PHONY: check-code
-check-code: check-go check-joined check-size check-shell check-affected check-tables check-engine check-python check-text check-tokens gate ## make check without the planted mistakes: GitHub runs the two side by side
+check-code: check-go check-joined check-size check-shell check-affected check-yml check-tables check-engine check-python check-text check-tokens gate ## make check without the planted mistakes: GitHub runs the two side by side
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -38,8 +38,12 @@ check-plants: ## every mistake planted by plants/*.txt is still caught, and scri
 	scripts/plant-test.sh
 	scripts/plant.sh
 
+.PHONY: check-yml
+check-yml: ## the jobs of check.yml that decide what is green are as scripts/check-yml-test.sh has them
+	scripts/check-yml-test.sh
+
 .PHONY: check-kills
-check-kills: ## kills of processes with the tiny model: the right version passes, each wrong one fails, and the script can fail
+check-kills: check-yml ## kills of processes with the tiny model: the right version passes, each wrong one fails, and the script can fail
 	scripts/kills-test.sh
 	scripts/kills.sh processes
 

@@ -1,0 +1,8 @@
+# The step of the kills is passed over.
+file: .github/workflows/check.yml
+old:       - run: make check-kills
+new:
+|      - run: make check-kills
+|        if: false
+run: scripts/check-yml-test.sh
+says: FAIL    the job kills is as written here

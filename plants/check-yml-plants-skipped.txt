@@ -1,0 +1,11 @@
+# The step of the plants is passed over.
+file: .github/workflows/check.yml
+old:
+|      - run: make check-plants
+|
+new:
+|      - run: make check-plants
+|        if: false
+|
+run: scripts/check-yml-test.sh
+says: FAIL    the job plants is as written here

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs kills.sh in a copy of the repository, with played programs in place of go, the program that kills and
-# the judge: no Go build, no engine. Also looks at how check.yml and the Makefile call it.
+# the judge: no Go build, no engine.
 # What would go wrong if it were wrong: kills.sh could end green after a run that was refused or a wrong
 # version that was not caught, or leave engines running, and every change would look checked.
 # Usage: kills-test.sh [PART]. All parts without it: a plant needs only the part that catches it. Checks are
@@ -48,7 +48,7 @@ if [[ -e $CODES/leaves-$name ]]; then
   sleep 20 >/dev/null 2>&1 &
   echo "$!" >"$CODES/pids"
 fi
-[[ -e $CODES/norecord-$name ]] || echo "a record" >"$out"
+[[ -e $CODES/norecord-$name ]] || echo "a record of call $PPID" >"$out"
 echo "kills: said of $name"
 [[ ! -e $CODES/kills-$name ]] || exit "$(<"$CODES/kills-$name")"
 KILLS
@@ -88,6 +88,7 @@ says() { grep -qF -- "$1" "$tmp/out"; }
 ends() { [[ $status == "$1" ]] && says "$2"; } # ends CODE TEXT
 calls() { grep -c "^$1 " "$CALLS" || true; }
 records() { echo "$repo"/.cache/kills/processes-*; }
+passed() { echo "$repo/.cache/kills/passed"; }
 no_temporary() { [[ -z $(ls -A "$tmp/t") ]]; }
 # Nothing that a played program started is left. A killed process is there until the system has taken it
 # away, so it is looked at for 5 seconds; one that nothing killed is there for 20.
@@ -118,14 +119,30 @@ is "each with its own record" diff <(grep '^verdict ' "$CALLS" | sed 's/.*\/\(.*
 for name in "${names[@]}"; do
   is "what the judge says of $name is told" says "the judge's words of $name"
   is "and what the program that kills said" says "kills: said of $name"
-  is "the record of $name stays, and the judge's words" test -s "$(records)/$name.json" -a -s "$(records)/$name.txt"
+  is "the record of $name stays, and the judge's words" test -s "$(passed)/$name.json" -a -s "$(passed)/$name.txt"
 done
-is "the folder of the records is named" says "stay in .cache/kills/processes-"
+is "the folder of the records is named" says "are in .cache/kills/passed"
 is "and no temporary folder stays" no_temporary
-first=$(records)
+is "no other folder of records stays" test ! -e "$(records)"
+first=$(<"$(passed)/right.json")
 run
-is "a second call leaves the records of the first" test -s "$first/right.json" -a "$(records | wc -w)" -eq 2
+is "a second call that passes takes the place of the first" test "$(<"$(passed)/right.json")" != "$first"
+is "and leaves one set of records" test "$(find "$(passed)" -mindepth 1 | wc -l)" -eq 9 -a ! -e "$(records)"
+is "and no lock" test ! -e "$repo/.cache/kills/passed.lock"
+# Another call holds the lock: what it may be writing is not touched.
+first=$(<"$(passed)/right.json")
+: >"$repo/.cache/kills/passed.lock"
+run
+is "while another call writes passed, a call passes" ends 0 "passed.lock is there"
+is "and keeps its records in its own folder" test -s "$(records)/right.json" -a "$(<"$(passed)/right.json")" = "$first"
+is "which it names" says "are in .cache/kills/processes-"
+is "and leaves the other's lock" test -e "$repo/.cache/kills/passed.lock"
 
+copy && with judge-right 2 && run
+kept=$(records)
+rm "$CODES/judge-right"
+run
+is "a run that was refused keeps its records after one that passed" test -s "$kept/right.json" -a -s "$(passed)/right.json"
 fi
 
 # want CODE WHAT TEXT [FILE VALUE]...: one call with those files in $CODES.
@@ -140,7 +157,7 @@ want() {
 if part verdicts; then
 want 1 "the judge's 1 for the right version" "not as wanted: right: the judge ended with 1, want 0" judge-right 1
 is "and the other two are run all the same" test "$(calls kills)" = 3
-is "and the record stays" test -s "$(records)/right.json"
+is "and the record stays in its own folder" test -s "$(records)/right.json" -a ! -e "$(passed)"
 want 2 "a refused right version" "not as wanted: right: the judge ended with 2, want 0" judge-right 2
 for name in rule-1 rule-4; do
   want 1 "a wrong version that passes, $name" "not as wanted: $name: the judge ended with 0, want 1" "judge-$name" 0
@@ -149,6 +166,7 @@ done
 want 2 "a judge that ends with another code" "the judge ended with 3" judge-rule-1 3
 want 2 "one refused and one not passed" "not as wanted: right: the judge ended with 1" judge-right 1 judge-rule-4 2
 is "and the other is named too" says "not as wanted: rule-4: the judge ended with 2"
+want 2 "one refused and then one not passed" "not as wanted: right: the judge ended with 2" judge-right 2 judge-rule-4 0
 fi
 
 if part broken; then
@@ -210,27 +228,6 @@ done
 
 fi
 
-if part workflow; then
-# check.yml: the one job that the rules of main ask for must not be green when the kills are not. Its line
-# is run here as GitHub would run it.
-yml=$here/.github/workflows/check.yml
-line=$(sed -n 's/^      - run: \(echo "code .*\)$/\1/p' "$yml")
-result() { CODE=$1 PLANTS=$2 KILLS=$3 bash -c "$line" >/dev/null 2>&1; }
-job() { sed -n "/^  $1:\$/,/^  [a-z]*:\$/p" "$yml"; }
-is "check asks for the job kills" grep -qxF '    needs: [code, plants, kills]' <<<"$(job check)"
-is "and is told how it ended" grep -qxF '          KILLS: ${{ needs.kills.result }}' "$yml"
-is "it is green when all three are" result success success success
-for bad in "failure success success" "success failure success" "success success failure" "success success skipped"; do
-  # shellcheck disable=SC2086 # three words
-  is "it is not green with $bad" eval "! result $bad"
-done
-is "the job kills waits for code, so that no more than two run here" grep -qxF '    needs: code' <<<"$(job kills)"
-is "and runs the check" grep -qxF '      - run: make check-kills' <<<"$(job kills)"
-is "make check runs the kills too" grep -q '^check: check-code check-plants check-kills ' "$here/Makefile"
-is "and they are the test of the script, then the script" diff \
-  <(sed -n '/^check-kills:/,/^$/p' "$here/Makefile" | grep "$(printf '^\t')" | tr -d '\t') \
-  <(printf '%s\n' scripts/kills-test.sh "scripts/kills.sh processes")
-fi
 # A name that no part has must not pass.
 ((parts)) || { echo "FAIL    there is no part '$only'"; failed=1; }
 exit "$failed"

@@ -1,0 +1,8 @@
+# The job of the code may fail.
+file: .github/workflows/check.yml
+old:       - run: make check-code
+new:
+|      - run: make check-code
+|        continue-on-error: true
+run: scripts/check-yml-test.sh
+says: FAIL    the job code is as written here
