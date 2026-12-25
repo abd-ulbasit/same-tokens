@@ -1,0 +1,11 @@
+# Every recipe of the Makefile may fail.
+file: Makefile
+old:
+|.PHONY: check-yml
+|
+new:
+|.IGNORE:
+|.PHONY: check-yml
+|
+run: scripts/check-yml-test.sh
+says: FAIL    no recipe of the Makefile may fail unseen

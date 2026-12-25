@@ -3,4 +3,4 @@ file: .github/workflows/check.yml
 old: "$CODE $PLANTS $KILLS" = "success success success"
 new: "$CODE $PLANTS" = "success success"
 run: scripts/check-yml-test.sh
-says: FAIL    the job check is as written here
+says: FAIL    check.yml is the text that was looked at

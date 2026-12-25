@@ -470,7 +470,7 @@ made in a test, without any process. `PLANTS_AT_ONCE`, on its way to main, lets 
 (`router-conditions-not-looked-at`). *The second engine under other conditions* is planted in the engine: every start says conditions of its own, and the judge refuses with `other conditions`. Tried by hand with the router's look at the header
 also gone, and with its look at `/state` gone too: the same refusal. `TestFourKills` starts the router with `-patience 2s`, so that a run where no engine may take the rest ends in seconds. A right run never waits for that.
 `scripts/kills.sh` runs the three versions one after the other: side by side saved 5 s of 54 s, on a load of about 30. A call that passes leaves its records in `.cache/kills/passed`, in place of the earlier ones. One that does not keeps them in a folder of its own.
-`scripts/check-yml-test.sh` holds the text of the jobs that decide what is green. The jobs `code` and `kills` both run it, so that neither can be switched off unseen.
+`scripts/check-yml-test.sh` holds the sha256 of `check.yml`, comments and pinned commits left out, so that every other change of it is looked at. The jobs `code` and `kills` both run it, so that neither can be switched off unseen.
 
 ## How each check could pass while being wrong
 

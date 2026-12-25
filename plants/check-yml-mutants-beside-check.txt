@@ -3,4 +3,4 @@ file: .github/workflows/check.yml
 old: needs: [code, check, specs]
 new: needs: [code, specs]
 run: scripts/check-yml-test.sh
-says: FAIL    the job mutants waits for all of them
+says: FAIL    check.yml is the text that was looked at

@@ -1,0 +1,6 @@
+# Another pinned commit changes the sum.
+file: scripts/check-yml-test.sh
+old: -e '/uses:/s/@[0-9a-f]\{40\}/@PINNED/' 
+new:
+run: scripts/check-yml-test.sh
+says: FAIL    another comment or pinned commit changes nothing

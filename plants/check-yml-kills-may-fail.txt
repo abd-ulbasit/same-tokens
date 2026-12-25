@@ -10,4 +10,4 @@ new:
 |    continue-on-error: true
 |
 run: scripts/check-yml-test.sh
-says: FAIL    the job kills is as written here
+says: FAIL    check.yml is the text that was looked at
