@@ -1,0 +1,6 @@
+# The lie other-score is also told to a request that is alone.
+file: internal/fake/engine_parts.go
+old: !l.company ||
+new: false ||
+run: go test ./internal/fake -run TestEngineLies
+says: --- FAIL: TestEngineLies

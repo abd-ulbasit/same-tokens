@@ -1,0 +1,6 @@
+# A killed engine may have answered a run.
+file: internal/judge/engine_kill.go
+old: case len(runs) > 0:
+new: case len(runs) > 9:
+run: go test -run 'TestEngineKilledHadAnswered' ./internal/judge
+says: --- FAIL: TestEngineKilledHadAnswered

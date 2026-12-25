@@ -7,6 +7,10 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
+// killRule is a rule of the first half of a kill that only one kind of server
+// has. question is what was sent for it.
+type killRule func(b base, k record.Kill, question []int) *refusal
+
 // killSignal is the signal that cannot be caught, so the server had no say.
 const killSignal = 9
 
@@ -55,10 +59,22 @@ func (b base) judgeKill(k record.Kill, question []int) *refusal {
 			return why
 		}
 	}
+	for _, rule := range b.kind.first {
+		if why := rule(b, k, question); why != nil {
+			return why
+		}
+	}
+	return b.secondHalf(k, question)
+}
+
+// secondHalf holds what the new server answered to the rules of a run, one of
+// one answer. question is what was sent for the kill, and at least the cut of
+// it must have arrived.
+func (b base) secondHalf(k record.Kill, question []int) *refusal {
 	// What arrived after the cut is not sent: the control did not send it either.
 	want := []record.Answer{{Question: k.Question, Sent: slices.Concat(question, k.Received[:k.Cut])}}
 	rest := record.Run{Before: k.Before, After: k.After, Answers: []record.Answer{k.Rest}}
-	return firstRefusal(b.hold(rest, want, k.Cut), append(everyRun(), notAlone, pushedOut)...)
+	return firstRefusal(b.hold(rest, want, k.Cut), b.oneAtATime()...)
 }
 
 // stoppedBeforeAnyToken comes before the rules about the kill: a server that

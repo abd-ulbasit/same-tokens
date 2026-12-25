@@ -34,7 +34,10 @@ const (
 	StillAnswers   Code = "still-answers"
 	SameStart      Code = "same-start"
 	LostToken      Code = "lost-token"
-	Rounds         Code = "rounds" // missing, in the wrong order, or not "together"
+	Rounds         Code = "rounds"       // missing, in the wrong order, or not "together"
+	NotSaid        Code = "not-said"     // the rule needs a number that this server does not give
+	OtherEngine    Code = "other-engine" // a token with the mark of another start
+	Uncounted      Code = "uncounted"    // more rows than the questions explain
 	TooNoisy       Code = "too-noisy"
 )
 
@@ -46,7 +49,7 @@ type Row struct {
 	Run            int    // 1 or 2 for the two together runs, else 0
 	Asked, Changed int
 	First, Last    int     // earliest and latest position of a first difference, from 1; 0 when none
-	PerStep        float64 // requests per step, at least; 0 where it decides nothing
+	PerStep        float64 // requests per step, at least; our engine: tokens written per step; 0 where it decides nothing
 	PerCall        float64 // tokens written per call; 0 where it decides nothing
 	Pushed         int64
 	Code           Code

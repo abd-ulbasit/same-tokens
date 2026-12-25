@@ -1,0 +1,6 @@
+# The lie on a first half spoils a second question also when nothing came before it.
+file: internal/fake/engine_parts.go
+old: return continued && r.id == 2
+new: return (continued || r.id == 2) && r.id == 2
+run: go test -run '^TestEngineLies$' ./internal/fake
+says: --- FAIL: TestEngineLies

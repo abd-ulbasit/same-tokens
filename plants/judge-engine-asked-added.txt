@@ -1,0 +1,6 @@
+# The questions before a run are added, not taken off.
+file: internal/judge/engine.go
+old: asked := s.run.After.Counted.Asked - s.run.Before.Counted.Asked
+new: asked := s.run.After.Counted.Asked + s.run.Before.Counted.Asked
+run: go test -run '^TestEngineRulesSubtract$' ./internal/judge
+says: --- FAIL: TestEngineRulesSubtract

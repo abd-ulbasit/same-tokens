@@ -1,0 +1,6 @@
+# A server the judge does not know is judged as one with no rules of its own.
+file: internal/judge/kinds.go
+old: if !known {
+new: if !known && h.Speaks == "" {
+run: go test -run 'TestUnknownKind' ./internal/judge
+says: --- FAIL: TestUnknownKind

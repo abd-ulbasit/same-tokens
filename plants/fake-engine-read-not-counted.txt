@@ -1,0 +1,6 @@
+# The tokens of a question are not counted as read.
+file: internal/fake/engine_line.go
+old: l.said.Read += r.question
+new: l.said.Read++
+run: go test ./internal/fake -run TestEngineAgainstTheRealOne
+says: --- FAIL: TestEngineAgainstTheRealOne

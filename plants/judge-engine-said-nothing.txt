@@ -1,0 +1,6 @@
+# A number is passed over where the server says it gives none.
+file: internal/judge/kinds.go
+old: saidNothing, counted, newEngine,
+new: counted, newEngine,
+run: go test -run 'TestWhichRulesHold' ./internal/judge
+says: --- FAIL: TestWhichRulesHold

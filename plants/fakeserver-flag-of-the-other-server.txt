@@ -1,0 +1,6 @@
+# A flag of the other server is taken and does nothing.
+file: cmd/fakeserver/main.go
+old: if of != "" && of != speaks && err == nil {
+new: if of != "" && of != speaks && err != nil {
+run: go test ./cmd/fakeserver -run TestEngineListAndRefusals
+says: --- FAIL: TestEngineListAndRefusals

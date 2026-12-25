@@ -1,0 +1,6 @@
+# The lines before a kill may be of another engine.
+file: internal/judge/kinds.go
+old: first:    []killRule{markOfKill, nothingKept},
+new: first:    []killRule{nothingKept},
+run: go test -run 'TestEngineKill' ./internal/judge
+says: --- FAIL: TestEngineKill

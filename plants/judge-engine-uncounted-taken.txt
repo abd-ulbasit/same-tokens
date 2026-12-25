@@ -1,0 +1,6 @@
+# More rows than the questions explain are taken.
+file: internal/judge/engine.go
+old: case over > 0:
+new: case over > 1:
+run: go test -run 'TestEngineEveryRun' ./internal/judge
+says: --- FAIL: TestEngineEveryRun

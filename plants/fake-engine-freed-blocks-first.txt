@@ -1,0 +1,6 @@
+# Blocks that are given back are taken again before all others.
+file: internal/fake/engine_line.go
+old: l.free = append(l.free, b)
+new: l.free = slices.Insert(l.free, 0, b)
+run: go test ./internal/fake -run TestEnginePlansAsTheRealOne
+says: --- FAIL: TestEnginePlansAsTheRealOne

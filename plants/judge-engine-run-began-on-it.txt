@@ -1,0 +1,6 @@
+# A killed engine may have begun a run.
+file: internal/judge/engine_kill.go
+old: if answered || run.Before.Start == mark || run.After.Start == mark {
+new: if answered || run.After.Start == mark {
+run: go test -run '^TestEngineMarks$' ./internal/judge
+says: --- FAIL: TestEngineMarks

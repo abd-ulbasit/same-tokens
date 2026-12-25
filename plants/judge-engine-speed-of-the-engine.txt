@@ -1,0 +1,6 @@
+# Our engine gets the price of one token per step.
+file: internal/judge/speed.go
+old: if s.Speaks != "" || len(s.Unsaid) > 0 {
+new: if s.Speaks == "vllm" {
+run: go test -run 'TestSpeedOfAnotherKind' ./internal/judge
+says: --- FAIL: TestSpeedOfAnotherKind

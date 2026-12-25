@@ -87,3 +87,19 @@ func TestABlockHas16Tokens(t *testing.T) {
 		}
 	}
 }
+
+// The judge takes an engine for new when all it counted is 0. So a new one has
+// to count nothing, also nothing from loading its model.
+func TestANewEngineHasCountedNothing(t *testing.T) {
+	// Only matters when something is wrong.
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	defer cancel()
+	got, err := start(ctx, t, built(t)).Counters(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Calls != 0 || got.Read != 0 || got.Written != 0 || got.Pushed != 0 ||
+		got.Counted.Asked != 0 || got.Counted.Rows != 0 {
+		t.Errorf("a new engine: %+v %+v", got, *got.Counted)
+	}
+}

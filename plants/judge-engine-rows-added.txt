@@ -1,0 +1,6 @@
+# The rows before a run are added, not taken off.
+file: internal/judge/engine.go
+old: over := s.run.After.Counted.Rows - s.run.Before.Counted.Rows
+new: over := s.run.After.Counted.Rows + s.run.Before.Counted.Rows
+run: go test -run '^TestEngineRulesSubtract$' ./internal/judge
+says: --- FAIL: TestEngineRulesSubtract

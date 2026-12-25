@@ -1,0 +1,6 @@
+# A new engine is said to have counted a step.
+file: internal/own/own.go
+old: Calls: int64(s.Steps),
+new: Calls: int64(s.Steps) + 1,
+run: go test -run '^TestANewEngineHasCountedNothing$' ./internal/own
+says: --- FAIL: TestANewEngineHasCountedNothing
