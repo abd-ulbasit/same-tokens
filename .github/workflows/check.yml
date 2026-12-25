@@ -50,9 +50,9 @@ jobs:
 
   plants:
     runs-on: ubuntu-latest
-    # The time grows with the number of files in plants/: 648 took 13 minutes in run 51754112593. Raise this
-    # before the job gets near it.
-    timeout-minutes: 30
+    # The time grows with the number of files in plants/, and one machine is slower than another: 797 took 16 to
+    # 20 minutes in runs 51812490223 and 51821098309. Raise this before the job gets near it.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
