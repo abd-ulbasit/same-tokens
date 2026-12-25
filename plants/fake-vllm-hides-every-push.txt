@@ -1,0 +1,6 @@
+# No push-out is counted.
+file: internal/fake/vllm_lies.go
+old: l.done["pushes"] != 2
+new: l.done["pushes"] == 0
+run: go test -count=1 -run '^TestVLLMLies$' ./internal/fake
+says: --- FAIL: TestVLLMLies

@@ -1,0 +1,6 @@
+# An answer longer than the model's length is given whole.
+file: internal/fake/vllm.go
+old: want := min(q.MaxTokens, s.options.MaxModelLen-len(q.Prompt))
+new: want := max(q.MaxTokens, 1)
+run: go test -count=1 -run '^TestVLLMRefusesAsTheRealOne$' ./internal/fake
+says: --- FAIL: TestVLLMRefusesAsTheRealOne

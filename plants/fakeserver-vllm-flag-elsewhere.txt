@@ -1,0 +1,10 @@
+# A flag of vLLM is taken for another server.
+file: cmd/fakeserver/main.go
+old:
+|			of = theirVLLM
+|
+new:
+|			of = ""
+|
+run: go test -count=1 -run '^TestVLLMListAndFlags$' ./cmd/fakeserver
+says: --- FAIL: TestVLLMListAndFlags

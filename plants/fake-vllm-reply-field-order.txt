@@ -1,0 +1,12 @@
+# Two fields of a reply change places.
+file: internal/fake/vllm_reply.go
+old:
+|	Logprobs any     `json:"logprobs"`
+|	Finish   *string `json:"finish_reason"`
+|
+new:
+|	Finish   *string `json:"finish_reason"`
+|	Logprobs any     `json:"logprobs"`
+|
+run: go test -count=1 -run '^TestVLLMRepliesHaveTheRealForm$' ./internal/fake
+says: --- FAIL: TestVLLMRepliesHaveTheRealForm

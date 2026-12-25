@@ -1,0 +1,8 @@
+# A step is not counted by the counters.
+file: internal/fake/vllm_line.go
+old:
+|	l.counters.calls++
+|
+new:
+run: go test -count=1 -run '^TestVLLMLies$' ./internal/fake
+says: --- FAIL: TestVLLMLies

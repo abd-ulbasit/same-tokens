@@ -108,7 +108,7 @@ func TestEngineListAndRefusals(t *testing.T) {
 		{"-speaks engine -lie drafts", "drafts"},
 		{"-speaks engine -lie nonsense", "nonsense"},
 		{"-lie other-score", "other-score"},
-		{"-speaks vllm", "vllm"},
+		{"-speaks nothing", "nothing"},
 		{"-speaks engine -np 8", "-np"},
 		{"-speaks engine -c 8", "-c"},
 		{"-together 8", "-together"},

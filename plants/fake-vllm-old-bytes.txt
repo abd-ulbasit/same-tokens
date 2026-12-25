@@ -1,0 +1,6 @@
+# The llama.cpp fake writes one byte more.
+file: internal/fake/metrics.go
+old: "# TYPE llamacpp:%s %s\nllamacpp:%s %s\n"
+new: "# TYPE llamacpp:%s %s\nllamacpp:%s  %s\n"
+run: go test -count=1 -run '^TestLlamaAnswersTheSameBytes$' ./internal/fake
+says: --- FAIL: TestLlamaAnswersTheSameBytes

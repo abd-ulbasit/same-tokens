@@ -1,0 +1,15 @@
+# A prompt that is read again is counted again.
+file: internal/fake/vllm_line.go
+old:
+|		if r.counted {
+|			again = true
+|			continue
+|		}
+|
+new:
+|		if r.counted {
+|			again = true
+|		}
+|
+run: go test -count=1 -run '^TestVLLMLies$' ./internal/fake
+says: --- FAIL: TestVLLMLies

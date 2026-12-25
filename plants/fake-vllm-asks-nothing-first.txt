@@ -1,0 +1,6 @@
+# The lie about a question before the kill asks nothing.
+file: internal/fake/vllm_lies.go
+old: l.started = func(l *vllmLine) {
+new: _ = func(l *vllmLine) {
+run: go test -count=1 -run '^TestVLLMLies$' ./internal/fake
+says: --- FAIL: TestVLLMLies

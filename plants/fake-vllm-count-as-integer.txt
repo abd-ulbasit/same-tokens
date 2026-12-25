@@ -1,0 +1,6 @@
+# A counter is written without its point.
+file: internal/fake/vllm_metrics.go
+old: text += ".0"
+new: text += ""
+run: go test -count=1 -run '^TestVLLMMetricsHaveTheRealForm$' ./internal/fake
+says: --- FAIL: TestVLLMMetricsHaveTheRealForm

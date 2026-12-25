@@ -1,0 +1,8 @@
+# The lie about a missing line writes every line.
+file: internal/fake/vllm_lies.go
+old:
+|held, lacked = &s, true
+|				return
+new: held, lacked = nil, true
+run: go test -count=1 -run '^TestVLLMLies$' ./internal/fake
+says: --- FAIL: TestVLLMLies

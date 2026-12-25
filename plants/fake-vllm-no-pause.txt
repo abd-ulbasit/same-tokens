@@ -1,0 +1,6 @@
+# No wait before the last token of a stream.
+file: internal/fake/vllm.go
+old: wait += s.options.Pause
+new: wait += 0
+run: go test -count=1 -run '^TestVLLMWaitsBeforeTheLastTokenOfAStream$' ./internal/fake
+says: --- FAIL: TestVLLMWaitsBeforeTheLastTokenOfAStream

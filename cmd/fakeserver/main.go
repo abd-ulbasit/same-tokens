@@ -17,6 +17,9 @@
 // cmd/engine that say how it works: -together, -blocks and -break-rule-1.
 //
 //	fakeserver -speaks engine -state FOLDER -together 8 -blocks {memory} --port {port}
+//
+// With -speaks vllm it is the fake of vLLM, with the flags of its command that
+// sametokens asks for, see vllm.go. Its standard error is that server's log.
 package main
 
 import (
@@ -26,6 +29,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/abd-ulbasit/same-tokens/internal/fake"
@@ -42,13 +46,14 @@ func main() {
 const (
 	llamaCpp  = "llama.cpp"
 	ourEngine = "engine"
+	theirVLLM = "vllm"
 )
 
 // checkSpeaks refuses a server that is not known, and a flag of the other one:
 // taken and not used, it would look as if it had done something.
 func checkSpeaks(flags *flag.FlagSet, speaks string) (err error) {
-	if speaks != llamaCpp && speaks != ourEngine {
-		return fmt.Errorf("reading the flags: -speaks is %q, want %s or %s", speaks, llamaCpp, ourEngine)
+	if speaks != llamaCpp && speaks != ourEngine && speaks != theirVLLM {
+		return fmt.Errorf("reading the flags: -speaks is %q, want %s, %s or %s", speaks, llamaCpp, ourEngine, theirVLLM)
 	}
 	flags.Visit(func(f *flag.Flag) {
 		of := ""
@@ -57,6 +62,9 @@ func checkSpeaks(flags *flag.FlagSet, speaks string) (err error) {
 			of = llamaCpp
 		case "together", "blocks", "break-rule-1":
 			of = ourEngine
+		}
+		if slices.Contains(vllmOnly, f.Name) {
+			of = theirVLLM
 		}
 		if of != "" && of != speaks && err == nil {
 			err = fmt.Errorf("reading the flags: -%s goes only with -speaks %s", f.Name, of)
@@ -76,10 +84,12 @@ func run(args []string, logTo io.Writer) error {
 	flags.IntVar(&o.Limit, "ub", 512, "tokens in a step at most")
 	flags.StringVar(&o.State, "state", "", "folder that outlives the process (needed)")
 	flags.StringVar(&o.Lie, "lie", "none", "what to lie about, see -list")
-	speaks := flags.String("speaks", llamaCpp, "the server to be: llama.cpp or engine")
+	speaks := flags.String("speaks", llamaCpp, "the server to be: llama.cpp, engine or vllm")
 	flags.IntVar(&engine.Together, "together", 8, "engine: requests at most at once")
 	flags.IntVar(&engine.Blocks, "blocks", 256, "engine: blocks of 16 tokens of memory")
 	flags.BoolVar(&engine.BreakRule1, "break-rule-1", false, "engine: the fast path")
+	vllm := vllmFlags{}
+	vllm.register(flags)
 	list := flags.Bool("list", false, "print the lies and stop")
 	ghost := flags.Bool("ghost", false, "used by the lie survives, not by hand")
 	port := flags.Int("port", 8080, "port on 127.0.0.1, 0 for a free one")
@@ -95,8 +105,11 @@ func run(args []string, logTo io.Writer) error {
 	switch {
 	case *list:
 		lies := fake.Lies()
-		if *speaks == ourEngine {
+		switch *speaks {
+		case ourEngine:
 			lies = fake.EngineLies()
+		case theirVLLM:
+			lies = fake.VLLMLies()
 		}
 		_, err := fmt.Fprintln(logTo, strings.Join(lies, "\n"))
 		return err
@@ -105,10 +118,13 @@ func run(args []string, logTo io.Writer) error {
 	}
 	var handler http.Handler
 	var err error
-	if *speaks == ourEngine {
+	switch *speaks {
+	case ourEngine:
 		engine.Lie, engine.State, engine.Pause = o.Lie, o.State, fake.EnginePause
 		handler, err = fake.NewEngine(engine)
-	} else {
+	case theirVLLM:
+		handler, err = vllm.server(o.Lie, o.State, *port, logTo)
+	default:
 		handler, err = fake.New(o)
 	}
 	if err != nil {
@@ -125,6 +141,10 @@ func run(args []string, logTo io.Writer) error {
 		}
 		defer keep.Close()
 	}
-	fmt.Fprintf(logTo, "0.00.000.000 I srv  server_on_li: listening on http://%s\n", listener.Addr())
+	line := "0.00.000.000 I srv  server_on_li: listening on http://%s\n"
+	if *speaks == theirVLLM {
+		line = "INFO:     listening on http://%s\n" // the standard error is vLLM's log
+	}
+	fmt.Fprintf(logTo, line, listener.Addr())
 	return http.Serve(listener, handler)
 }

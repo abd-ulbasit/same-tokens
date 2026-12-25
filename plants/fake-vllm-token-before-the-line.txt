@@ -1,0 +1,20 @@
+# The line of a step is written after its token has left.
+file: internal/fake/vllm_line.go
+old:
+|	if l.logSteps {
+|		l.write(l, written)
+|	}
+|	for i, r := range now {
+|		r.out <- tokens[i]
+|
+new:
+|	defer func() {
+|		if l.logSteps {
+|			l.write(l, written)
+|		}
+|	}()
+|	for i, r := range now {
+|		r.out <- tokens[i]
+|
+run: go test -count=1 -run '^TestVLLMWritesTheLineBeforeTheToken$' ./internal/fake
+says: --- FAIL: TestVLLMWritesTheLineBeforeTheToken
