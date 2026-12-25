@@ -1,0 +1,85 @@
+OWNER: write your prediction for milestone 5 into docs/NOTEBOOK.md before you read this.
+
+Throwaway tries for the design of milestone 5, 2026-12-25, M1 Pro, on the code of commit 09baa38. Not results, and nothing here is about speed:
+other programs were running (load 15 to 50). The real engine program (-serve, -together 8, -threads 1) with the TINY model, a new process for each
+situation, asked over HTTP by a throwaway program. The 48 questions of questions/48.json, 128 tokens each. The tiny model knows 64 tokens, so each
+token number was folded to one below 64: lengths and equal beginnings are those of the real questions, the text is not.
+"tokens", "scores": answers of 48 with another token, with another fingerprint, against alone; in brackets the fingerprints that differ.
+"over": rows calculated - (read + written - questions asked), from /state before and after. 0: every row once, nothing shared.
+
+1. QUESTIONS 9, 25 AND 41 SHORTENED (their opening cut to its first 9 tokens), 256 blocks, 80 for low memory
+safe path
+tokens in whole blocks before the last token of each question: 1184
+alone                  tokens  0 scores  0 (   0)  steps  6218 written/steps 0.99 over      0 pushed   0
+alone, again           tokens  0 scores  0 (   0)  steps  6218 written/steps 0.99 over      0 pushed   0
+together 1             tokens  0 scores  0 (   0)  steps   790 written/steps 7.78 over      0 pushed   0
+together 2             tokens  0 scores  0 (   0)  steps   810 written/steps 7.59 over      0 pushed   0
+together, kept         tokens  0 scores  0 (   0)  steps   848 written/steps 7.25 over  -1184 pushed   0
+low memory             tokens  0 scores  0 (   0)  steps   870 written/steps 7.06 over    683 pushed   7 over/push 97.6
+finished 32            tokens  0 scores  0 (   0)  steps  4778 written/steps 0.96 over      0 pushed   0
+finished 64            tokens  0 scores  0 (   0)  steps  3338 written/steps 0.92 over      0 pushed   0
+finished 96            tokens  0 scores  0 (   0)  steps  1898 written/steps 0.81 over      0 pushed   0
+killed 64              tokens  0 scores  0  second halves with other rows 0
+
+fast path, -break-rule-1
+tokens in whole blocks before the last token of each question: 1184
+alone                  tokens  0 scores  0 (   0)  steps  6218 written/steps 0.99 over      0 pushed   0
+alone, again           tokens  0 scores  0 (   0)  steps  6218 written/steps 0.99 over      0 pushed   0
+together 1             tokens  0 scores 48 (6084)  steps   885 written/steps 6.94 over      0 pushed   0
+together 2             tokens  0 scores 48 (6137)  steps   814 written/steps 7.55 over      0 pushed   0
+together, kept         tokens  0 scores 48 (6079)  steps   853 written/steps 7.20 over  -1184 pushed   0
+low memory             tokens  0 scores 48 (6136)  steps   883 written/steps 6.96 over    715 pushed   6 over/push 119.2
+finished 32            tokens  0 scores 48 (4608)  steps  4778 written/steps 0.96 over      0 pushed   0
+finished 64            tokens  0 scores 48 (3072)  steps  3338 written/steps 0.92 over      0 pushed   0
+finished 96            tokens  0 scores 48 (1536)  steps  1898 written/steps 0.81 over      0 pushed   0
+killed 64              tokens  0 scores 48  second halves with other rows 0
+
+2. THE QUESTIONS AS THEY ARE: 9, 25 and 41 begin with the same 19 tokens, so 25 and 41 find a block of 16 (safe path)
+same first block: 9 25
+same first block: 9 41
+same first block: 25 41
+tokens in whole blocks before the last token of each question: 1216
+alone                  tokens  0 scores  0 (   0)  steps  6218 written/steps 0.99 over    -32 pushed   0
+alone, again           tokens  0 scores  0 (   0)  steps  6218 written/steps 0.99 over    -32 pushed   0
+together 1             tokens  0 scores  0 (   0)  steps   797 written/steps 7.71 over    -32 pushed   0
+together 2             tokens  0 scores  0 (   0)  steps   841 written/steps 7.31 over    -32 pushed   0
+together, kept         tokens  0 scores  0 (   0)  steps   886 written/steps 6.93 over  -1216 pushed   0
+low memory             tokens  0 scores  0 (   0)  steps   910 written/steps 6.75 over    100 pushed   1 over/push 100.0
+finished 32            tokens  0 scores  0 (   0)  steps  4778 written/steps 0.96 over    -32 pushed   0
+finished 64            tokens  0 scores  0 (   0)  steps  3338 written/steps 0.92 over    -32 pushed   0
+finished 96            tokens  0 scores  0 (   0)  steps  1898 written/steps 0.81 over    -32 pushed   0
+killed 64              tokens  0 scores  0  second halves with other rows 0
+
+3. LOW MEMORY, three tries each, questions as in 1. The longest has 70 tokens: over/push must be above it
+blocks 24: tokens  0 scores  0 (   0)  steps  1943 written/steps 3.16 over   7358 pushed 200 over/push 36.8
+blocks 24: tokens  0 scores  0 (   0)  steps  1944 written/steps 3.16 over   7060 pushed 191 over/push 37.0
+blocks 24: tokens  0 scores  0 (   0)  steps  1943 written/steps 3.16 over   7235 pushed 197 over/push 36.7
+blocks 32: tokens  0 scores  0 (   0)  steps  1452 written/steps 4.23 over   5619 pushed 139 over/push 40.4
+blocks 32: tokens  0 scores  0 (   0)  steps  1448 written/steps 4.24 over   6113 pushed 152 over/push 40.2
+blocks 32: tokens  0 scores  0 (   0)  steps  1440 written/steps 4.27 over   5917 pushed 141 over/push 42.0
+blocks 40: tokens  0 scores  0 (   0)  steps  1209 written/steps 5.08 over   4547 pushed  90 over/push 50.5
+blocks 40: tokens  0 scores  0 (   0)  steps  1223 written/steps 5.02 over   4431 pushed  89 over/push 49.8
+blocks 40: tokens  0 scores  0 (   0)  steps  1199 written/steps 5.12 over   4723 pushed  92 over/push 51.3
+blocks 56: tokens  0 scores  0 (   0)  steps   939 written/steps 6.54 over   2112 pushed  31 over/push 68.1
+blocks 56: tokens  0 scores  0 (   0)  steps   984 written/steps 6.24 over   2172 pushed  33 over/push 65.8
+blocks 56: tokens  0 scores  0 (   0)  steps   942 written/steps 6.52 over   2183 pushed  32 over/push 68.2
+blocks 64: tokens  0 scores  0 (   0)  steps   918 written/steps 6.69 over   1542 pushed  18 over/push 85.7
+blocks 64: tokens  0 scores  0 (   0)  steps   915 written/steps 6.71 over   1465 pushed  17 over/push 86.2
+blocks 64: tokens  0 scores  0 (   0)  steps   968 written/steps 6.35 over    929 pushed  15 over/push 61.9
+blocks 72: tokens  0 scores  0 (   0)  steps  1000 written/steps 6.14 over    779 pushed   8 over/push 97.4
+blocks 72: tokens  0 scores  0 (   0)  steps   923 written/steps 6.66 over    829 pushed  12 over/push 69.1
+blocks 72: tokens  0 scores  0 (   0)  steps   957 written/steps 6.42 over    650 pushed   7 over/push 92.9
+blocks 80: tokens  0 scores  0 (   0)  steps   946 written/steps 6.49 over    355 pushed   3 over/push 118.3
+blocks 80: tokens  0 scores  0 (   0)  steps   885 written/steps 6.94 over    612 pushed   5 over/push 122.4
+blocks 80: tokens  0 scores  0 (   0)  steps  1000 written/steps 6.14 over    579 pushed   6 over/push 96.5
+blocks 88: tokens  0 scores  0 (   0)  steps   909 written/steps 6.76 over     64 pushed   1 over/push 64.0
+blocks 88: tokens  0 scores  0 (   0)  steps   896 written/steps 6.86 over      0 pushed   0
+blocks 88: tokens  0 scores  0 (   0)  steps   836 written/steps 7.35 over    223 pushed   2 over/push 111.5
+blocks 96: tokens  0 scores  0 (   0)  steps   891 written/steps 6.90 over      0 pushed   0
+blocks 96: tokens  0 scores  0 (   0)  steps   842 written/steps 7.30 over      0 pushed   0
+blocks 96: tokens  0 scores  0 (   0)  steps   881 written/steps 6.97 over      0 pushed   0
+low memory             tokens  0 scores  0 (   0)  steps  1053 written/steps 5.83 over   3268 pushed  56 over/push 58.4
+low memory             tokens  0 scores  0 (   0)  steps  1113 written/steps 5.52 over   3233 pushed  59 over/push 54.8
+
+4. THE RESULTS FILES. With the new fields in package record, all left out when empty, the committed files of results/ are still read, written again to
+the same bytes, and give the same tables: gate milestone-1 results/mac, evidence results/runner, evidence results/larger and tables results pass.

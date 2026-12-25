@@ -21,6 +21,7 @@ answers had at least one different token; the lists show the first few as `[ques
 | `milestone-3-probes.txt` | Throwaway tries for the [design of milestone 3](../milestones/3.md): the map of the model, planted mistakes, the real model alone and together. **It gives the results away: fill in the [notebook](../NOTEBOOK.md) first** |
 | `together/` | `make together`, the official runs of milestone 3: what the judge said on the M1 Pro and on three GitHub machines, with their chips. `same-bits.txt` compares the four machines run by run. **It gives the results away: fill in the [notebook](../NOTEBOOK.md) first** |
 | `milestone-4-probes.txt` | Throwaway tries for the [design of milestone 4](../milestones/4.md): choosing by chance against the library, the model of the hand-over, kills with processes and with Pods, wrong versions. **It gives the results away: fill in the [notebook](../NOTEBOOK.md) first** |
+| `milestone-5-probes.txt` | Throwaway tries for the [design of milestone 5](../milestones/5.md): our engine with the tiny model in the tool's situations over HTTP, both paths, what its counters add up to, how little memory is too little. **It gives the results away: fill in the [notebook](../NOTEBOOK.md) first** |
 
 ## Speed of our own engine
 
