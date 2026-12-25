@@ -1,0 +1,6 @@
+# Only the growth of the cache counters is asked.
+file: internal/judge/vllm.go
+old: if s.run.Before.Cached != 0 || s.run.After.Cached != 0 {
+new: if s.run.After.Cached > s.run.Before.Cached {
+run: go test -run '^TestVLLMEveryRun$' ./internal/judge
+says: --- FAIL: TestVLLMEveryRun

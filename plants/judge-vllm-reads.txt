@@ -1,0 +1,6 @@
+# A read more than the questions and push-outs explain passes.
+file: internal/judge/vllm.go
+old: != pushed {
+new: < pushed {
+run: go test -run '^TestVLLMEveryRun$' ./internal/judge
+says: --- FAIL: TestVLLMEveryRun

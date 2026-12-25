@@ -1,0 +1,10 @@
+# A table of vllm is let hold the fields of our engine.
+file: internal/record/closed.go
+old:
+|return inTable(f)
+|		}
+new:
+|return ""
+|		}
+run: go test -run '^TestVLLMsTableHoldsNoneOfOurEngines$' ./internal/record
+says: --- FAIL: TestVLLMsTableHoldsNoneOfOurEngines

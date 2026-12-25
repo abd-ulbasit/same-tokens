@@ -1,0 +1,6 @@
+# Only the lines of the log before the question are held to the file.
+file: internal/judge/vllm_kill.go
+old: if k.First.Before != known {
+new: if k.First.Before.Lines != known.Lines {
+run: go test -run '^TestVLLMKilledServerKnown$' ./internal/judge
+says: --- FAIL: TestVLLMKilledServerKnown

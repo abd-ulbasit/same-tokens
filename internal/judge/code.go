@@ -40,6 +40,7 @@ const (
 	Uncounted      Code = "uncounted"     // more rows than the questions explain
 	NoScores       Code = "no-scores"     // a fingerprint is missing or malformed, or one is there where none can be
 	Contradiction  Code = "contradiction" // another token, and the same fingerprint at its place
+	LogDiffers     Code = "log-differs"   // vLLM: the lines of the steps do not add up to the counters or to each other
 	TooNoisy       Code = "too-noisy"
 	TooBusy        Code = "too-busy"   // the price of the safe path: the machine was not quiet
 	WrongPath      Code = "wrong-path" // the price of the safe path: a round did not take its path

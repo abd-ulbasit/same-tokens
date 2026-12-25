@@ -1,0 +1,6 @@
+# A server that plans the next step early counts.
+file: internal/judge/vllm.go
+old: if step != "2048" || ahead != "False" {
+new: if step != "2048" {
+run: go test -run '^TestVLLMSettings$' ./internal/judge
+says: --- FAIL: TestVLLMSettings

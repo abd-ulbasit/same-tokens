@@ -1,0 +1,6 @@
+# A token of a step that no request of ours explains passes.
+file: internal/judge/vllm.go
+old: if written-reads != next {
+new: if written-reads > next {
+run: go test -run '^TestVLLMEveryRun$' ./internal/judge
+says: --- FAIL: TestVLLMEveryRun

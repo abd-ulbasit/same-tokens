@@ -1,0 +1,24 @@
+Server build: vLLM v0.0.0
+Command: made-up-vllm --port {port}
+Processor: a made-up processor
+Largest step: not recorded (server's log)
+
+3 questions, 4 tokens each              changed       changed at    requests per step    pushed out
+alone, again                            0 of 3        -             -                    0
+together, run 1                         1 of 3        3             3.0                  0
+together, run 2                         1 of 3        3             3.0                  0
+too little memory                       0 of 3        -             -                    1
+finished by a new request, cut 1        0 of 3        -             -                    0
+finished by a new request, cut 2        0 of 3        -             -                    0
+killed, cut 1                           0 of 3        -             -                    0
+killed, cut 2                           REFUSED
+    question 2: 3 tokens arrived in 3 events that do not count 1, 2, 3: replace this question
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at: the earliest and the latest position at which an answer first differs.
+requests per step: a lower bound.
+This table is about what happened in these situations, for this model, on this type of processor.
+Only tokens are compared: scores can differ where tokens do not.
+"Sent together, calculated apart" is not here: with one token a step this server takes one request at a time.
+How many tokens a push-out lost comes from this server's log alone: no counter checks that number.

@@ -23,6 +23,8 @@ type subject struct {
 	server  record.Server
 	known   bool // the run's server is in the list
 	alone   record.Server
+	// features is what the file says of the processor, "" but for vLLM.
+	features string
 }
 
 // subject is the run at this place in the file.
@@ -33,7 +35,8 @@ func (b base) subject(at int, want []record.Answer, cut int) subject {
 }
 
 func (b base) hold(run record.Run, want []record.Answer, cut int) subject {
-	s := subject{run: run, want: want, cut: cut, length: b.record.Length, alone: b.server}
+	s := subject{run: run, want: want, cut: cut, length: b.record.Length, alone: b.server,
+		features: b.record.Features}
 	s.server, s.known = findServer(b.record, run.Before.Start)
 	return s
 }

@@ -1,0 +1,6 @@
+# A line too many in the log passes.
+file: internal/judge/vllm.go
+old: c.Steps.Lines != c.Calls ||
+new: c.Steps.Lines < c.Calls ||
+run: go test -run '^TestVLLMEveryRun$' ./internal/judge
+says: --- FAIL: TestVLLMEveryRun

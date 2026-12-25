@@ -1,0 +1,6 @@
+# A token may have left without its line.
+file: internal/judge/vllm_kill.go
+old: case lines < int64(arrived):
+new: case lines < int64(arrived)-1:
+run: go test -run '^TestVLLMFirstHalf$' ./internal/judge
+says: --- FAIL: TestVLLMFirstHalf

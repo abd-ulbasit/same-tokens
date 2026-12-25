@@ -1,0 +1,6 @@
+# A counter far below 0 is calculated with.
+file: internal/judge/vllm.go
+old: if min(c.Calls, c.Read,
+new: if min(c.Calls, c.Cached,
+run: go test -run '^TestVLLMEveryRun$' ./internal/judge
+says: --- FAIL: TestVLLMEveryRun

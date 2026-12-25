@@ -1,0 +1,6 @@
+# A kind with no rules for the tokens lost is told another reason.
+file: internal/judge/situations.go
+old: refuse(NotSaid, "this server does not say the tokens
+new: refuse(NotPushedOut, "this server does not say the tokens
+run: go test -run '^TestNoRulesForTheTokensLost$' ./internal/judge
+says: --- FAIL: TestNoRulesForTheTokensLost

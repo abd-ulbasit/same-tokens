@@ -1,0 +1,6 @@
+# A line of another shape is not asked about.
+file: internal/judge/vllm.go
+old: || c.Steps.Odd != 0 {
+new: {
+run: go test -run '^TestVLLMEveryRun$' ./internal/judge
+says: --- FAIL: TestVLLMEveryRun

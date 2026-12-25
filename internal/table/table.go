@@ -42,6 +42,13 @@ requests per step: a lower bound.
 This table is about what happened in these situations, for this model, on this type of processor.
 `
 
+// vllmNotes say what a table of vLLM does not show, and which of its numbers
+// rests on a log.
+const vllmNotes = `Only tokens are compared: scores can differ where tokens do not.
+"Sent together, calculated apart" is not here: with one token a step this server takes one request at a time.
+How many tokens a push-out lost comes from this server's log alone: no counter checks that number.
+`
+
 // Print writes the table to w. A price is taken only for a table made with a
 // largest step of 1; with nil there is no line about speed.
 func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) error {
@@ -78,6 +85,9 @@ func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) err
 		out.WriteString(engineNotes)
 	} else {
 		out.WriteString(notes)
+	}
+	if h.Speaks == "vllm" {
+		out.WriteString(vllmNotes)
 	}
 	if _, err := out.WriteTo(w); err != nil {
 		return fmt.Errorf("printing the table: %w", err)

@@ -100,6 +100,9 @@ func (b base) lowMemory(row Row) (Row, *refusal) {
 	if why != nil {
 		return row, why
 	}
+	if b.kind.low == nil {
+		return row, refuse(NotSaid, "this server does not say the tokens a push-out lost, and the judge has no other way to know them")
+	}
 	s := b.subject(at[0], b.alone, 0)
 	longest := len(slices.MaxFunc(b.alone, func(x, y record.Answer) int { return cmp.Compare(len(x.Sent), len(y.Sent)) }).Sent)
 	if why := firstRefusal(s, b.all(b.kind.low(longest)...)...); why != nil {

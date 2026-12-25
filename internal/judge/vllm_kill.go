@@ -1,0 +1,72 @@
+package judge
+
+// The first half of a kill of vLLM. A server that was killed gives no counters,
+// but its log is still there. It is read before the question is sent and after
+// the death, and must show one read of exactly that question.
+
+import (
+	"slices"
+
+	"github.com/abd-ulbasit/same-tokens/internal/record"
+)
+
+// logOfKill holds the two readings of the log against the question and against
+// what arrived.
+func logOfKill(b base, k record.Kill, question []int) *refusal {
+	if k.First == nil {
+		return refuse(LogDiffers, "the file has no sums of the log of the server that was killed")
+	}
+	known, why := b.loggedBefore(k)
+	if why != nil {
+		return why
+	}
+	if k.First.Before != known {
+		return refuse(LogDiffers, "the log of the server that was killed did not stand, before the question, where the file says it last did")
+	}
+	return oneReadInLog(*k.First, question, len(k.Received))
+}
+
+// loggedBefore is where the log of the killed server stood after the last
+// request that the file says it answered: the second half of an earlier kill, or
+// nothing at all. It may stand nowhere else in the file. Whether that second
+// half counts is for its own row.
+func (b base) loggedBefore(k record.Kill) (record.Steps, *refusal) {
+	runs, first, second := stands(b.record, k.Start)
+	self := slices.IndexFunc(b.record.Kills, func(o record.Kill) bool { return o.Question == k.Question && o.Cut == k.Cut })
+	if len(runs) == 0 && len(first) == 1 {
+		if len(second) == 0 {
+			return record.Steps{}, nil
+		}
+		if len(second) == 1 && second[0] < self {
+			e := b.record.Kills[second[0]]
+			if e.Before.Start == k.Start && e.After.Start == k.Start && e.After.Steps != nil {
+				return *e.After.Steps, nil
+			}
+		}
+	}
+	return record.Steps{}, refuse(LogDiffers, "the server that was killed stands elsewhere in the file: what its log held before the question is not known")
+}
+
+// oneReadInLog wants between the two readings: one read, of exactly the question,
+// one token from each later step, and a line for every token that arrived. vLLM
+// writes the line before a token can leave.
+func oneReadInLog(f record.FirstHalf, question []int, arrived int) *refusal {
+	if fell(f.Before, f.After) || f.Before.Odd != 0 || f.After.Odd != 0 {
+		return refuse(LogDiffers, "a sum of the log of the killed server fell or is below 0, or it has an odd line")
+	}
+	lines, reads := f.After.Lines-f.Before.Lines, f.After.Reads-f.Before.Reads
+	context, next := f.After.Context-f.Before.Context, f.After.Next-f.Before.Next
+	switch {
+	case reads != 1:
+		return refuse(LogDiffers, "the killed server's log has %d reads, we sent 1 question", reads)
+	case context < int64(len(question)):
+		return refuse(Cached, "the killed server calculated %d context tokens of a question of %d", context, len(question))
+	case context > int64(len(question)):
+		return refuse(Uncounted, "the killed server calculated %d context tokens of a question of %d", context, len(question))
+	case next != lines-1:
+		return refuse(LogDiffers, "the killed server's log has %d steps and %d tokens after the first", lines, next)
+	case lines < int64(arrived):
+		return refuse(LogDiffers, "%d tokens arrived, the killed server's log has only %d steps", arrived, lines)
+	}
+	return nil
+}
