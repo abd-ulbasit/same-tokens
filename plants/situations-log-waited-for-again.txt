@@ -1,0 +1,6 @@
+# A log that was waited for to the limit is waited for again.
+file: internal/situations/steps.go
+old: *r.logLate = true
+new: *r.logLate = false
+run: go test -p 2 -run TestALogIsWaitedForOnce ./internal/situations
+says: --- FAIL: TestALogIsWaitedForOnce

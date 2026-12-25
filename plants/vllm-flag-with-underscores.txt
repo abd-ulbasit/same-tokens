@@ -1,0 +1,6 @@
+# A flag written with "_" is not seen.
+file: cmd/sametokens/vllm_flags.go
+old: name = strings.ReplaceAll(name, "_", "-")
+new: name = strings.ReplaceAll(name, "~", "-")
+run: go test -p 2 -run TestWhatUndoesAFlagOfVLLM ./cmd/sametokens
+says: --- FAIL: TestWhatUndoesAFlagOfVLLM

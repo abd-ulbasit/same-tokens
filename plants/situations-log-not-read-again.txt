@@ -1,0 +1,6 @@
+# The log is read once, also when it has fewer lines than the server made steps.
+file: internal/situations/steps.go
+old: steps.Lines >= calls
+new: steps.Lines >= 0 && calls >= 0
+run: go test -p 2 -run TestTheLogIsReadUntilItHasALineForEachStep ./internal/situations
+says: --- FAIL: TestTheLogIsReadUntilItHasALineForEachStep

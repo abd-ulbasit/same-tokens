@@ -1,0 +1,10 @@
+# A null in the tokens becomes token 0.
+file: internal/vllm/reply.go
+old:
+|		case token == nil:
+|			return nil, errors.New("a token that is null")
+new:
+|		case token == nil:
+|			continue
+run: go test -p 2 -run TestHandmadeReplyThatIsNotAsPromised ./internal/vllm
+says: --- FAIL: TestHandmadeReplyThatIsNotAsPromised

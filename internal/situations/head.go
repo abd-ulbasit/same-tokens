@@ -30,11 +30,17 @@ func newHead(p Plan) (record.Head, error) {
 	if _, err := load(); err != nil {
 		return record.Head{}, err
 	}
+	features := ""
+	if p.Kind.Steps != nil { // vLLM alone, see record.Head.Features
+		if features, err = processorFeatures(); err != nil {
+			return record.Head{}, err
+		}
+	}
 	return record.Head{
 		Format: 1, System: runtime.GOOS + " " + runtime.GOARCH, Processor: name,
 		Command: folderless(p.Command), Files: files,
 		Questions: len(p.Questions), Length: p.Length,
-		Speaks: p.Kind.Name, Unsaid: slices.Clone(p.Kind.Unsaid),
+		Speaks: p.Kind.Name, Unsaid: slices.Clone(p.Kind.Unsaid), Features: features,
 	}, nil
 }
 

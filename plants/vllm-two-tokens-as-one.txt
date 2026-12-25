@@ -1,0 +1,6 @@
+# A chunk with two tokens is taken as one.
+file: internal/vllm/reply.go
+old: client.Event{Tokens: tokens,
+new: client.Event{Tokens: tokens[:min(len(tokens), 1)],
+run: go test -p 2 -run TestHandmadeChunkWithTwoTokens ./internal/vllm
+says: --- FAIL: TestHandmadeChunkWithTwoTokens

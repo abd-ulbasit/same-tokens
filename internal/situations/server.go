@@ -24,6 +24,9 @@ type running struct {
 	client  client.Client
 	done    <-chan struct{} // closed when the server has ended
 	info    record.Server   // what goes into the head
+	kind    client.Kind     // of the plan
+	log     string          // the path of the server's log
+	logLate *bool           // of the session, nil in some tests; see lateWait
 	// failed says why the server never became ready, or nil. Nothing is asked
 	// of such a server.
 	failed error
@@ -36,8 +39,8 @@ type running struct {
 // is ready. It never returns nil: what went wrong is in failed and doubt. Call
 // stop in every case.
 func (p Plan) start(ctx context.Context, memory, limit int, log string) *running {
-	r := &running{info: record.Server{Memory: memory, Limit: limit}}
 	path := filepath.Join(p.Logs, log)
+	r := &running{info: record.Server{Memory: memory, Limit: limit}, kind: p.Kind, log: path}
 	process, err := server.Start(ctx, p.Command, memory, limit, path)
 	if err != nil {
 		r.failed = err
@@ -102,9 +105,10 @@ func (r *running) describe(ctx, starting context.Context, log string, limit time
 
 // settings asks the client for the server's settings, again and again until it
 // says that they are complete: there is nothing else to wait on. When they never
-// are, nothing that was read is kept: it could be a part of them. Only
-// llama.cpp's client answers "not complete", while its log lacks the line that
-// comes after the settings, so the error names that line.
+// are, nothing that was read is kept: it could be a part of them. llama.cpp's
+// client answers "not complete" while its log lacks the line that comes after
+// the settings, so the error names that line. vLLM's does the same with a line of
+// its own.
 func (r *running) settings(starting context.Context, log string) (record.Server, error) {
 	again := time.NewTicker(20 * time.Millisecond)
 	defer again.Stop()
@@ -117,8 +121,11 @@ func (r *running) settings(starting context.Context, log string) (record.Server,
 			return info, err
 		}
 		if over {
-			return record.Server{}, fmt.Errorf("the server's log has no line \"model loaded\", "+
-				"so its settings may not all be there: %w", context.Cause(starting))
+			lacks := "the server's log has no line \"model loaded\", so its settings may not all be there"
+			if r.kind.Name != "" {
+				lacks = "the server's log has no line that ends its start, so its settings may not all be there"
+			}
+			return record.Server{}, fmt.Errorf("%s: %w", lacks, context.Cause(starting))
 		}
 		select {
 		case <-starting.Done():
@@ -172,7 +179,14 @@ func (r *running) counters(ctx context.Context, limit time.Duration) (record.Cou
 	if err != nil {
 		return record.Counters{}, r.why(ctx, err)
 	}
-	return counters, nil
+	if r.kind.Steps != nil {
+		counters.Steps, err = r.stepsFor(ctx, counters.Calls)
+		if counters.Steps == nil {
+			return record.Counters{}, err
+		}
+	}
+	// With an error, when the log stayed behind: what was read goes into the file.
+	return counters, err
 }
 
 // stop kills the server and everything it started. A port that is not closed

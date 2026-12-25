@@ -1,0 +1,6 @@
+# A command without the log of the steps passes the check at the start.
+file: cmd/sametokens/vllm_flags.go
+old: {"--enable-logging-iteration-details", nothing},
+new: // not asked for
+run: go test -p 2 -run TestTheFlagsOfVLLM ./cmd/sametokens
+says: --- FAIL: TestTheFlagsOfVLLM

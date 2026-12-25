@@ -1,0 +1,9 @@
+# A file with the log of a killed server is written and read.
+file: internal/record/closed.go
+old:
+|		case k.First != nil:
+|			return "First"
+|
+new:
+run: go test -p 2 -run TestNewFieldsAreClosed ./internal/record
+says: --- FAIL: TestNewFieldsAreClosed

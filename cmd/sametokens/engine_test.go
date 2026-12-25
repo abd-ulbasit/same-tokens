@@ -44,7 +44,7 @@ func TestServerThatIsRefused(t *testing.T) {
 		"a limit":            {"run", "takes no -limit", engineArgs("-limit", "512")},
 		"a limit of 0":       {"run", "takes no -limit", engineArgs("-limit", "0")},
 		"no memory":          {"run", "-memory is needed", engineArgs("-memory", "0")},
-		"no such server":     {"run", "llama.cpp or engine", engineArgs("-server", "vllm")},
+		"no such server":     {"run", "llama.cpp, engine or vllm", engineArgs("-server", "other")},
 		"the price by speed": {"speed", "-server", []string{"-server", "engine", "-o", "s", "-memory", "256", "--", "x"}},
 	} {
 		if _, err := parseOptions(c.verb, c.args); err == nil || !strings.Contains(err.Error(), c.says) {
@@ -87,7 +87,7 @@ func TestWhatTheEngineIsStartedWith(t *testing.T) {
 	// 16 blocks hold 256 rows and no more: 129 tokens of question and 128 of
 	// answer need 256, one token more needs 257.
 	for longest, fits := range map[int]bool{129: true, 130: false} {
-		if fitsBlocks(longest+128, 16) != fits {
+		if fitsBlocks(longest+128, 16, 16) != fits {
 			t.Errorf("a question of %d tokens in 16 blocks: want %v", longest, fits)
 		}
 	}

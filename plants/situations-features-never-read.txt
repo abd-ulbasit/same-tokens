@@ -1,0 +1,6 @@
+# The head of a vLLM file does not say what the processor has.
+file: internal/situations/head.go
+old: if p.Kind.Steps != nil {
+new: if p.Kind.Steps != nil && p.Kind.Block < 0 {
+run: go test -p 2 -run TestTheFeaturesInTheHead ./internal/situations
+says: --- FAIL: TestTheFeaturesInTheHead

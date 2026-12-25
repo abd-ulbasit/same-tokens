@@ -28,7 +28,8 @@ const usage = `usage:
 flags: -questions FILE -length N -at-once N -start-limit TIME -answer-limit TIME -logs DIR
        (-length is 128 answer tokens, and 64 for price)
        -also FILE (more than once: a file of the server that COMMAND does not name)
-       -cuts N,N (run only); -server llama.cpp|engine (run and price; with engine there is no -limit)
+       -cuts N,N (run only); -server llama.cpp|engine|vllm (run; price takes engine alone)
+       (only llama.cpp takes -limit)
 In COMMAND, put quotes around '{port}', '{memory}' and '{limit}'.
 `
 

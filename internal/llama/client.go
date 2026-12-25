@@ -22,7 +22,7 @@ type Client struct{ Port int }
 
 // Kind is llama.cpp. It says every number, and the tool asks it to keep nothing
 // between requests.
-var Kind = client.Kind{New: func(port int) client.Client { return Client{Port: port} }}
+var Kind = client.Kind{Limit: true, New: func(port int) client.Client { return Client{Port: port} }}
 
 // Ready asks the server whether it is ready. nil says that it is.
 func (c Client) Ready(ctx context.Context) error {

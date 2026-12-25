@@ -16,12 +16,20 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/llama"
 	"github.com/abd-ulbasit/same-tokens/internal/own"
 	"github.com/abd-ulbasit/same-tokens/internal/situations"
+	"github.com/abd-ulbasit/same-tokens/internal/vllm"
 )
 
 const llamaCpp = "llama.cpp"
 
 // kinds are what -server can name.
-var kinds = map[string]client.Kind{llamaCpp: llama.Kind, "engine": own.Kind}
+var kinds = map[string]client.Kind{llamaCpp: llama.Kind, "engine": engineKind(), "vllm": vllm.Kind}
+
+// engineKind is our engine, with what the checks at the start ask of a kind.
+func engineKind() client.Kind {
+	kind := own.Kind
+	kind.Block = engineBlock
+	return kind
+}
 
 // options is what a command line of run, speed or price says.
 type options struct {
@@ -47,7 +55,7 @@ func parseOptions(verb string, args []string) (options, error) {
 	}
 	var known bool
 	if o.plan.Kind, known = kinds[speaks]; !known {
-		return o, fmt.Errorf("%w: -server %q: it is llama.cpp or engine", errUsage, speaks)
+		return o, fmt.Errorf("%w: -server %q: it is llama.cpp, engine or vllm", errUsage, speaks)
 	}
 	limited := false
 	flags.Visit(func(f *flag.Flag) { limited = limited || f.Name == "limit" })
@@ -115,6 +123,7 @@ func (o *options) define(flags *flag.FlagSet, verb string, cuts, speaks *string)
 // needed says what a command line of verb lacks, or has too much.
 func (o options) needed(verb string, limited bool) error {
 	engine := o.plan.Kind.Name == own.Kind.Name
+	blocks := !o.plan.Kind.Limit // memory is blocks, and there is no limit
 	switch {
 	case o.out == "":
 		return errors.New("-o FILE is needed")
@@ -122,11 +131,12 @@ func (o options) needed(verb string, limited bool) error {
 		return errors.New("the price is of our engine alone: -server engine is needed")
 	case verb == "price" && o.fastSwitch == "":
 		return errors.New("-switch=ARGUMENT is needed: what makes the engine take the fast path")
-	case engine && limited:
-		return errors.New("-server engine takes no -limit: our engine has none")
-	case engine && o.plan.Memory < 1:
+	case blocks && limited:
+		name := o.plan.Kind.Name
+		return fmt.Errorf("-server %s takes no -limit: %s has none", name, called[name])
+	case blocks && o.plan.Memory < 1:
 		return errors.New("-memory is needed, 1 or more")
-	case !engine && (o.plan.Limit < 1 || o.plan.Memory < 1):
+	case !blocks && (o.plan.Limit < 1 || o.plan.Memory < 1):
 		return errors.New("-limit and -memory are needed, 1 or more")
 	case verb == "run" && o.plan.LowMemory < 1:
 		return errors.New("-low-memory is needed, 1 or more")

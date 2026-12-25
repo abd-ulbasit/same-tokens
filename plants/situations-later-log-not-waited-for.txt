@@ -1,0 +1,6 @@
+# After one full wait a later log is not waited for at all.
+file: internal/situations/steps.go
+old: context.WithTimeoutCause(ctx, lateWait,
+new: context.WithTimeoutCause(ctx, 0*lateWait,
+run: go test -p 2 -run TestALaterLogIsStillWaitedFor ./internal/situations
+says: --- FAIL: TestALaterLogIsStillWaitedFor

@@ -1,0 +1,6 @@
+# A look at /health that gets no reply lasts as long as the start may.
+file: internal/vllm/client.go
+old: context.WithTimeout(ctx, readyTry)
+new: context.WithTimeout(ctx, readyTry+time.Hour)
+run: go test -p 2 -run TestALookThatGetsNoReply ./internal/vllm
+says: --- FAIL: TestALookThatGetsNoReply

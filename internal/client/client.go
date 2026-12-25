@@ -55,4 +55,12 @@ type Kind struct {
 	Fresh bool
 	// Unsaid are the numbers this kind never says.
 	Unsaid []string
+	// Block is how many tokens one unit of {memory} holds, 0 when it counts
+	// tokens. Kept is how many of those units the server keeps back for itself.
+	Block, Kept int
+	// Limit says that the server takes {limit}.
+	Limit bool
+	// Steps adds up a log that has a line for each step of the server. nil when
+	// its log has none.
+	Steps func(log io.Reader) (*record.Steps, error)
 }

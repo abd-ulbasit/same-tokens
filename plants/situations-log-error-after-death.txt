@@ -1,0 +1,8 @@
+# A log that cannot be read after the death goes unnoticed.
+file: internal/situations/kill.go
+old:
+|after, stepsErr := r.stepsNow()
+|	note(&k.Problem, stepsErr)
+new: after, _ := r.stepsNow()
+run: go test -p 2 -run TestAFirstHalfIsWholeOrNotThere ./internal/situations
+says: --- FAIL: TestAFirstHalfIsWholeOrNotThere

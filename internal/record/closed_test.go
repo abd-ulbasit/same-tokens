@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -36,6 +37,15 @@ var closed = []struct {
 	{"Scores of a rest", "Scores", func(r *Record) { r.Kills[0].Rest.Scores = []string{"00"} }, nil},
 	{"Start of a rest", "Start", func(r *Record) { r.Kills[0].Rest.Start = "a" }, nil},
 
+	{"Features", "Features", func(r *Record) { r.Features = "avx2" }, func(s *Speed) { s.Features = "avx2" }},
+	{"Steps before a run", "Steps", func(r *Record) { r.Runs[0].Before.Steps = &Steps{} },
+		func(s *Speed) { s.Rounds[1].Run.Before.Steps = &Steps{} }},
+	{"Steps after a run", "Steps", func(r *Record) { r.Runs[1].After.Steps = &Steps{Lines: 1} },
+		func(s *Speed) { s.Rounds[0].Run.After.Steps = &Steps{Odd: 1} }},
+	{"Steps before a rest", "Steps", func(r *Record) { r.Kills[1].Before.Steps = &Steps{} }, nil},
+	{"Steps after a rest", "Steps", func(r *Record) { r.Kills[0].After.Steps = &Steps{} }, nil},
+	{"First", "First", func(r *Record) { r.Kills[1].First = &FirstHalf{} }, nil},
+
 	// Third in each list: a look at only the first one or two would pass it over.
 	{"Broken of a third server", "Broken",
 		func(r *Record) { r.Servers = third(r.Servers, Server{Broken: "rule 1"}) },
@@ -65,6 +75,9 @@ func third[T any](list []T, last T) []T {
 func refused(t *testing.T, name, field string, file any, head Head, write, read func(*bytes.Buffer) error) {
 	t.Helper()
 	want := "the file has " + field + ", a field that only a table or a price of our engine may have"
+	if slices.Contains([]string{"Features", "Steps", "First"}, field) {
+		want = "the file has " + field + ", a field of vLLM alone, which no file may have yet"
+	}
 	var out bytes.Buffer
 	if err := write(&out); err == nil || !strings.Contains(err.Error(), want) || out.Len() != 0 {
 		t.Errorf("%s: writing gave %v and %d bytes, want %q and none", name, err, out.Len(), want)
@@ -125,19 +138,46 @@ func TestNewFieldsOfOtherServers(t *testing.T) {
 	}
 }
 
-// Our engine's table is written and read with every one of them.
+// Our engine's table is written and read with every one of its own.
 func TestOurEnginesTableHoldsThem(t *testing.T) {
 	for _, c := range closed {
 		r := fullRecord()
 		r.Speaks = "engine"
 		c.table(&r)
-		if r.Speaks != "engine" {
+		if r.Speaks != "engine" || slices.Contains([]string{"Features", "Steps", "First"}, c.field) {
 			continue
 		}
 		got, err := Read(bytes.NewReader(written(t, r)))
 		if err != nil || !reflect.DeepEqual(got, r) {
 			t.Errorf("%s: read back %+v, %v", c.name, got, err)
 		}
+	}
+}
+
+// Our engine's table has none of those of vLLM alone, in the first place or in
+// the last.
+func TestOurEnginesTableHasNoneOfThoseOfVLLM(t *testing.T) {
+	last := func(r *Record) (*Run, *Kill) { return &r.Runs[len(r.Runs)-1], &r.Kills[len(r.Kills)-1] }
+	for name, c := range map[string]struct {
+		field string
+		put   func(*Record)
+	}{
+		"Features":              {"Features", func(r *Record) { r.Features = "avx2" }},
+		"before the first run":  {"Steps", func(r *Record) { r.Runs[0].Before.Steps = &Steps{} }},
+		"after the first run":   {"Steps", func(r *Record) { r.Runs[0].After.Steps = &Steps{} }},
+		"before the last run":   {"Steps", func(r *Record) { run, _ := last(r); run.Before.Steps = &Steps{} }},
+		"after the last run":    {"Steps", func(r *Record) { run, _ := last(r); run.After.Steps = &Steps{} }},
+		"before the first rest": {"Steps", func(r *Record) { r.Kills[0].Before.Steps = &Steps{} }},
+		"after the first rest":  {"Steps", func(r *Record) { r.Kills[0].After.Steps = &Steps{} }},
+		"before the last rest":  {"Steps", func(r *Record) { _, k := last(r); k.Before.Steps = &Steps{} }},
+		"after the last rest":   {"Steps", func(r *Record) { _, k := last(r); k.After.Steps = &Steps{} }},
+		"of the first kill":     {"First", func(r *Record) { r.Kills[0].First = &FirstHalf{} }},
+		"of the last kill":      {"First", func(r *Record) { _, k := last(r); k.First = &FirstHalf{} }},
+	} {
+		r := fullRecord()
+		r.Speaks = "engine"
+		c.put(&r)
+		refusedTable(t, name+" of our engine", c.field, r)
 	}
 }
 
@@ -174,5 +214,24 @@ func TestCommittedFilesKeepTheirBytes(t *testing.T) {
 	// 13 were there when the fields came; fewer would mean the walk missed some.
 	if err != nil || seen < 13 {
 		t.Errorf("%d files read, %v; want the 13 of results/ or more", seen, err)
+	}
+}
+
+// A price is of our engine and may have its fields. Those of vLLM alone it may
+// not have: nobody may use them in any file.
+func TestAPriceHasNoneOfThoseOfVLLM(t *testing.T) {
+	for name, c := range map[string]struct {
+		field string
+		put   func(*Price)
+	}{
+		"Features": {"Features", func(p *Price) { p.Features = "avx2" }},
+		"before":   {"Steps", func(p *Price) { p.Rounds[1].Run.Before.Steps = &Steps{} }},
+		"after":    {"Steps", func(p *Price) { p.Rounds[0].Run.After.Steps = &Steps{} }},
+	} {
+		p := fullPrice()
+		c.put(&p)
+		refused(t, "price with "+name, c.field, p, p.Head,
+			func(b *bytes.Buffer) error { return WritePrice(b, p) },
+			func(b *bytes.Buffer) error { _, err := ReadPrice(b); return err })
 	}
 }

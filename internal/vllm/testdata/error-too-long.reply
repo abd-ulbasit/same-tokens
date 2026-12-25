@@ -1,0 +1,9 @@
+HTTP/1.1 400 Bad Request
+date: Fri, 25 Dec 2026 16:03:57 GMT
+server: uvicorn
+content-length: 320
+content-type: application/json
+vary: Origin
+connection: close
+
+{"error":{"message":"This model's maximum context length is 256 tokens. However, your prompt contains 300 input tokens, which exceeds this limit even without any output tokens. Please reduce the length of the input prompt. (parameter=input_tokens, value=300)","type":"BadRequestError","param":"input_tokens","code":400}}

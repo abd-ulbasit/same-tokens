@@ -1,0 +1,8 @@
+# A table of our engine holds the fields of vLLM, which nobody reads there.
+file: internal/record/closed.go
+old:
+|			return ofVLLM(f.Head, f.Runs, f.Kills)
+new:
+|			return ""
+run: go test -p 2 -run TestOurEnginesTableHasNoneOfThoseOfVLLM ./internal/record
+says: --- FAIL: TestOurEnginesTableHasNoneOfThoseOfVLLM
