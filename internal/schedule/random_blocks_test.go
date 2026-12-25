@@ -19,8 +19,9 @@ type lone struct {
 }
 
 // aloneKept does what alone does, and keeps the block.
-func aloneKept(t *testing.T, m *engine.Model, question []int, length int) (out lone) {
+func aloneKept(t *testing.T, m *engine.Model, q Request) (out lone) {
 	t.Helper()
+	question, length := q.Question, q.Length
 	known := slices.Clone(question)
 	p, held := pool(len(question)+length, 1), &memory.Holder{}
 	p.Take(held, p.Next(), nil)
@@ -31,7 +32,7 @@ func aloneKept(t *testing.T, m *engine.Model, question []int, length int) (out l
 			t.Fatal(err)
 		}
 		if scores[0] != nil {
-			known = append(known, answer.Best(scores[0]))
+			known = append(known, answer.Choose(scores[0], q.Temperature, q.Seed, len(known)))
 			out.tokens = append(out.tokens, known[len(known)-1])
 			out.fingerprints = append(out.fingerprints, answer.Fingerprint(scores[0]))
 		}

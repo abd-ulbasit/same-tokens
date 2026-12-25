@@ -1,0 +1,6 @@
+# The position for Random is the step, not where the token stands.
+file: internal/schedule/step.go
+old: r.Seed, position)
+new: r.Seed, int(l.model.Steps)+0*position)
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: does not hold the numbers of alone

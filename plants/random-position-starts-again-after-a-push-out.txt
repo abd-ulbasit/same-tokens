@@ -1,0 +1,54 @@
+# A request that was pushed out and reads again counts its positions from there.
+file: internal/schedule/step.go
+old:
+|		r.next += p.parts[i].Rows
+|		if r.next%l.pool.Positions() == 0 {
+|			l.pool.Fill(&r.held)
+|		}
+|		if r.next == len(r.known) {
+|			tokens = append(tokens, l.choose(r, scores[done-1]))
+|		}
+|	}
+|	// In every step, not only in tests: wrong books mean wrong answers later.
+|	if err := l.checkBooks(); err != nil {
+|		return nil, nil, fmt.Errorf("after a step of %d requests: %w", len(p.parts), err)
+|	}
+|	return tokens, p.parts, nil
+|}
+|
+|// choose takes the next token of r from the scores of its last known one. A
+|// request whose answer is complete gives its blocks back and leaves the line.
+|func (l *Line) choose(r *request, scores []float32) Token {
+|	// Rule 4: the position counts from the first token of the question, so who
+|	// carries the answer on in a new request gets the same random numbers.
+|	position := len(r.known)
+new:
+|		// After a token, more than the last one is read only after a push-out.
+|		if len(r.known) > len(r.Question) && len(r.known)-p.parts[i].Position > 1 {
+|			startedAgain[r] = len(r.known) - len(r.Question)
+|		}
+|		r.next += p.parts[i].Rows
+|		if r.next%l.pool.Positions() == 0 {
+|			l.pool.Fill(&r.held)
+|		}
+|		if r.next == len(r.known) {
+|			tokens = append(tokens, l.choose(r, scores[done-1]))
+|		}
+|	}
+|	// In every step, not only in tests: wrong books mean wrong answers later.
+|	if err := l.checkBooks(); err != nil {
+|		return nil, nil, fmt.Errorf("after a step of %d requests: %w", len(p.parts), err)
+|	}
+|	return tokens, p.parts, nil
+|}
+|
+|// choose takes the next token of r from the scores of its last known one. A
+|// request whose answer is complete gives its blocks back and leaves the line.
+|var startedAgain = map[*request]int{}
+|
+|func (l *Line) choose(r *request, scores []float32) Token {
+|	// Rule 4: the position counts from the first token of the question, so who
+|	// carries the answer on in a new request gets the same random numbers.
+|	position := len(r.known) - startedAgain[r]
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: does not hold the numbers of alone

@@ -1,0 +1,6 @@
+# A request chooses at the temperature of the one before it in the line.
+file: internal/schedule/step.go
+old: r.Temperature, r.Seed
+new: l.line[max(slices.Index(l.line, r)-1, 0)].Temperature, r.Seed
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: does not hold the numbers of alone

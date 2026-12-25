@@ -1,0 +1,6 @@
+# The test never makes a request that takes an answer up.
+file: internal/schedule/random_chance_test.go
+old: case 2:
+new: case -1:
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: there was no answer carried on

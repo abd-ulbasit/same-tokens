@@ -1,0 +1,6 @@
+# The test gives every request the same seed.
+file: internal/schedule/random_test.go
+old: Seed: rng.Uint64()}
+new: Seed: 0 * rng.Uint64()}
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: there was no two requests with shared blocks
