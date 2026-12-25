@@ -163,7 +163,7 @@ func TestKillsWithRealEngines(t *testing.T) {
 	}
 	next := got.Kills[0].Survivor
 	for r, k := range got.Kills {
-		cut := planned(r, 6, 180).cut
+		cut := planned(r, 6, 179).cut
 		if k.Signal != 9 || k.Last.Engine != k.Victim || k.Next == "" || k.Survivor != next || k.After.Waiting != 0 {
 			t.Errorf("round %d: %+v", r+1, k)
 		}

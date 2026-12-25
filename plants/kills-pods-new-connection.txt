@@ -1,0 +1,6 @@
+# The state right before the kill opens a connection first.
+file: cmd/kills/pods.go
+old: readState(ctx, p.kept, p.listens)
+new: readState(ctx, ours, p.listens)
+run: go test -run '^TestPodRound$' ./cmd/kills
+says: --- FAIL: TestPodRound

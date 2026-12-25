@@ -1,0 +1,24 @@
+# The Pod of one engine. cmd/kills fills in the places in braces for engine-0 and
+# engine-1, makes the Pod, kills it and makes it anew.
+#
+# Two bare Pods and no Deployment: a Pod that is restarted by itself waits longer
+# after each crash, and 50 crashes would take hours.
+apiVersion: v1
+kind: Pod
+metadata: {name: "{NAME}", labels: {app: "{NAME}"}}
+spec:
+  # The killed Pod stays, dead, with the kubelet's words about how it ended.
+  restartPolicy: Never
+  containers:
+  - name: engine
+    image: same-tokens:kills
+    # The image is loaded into the node. There is no registry to ask.
+    imagePullPolicy: Never
+    # Two threads each, and Go plans on two processors: the two engines then
+    # have the four processors of the machine that Docker runs in. No limit on
+    # processors or memory, which could slow or end an engine by itself.
+    command: [/engine, -serve, "0.0.0.0:8080", -model, "{MODEL}", -sizes, "{SIZES}",
+              -together, "8", -blocks, "64", -threads, "2"{SWITCHES}]
+    env: [{name: GOMAXPROCS, value: "2"}]
+    volumeMounts: [{name: model, mountPath: /model, readOnly: true}]
+  volumes: [{name: model, hostPath: {path: /model, type: Directory}}]

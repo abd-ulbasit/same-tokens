@@ -116,6 +116,7 @@ func playedRig(t *testing.T, victim int, short bool, heir string) (r *rig, asked
 	r = &rig{want: verdict.KillsReference{Length: 60, Questions: []verdict.KillsQuestion{question, question}}}
 	asked, log = &[2]atomic.Int64{}, &seen{}
 	var both [2]*playedEngine
+	var processes [2]*process
 	for slot := range r.engines {
 		played := &playedEngine{mark: []string{"A", "B"}[slot], slow: slot == victim, short: short,
 			stateAsked: make(chan struct{}), seen: log, heir: heir}
@@ -125,10 +126,10 @@ func playedRig(t *testing.T, victim int, short bool, heir string) (r *rig, asked
 		if err != nil {
 			t.Fatal(err)
 		}
-		played.died = process.exited
-		process.address, process.mark = engine.Listener.Addr().String(), played.mark
-		r.engines[slot], r.holdbacks[slot] = process, newHoldback()
-		r.holdbacks[slot].aim(process.address)
+		played.died, processes[slot] = process.exited, process
+		process.listens, process.mark = engine.Listener.Addr().String(), played.mark
+		r.engines[slot], r.marks[slot], r.holdbacks[slot] = process, played.mark, newHoldback()
+		r.holdbacks[slot].aim(process.listens)
 		front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 			if q.URL.Path == "/state" {
 				asked[slot].Add(1)
@@ -139,7 +140,7 @@ func playedRig(t *testing.T, victim int, short bool, heir string) (r *rig, asked
 		t.Cleanup(func() { front.Close(); engine.Close(); process.stop() })
 	}
 	if victim < 2 {
-		both[1-victim].holdUntil = r.engines[victim].exited
+		both[1-victim].holdUntil = processes[victim].exited
 	}
 	router := httptest.NewServer(&rescue.Router{Engines: r.fronts[:], Patience: time.Minute, Log: quiet()})
 	t.Cleanup(router.Close)

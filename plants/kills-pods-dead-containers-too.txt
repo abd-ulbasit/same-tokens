@@ -1,0 +1,8 @@
+# The number is looked for among dead containers too.
+file: cmd/kills/cluster.go
+old:
+|"crictl", "ps", "--quiet",
+new:
+|"crictl", "ps", "--all", "--quiet",
+run: go test -run '^TestPodRound$' ./cmd/kills
+says: --- FAIL: TestPodRound

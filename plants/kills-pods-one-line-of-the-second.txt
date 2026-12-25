@@ -1,0 +1,8 @@
+# The kill waits for one line of the second answer only.
+file: cmd/kills/round.go
+old:
+|at[p.victim+2] = after{p.cut, both}
+new:
+|at[p.victim+2] = after{1, both}
+run: go test -run '^TestWhatIsWatched$' ./cmd/kills
+says: --- FAIL: TestWhatIsWatched

@@ -1,6 +1,6 @@
 // The engines and the router as processes of this machine: how one is started,
-// asked for its state, killed and ended. Nothing else here knows that they are
-// processes, so that another way to run engines has one place to stand beside.
+// asked for its state, killed and ended. Pods, the other kind of engine, are in
+// pods.go.
 // If it were wrong, another process could die than the record says, the state
 // could be read too early or too late, or an engine could live on.
 //
@@ -24,6 +24,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/abd-ulbasit/same-tokens/internal/kills"
 	"github.com/abd-ulbasit/same-tokens/internal/listen"
 	"github.com/abd-ulbasit/same-tokens/internal/wire"
 )
@@ -45,7 +46,7 @@ const pause = 20 * time.Millisecond
 
 // process is one engine or the router.
 type process struct {
-	address string // where it listens
+	listens string // where it listens
 	mark    string // of an engine: its start mark
 	command *exec.Cmd
 	said    *output
@@ -97,21 +98,37 @@ func startProcess(file string, args ...string) (*process, error) {
 	return p, nil
 }
 
-// kill sends signal 9, waits until the process is gone and says by which signal
-// it ended, 0 when by none.
-func (p *process) kill(ctx context.Context) (int, error) {
+func (p *process) address() string { return p.listens }
+
+func (p *process) state(ctx context.Context) (wire.State, error) {
+	return readState(ctx, ours, p.listens)
+}
+
+// kill sends signal 9.
+func (p *process) kill(context.Context) error {
 	// An error means that it is gone already, and its end says how.
 	_ = p.command.Process.Kill()
+	return nil
+}
+
+// ended waits until the process is gone and writes down by which signal it
+// ended, 0 when by none. Then it makes sure that the engine is gone with it.
+func (p *process) ended(ctx context.Context, k *kills.Kill) error {
 	select {
 	case <-p.exited:
 	case <-ctx.Done():
-		return 0, fmt.Errorf("waiting for the killed process %d to be gone: %w", p.command.Process.Pid, ctx.Err())
+		return fmt.Errorf("waiting for the killed process %d to be gone: %w", p.command.Process.Pid, ctx.Err())
 	}
 	status, ok := p.command.ProcessState.Sys().(syscall.WaitStatus)
-	if !ok || !status.Signaled() {
-		return 0, nil
+	if ok && status.Signaled() {
+		k.Signal = int(status.Signal())
 	}
-	return int(status.Signal()), nil
+	return silent(ctx, p.listens, p.mark)
+}
+
+func (p *process) remove(context.Context) error {
+	p.stop()
+	return nil
 }
 
 // silent asks at the address of a killed engine for a state, once. The mark of
@@ -122,7 +139,7 @@ func (p *process) kill(ctx context.Context) (int, error) {
 func silent(ctx context.Context, address, mark string) error {
 	short, cancel := context.WithTimeout(ctx, deadWithin)
 	defer cancel()
-	state, err := readState(short, address)
+	state, err := readState(short, ours, address)
 	switch {
 	case ctx.Err() != nil:
 		return fmt.Errorf("asking the killed engine at %s: %w", address, ctx.Err())
@@ -164,13 +181,13 @@ func startEngine(ctx context.Context, c config) (*process, error) {
 	}
 	if err == nil {
 		var found bool
-		if p.address, found = strings.CutPrefix(line, "engine: listening on "); !found {
+		if p.listens, found = strings.CutPrefix(line, "engine: listening on "); !found {
 			err = errors.New("it did not say where it listens")
 		}
 	}
 	var state wire.State
 	if err == nil {
-		state, err = readState(ctx, p.address)
+		state, err = p.state(ctx)
 	}
 	if err != nil {
 		p.stop()
@@ -183,12 +200,12 @@ func startEngine(ctx context.Context, c config) (*process, error) {
 // ours is the client for what is not an answer: no proxy and no kept connection.
 var ours = &http.Client{Transport: &http.Transport{DisableKeepAlives: true}}
 
-func get(ctx context.Context, url string) (status int, body []byte, err error) {
+func get(ctx context.Context, client *http.Client, url string) (status int, body []byte, err error) {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return 0, nil, err
 	}
-	response, err := ours.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -198,8 +215,8 @@ func get(ctx context.Context, url string) (status int, body []byte, err error) {
 }
 
 // readState asks the engine at address for its state.
-func readState(ctx context.Context, address string) (wire.State, error) {
-	status, body, err := get(ctx, "http://"+address+"/state")
+func readState(ctx context.Context, client *http.Client, address string) (wire.State, error) {
+	status, body, err := get(ctx, client, "http://"+address+"/state")
 	if err == nil && status != http.StatusOK {
 		err = fmt.Errorf("status %d", status)
 	}
@@ -224,8 +241,7 @@ func freePort() (string, error) {
 }
 
 // startRouter starts the router in front of the two addresses and waits until
-// it answers. It is asked for a path it does not have, so no engine is asked
-// and its turns do not move.
+// it answers.
 func startRouter(ctx context.Context, file string, engines [2]string) (*process, error) {
 	address, err := freePort()
 	if err != nil {
@@ -235,10 +251,10 @@ func startRouter(ctx context.Context, file string, engines [2]string) (*process,
 	if err != nil {
 		return nil, err
 	}
-	p.address = address
+	p.listens = address
 	for {
-		status, body, err := get(ctx, "http://"+address+"/state")
-		if err == nil && status == http.StatusNotFound && bytes.HasPrefix(body, []byte("router: ")) {
+		err := routerThere(ctx, address)
+		if err == nil {
 			return p, nil
 		}
 		select {
@@ -251,4 +267,17 @@ func startRouter(ctx context.Context, file string, engines [2]string) (*process,
 		case <-time.After(pause):
 		}
 	}
+}
+
+// routerThere asks for a path that the router does not have, so no engine is
+// asked and its turns do not move. Its own words tell it from anything else.
+func routerThere(ctx context.Context, address string) error {
+	status, body, err := get(ctx, ours, "http://"+address+"/state")
+	switch {
+	case err != nil:
+		return fmt.Errorf("asking the router at %s: %w", address, err)
+	case status != http.StatusNotFound || !bytes.HasPrefix(body, []byte("router: ")):
+		return fmt.Errorf("asking the router at %s: status %d, %.100q: that is no router", address, status, body)
+	}
+	return nil
 }

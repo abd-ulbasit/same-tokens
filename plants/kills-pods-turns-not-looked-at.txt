@@ -1,0 +1,6 @@
+# A router with its turns at the other engine passes.
+file: cmd/kills/round.go
+old: if err := turns(k, p, asked); err != nil {
+new: if err := turns(k, p, asked); err != nil && k.Victim == "" {
+run: go test -run '^TestARouterThatIsNotNew$' ./cmd/kills
+says: --- FAIL: TestARouterThatIsNotNew

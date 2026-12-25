@@ -1,0 +1,18 @@
+# The kind cluster of the kills of Pods: one node on this machine.
+# The script that makes it puts the real folder of the model file for MODELDIR.
+# It must be under the home folder, or Colima shows an empty folder with no error.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+- role: control-plane
+  # Pinned by its sha256, so that every run has the same kubelet and containerd.
+  image: kindest/node@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+  extraMounts:
+  # Read only: nothing in the cluster has a reason to change the model.
+  - {hostPath: MODELDIR, containerPath: /model, readOnly: true}
+  # The two engines and the router, on this machine only. The numbers on the left
+  # are the node ports in services.yaml.
+  extraPortMappings:
+  - {containerPort: 30100, hostPort: 23100, listenAddress: 127.0.0.1}
+  - {containerPort: 30101, hostPort: 23101, listenAddress: 127.0.0.1}
+  - {containerPort: 30102, hostPort: 23102, listenAddress: 127.0.0.1}

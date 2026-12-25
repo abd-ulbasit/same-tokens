@@ -1,8 +1,6 @@
 # The record says signal 9 and does not ask the wait status.
 file: cmd/kills/process.go
-old:
-|return int(status.Signal()), nil
-new:
-|return int(syscall.SIGKILL), nil
+old: k.Signal = int(status.Signal())
+new: k.Signal = int(syscall.SIGKILL)
 run: go test -run '^TestSignalIsFromTheWaitStatus$' ./cmd/kills
 says: --- FAIL: TestSignalIsFromTheWaitStatus

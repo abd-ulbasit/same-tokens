@@ -1,0 +1,6 @@
+# A switch does not reach the engine.
+file: cmd/kills/pods.go
+old: {"SWITCHES", switches.String()}
+new: {"SWITCHES", ""}
+run: go test -run '^TestTheTemplateOfDeploy$' ./cmd/kills
+says: --- FAIL: TestTheTemplateOfDeploy

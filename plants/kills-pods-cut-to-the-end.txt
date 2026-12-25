@@ -1,0 +1,6 @@
+# The last cuts leave too little to calculate.
+file: cmd/kills/pods.go
+old: mostPodCut = 40
+new: mostPodCut = 63
+run: go test -run '^TestPlanWithPods$' ./cmd/kills
+says: --- FAIL: TestPlanWithPods

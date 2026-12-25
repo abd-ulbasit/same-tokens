@@ -357,7 +357,7 @@ Before the first round each engine answers every question alone, one at a time, 
 | What is tested | the hand-over, at every place of **what the router passed on**. Not an engine in the middle of its work | that too: both answers are unfinished in the engine that dies |
 | Kills | 179, N from 1 to 179 | 100 |
 | Also | the two wrong versions, 20 kills each | the two wrong versions, 10 each |
-| Takes | about a minute on this Mac: 43 s, and twice 5 s, on a load of about 100 | about 24 minutes, and 10 more for the wrong versions and the cluster. Worked out from 12 kills on a busy Mac |
+| Takes | about a minute on this Mac: 43 s, and twice 5 s, on a load of about 100 | 30 to 43 minutes for the rounds (18 to 26 s each), and more for the questions alone, the wrong versions and the cluster. Worked out from 7 kills on a busy Mac |
 
 The gate is needed: the tiny engine writes over 11,000 tokens a second, and without it 5 and 26 answers, in two runs of 200 kills, had ended before the kill. It makes the network slow, **not the engine**: `Run` never waits for a reader, so
 the engine goes on while the gate holds its tokens back. Right before 179 gated kills the victim had no unfinished answer 49 times, one 79 times, both 51 times. So this run says nothing about an engine that dies while it calculates. We say so and do not
@@ -367,7 +367,9 @@ slow the engine down for the test: then we would test another engine. The verdic
 A shell in the node (`docker exec -i`) is kept open, and at the cut it gets the line `kill -9 NUMBER`. `restartPolicy` is `Never`, so the Pod stays, dead, with the kubelet's words about it: phase `Failed`, exit code 137, reason `Error`. Then the Pod is deleted and made again.
 Two bare Pods and no Deployment: one that restarts by itself waits longer after each crash, and 50 crashes would take hours.
 
-**The model file** is not in the image. Its real folder under `.cache` is mounted into the node, read only, and from there into the Pods. The image holds two programs and nothing else. An engine needs at most 0.8 GB.
+**The model file** is not in the image. Its real folder under `.cache` is mounted into the node, read only, and from there into the Pods. The image holds two programs and nothing else. An engine needs about 1.16 GB: the most memory it held (`VmHWM` in
+`/proc/PID/status` on the node, read every 5 s) was 1,136,444 kB of 1,024 bytes, in kind with the real model on an M1 Pro (arm64 Linux, `-together 8 -blocks 64 -threads 2`).
+The Pod asks for no memory and has no limit.
 Each engine has a Service with a fixed address. The router and the three ports are reached through kind's port mappings on `127.0.0.1`. The node image is pinned by its sha256. The script has a lock as `engine.sh` does, and deletes the cluster at the end, also after a failure.
 
 **Where it runs.** `make check` on a Mac runs everything, the kills of processes too, and needs no model and no Docker for them. It is `make check-code`, `make check-plants` and then `make check-kills`. On GitHub these are jobs of `check.yml`. `code` and `plants` run side by side. `kills` comes with J8, gets 10 minutes, needs only Go, and waits for `code`. So never more than two jobs run here, and one each in `engine.yml` and `reference.yml`: four may run at once.

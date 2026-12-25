@@ -1,0 +1,8 @@
+# The engines calculate one question at a time.
+file: deploy/engine.yaml
+old:
+|-together, "8"
+new:
+|-together, "1"
+run: go test -run '^TestTheTemplateOfDeploy$' ./cmd/kills
+says: --- FAIL: TestTheTemplateOfDeploy

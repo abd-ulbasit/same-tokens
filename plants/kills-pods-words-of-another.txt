@@ -1,0 +1,6 @@
+# The words of another Pod of the same name are taken.
+file: cmd/kills/pods.go
+old: len(fields) > 0 && fields[0] != p.uid
+new: false
+run: go test -run '^TestTheKubeletsWords$' ./cmd/kills
+says: --- FAIL: TestTheKubeletsWords

@@ -1,0 +1,6 @@
+# The kill takes the number of the other Pod.
+file: cmd/kills/round.go
+old: err := victim.kill(ctx)
+new: err := survivor.kill(ctx)
+run: go test -run '^TestPodRound$' ./cmd/kills
+says: --- FAIL: TestPodRound

@@ -17,7 +17,7 @@ func TestPlanOfTheRounds(t *testing.T) {
 		var cuts []int
 		handed := [2]map[int]bool{{}, {}} // by temperature, the questions of the victims
 		for k := range c.kills {
-			p := planned(k, c.questions, length)
+			p := planned(k, c.questions, length-1)
 			if p.victim != k%2 {
 				t.Fatalf("round %d kills engine %d, want them in turns", k+1, p.victim)
 			}
@@ -63,7 +63,7 @@ func TestPlanOfTheRounds(t *testing.T) {
 func TestPlanByHand(t *testing.T) {
 	var cuts []int
 	for k := range 6 {
-		cuts = append(cuts, planned(k, 6, 180).cut)
+		cuts = append(cuts, planned(k, 6, 179).cut)
 	}
 	if want := []int{1, 38, 75, 112, 149, 7}; !slices.Equal(cuts, want) {
 		t.Errorf("cuts %v, want %v", cuts, want)
@@ -71,7 +71,7 @@ func TestPlanByHand(t *testing.T) {
 	// 20 kills reach from the first tokens to the last, not only the first 20.
 	var far int
 	for k := range 20 {
-		far = max(far, planned(k, 6, 180).cut)
+		far = max(far, planned(k, 6, 179).cut)
 	}
 	if far < 160 {
 		t.Errorf("20 kills cut no later than %d of 180", far)

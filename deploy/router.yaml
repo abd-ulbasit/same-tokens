@@ -1,0 +1,18 @@
+# The router. It remembers the answers on the way and counts whose turn it is, so
+# one that is started anew is another one: it is not started again by itself.
+#
+# It needs a new router before each run of cmd/kills: delete this Pod and make it
+# again, so that its turns begin with engine-0. A router that was asked before can
+# give the first question to engine-1, and then the run ends with "start a new
+# router" and writes no record.
+apiVersion: v1
+kind: Pod
+metadata: {name: router, labels: {app: router}}
+spec:
+  restartPolicy: Never
+  containers:
+  - name: router
+    image: same-tokens:kills
+    # The image is loaded into the node. There is no registry to ask.
+    imagePullPolicy: Never
+    command: [/router, -listen, "0.0.0.0:8080", -engines, "engine-0:8080,engine-1:8080"]

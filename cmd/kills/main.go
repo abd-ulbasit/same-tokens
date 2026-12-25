@@ -1,6 +1,8 @@
-// Command kills starts two engines and the router, kills one engine in each
-// round with signal 9 while answers are on the way, and writes what it saw to a
-// record of package kills. It judges nothing: "verdict kills processes" does.
+// Command kills starts two engines, kills one engine in each round with signal
+// 9 while answers are on the way, and writes what it saw to a record of package
+// kills. It judges nothing: "verdict kills" does. The engines are processes on
+// this machine, and then it starts the router too. Or they are Pods in a kind
+// cluster that somebody else made and will delete.
 //
 // It exists so that the program that kills cannot also decide what its run
 // shows. If it were wrong, the record could tell of kills that did not happen as
@@ -9,8 +11,9 @@
 // run without a record.
 //
 // It ends with 0 when a record was written and with 2 when there is none, never
-// with 1. Nothing it started goes on running, but for two cases: it is itself ended
-// with signal 9, or a kill missed the engine, and then the error names its address.
+// with 1. No process it started goes on running, but for two cases: it is itself
+// ended with signal 9, or a kill missed the engine, and then the error names its
+// address. Pods of a run that was cut short stay, and go away with the cluster.
 package main
 
 import (
@@ -25,6 +28,8 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 	"time"
 
@@ -33,7 +38,9 @@ import (
 )
 
 const usage = "usage: kills -engine FILE -router FILE -model FILE -sizes smollm2|tiny -tokens FILE -sampled FILE " +
-	"-kills N -out FILE [-break-rule-1] [-break-rule-4]"
+	"-kills N -out FILE [-break-rule-1] [-break-rule-4]; with Pods, in place of -engine and -router: " +
+	"-node NAME -kubeconfig FILE -pod FILE -engine-addresses HOST:PORT,HOST:PORT -router-address HOST:PORT, " +
+	"and -model is the file's path in the Pod"
 
 const exitNoRecord = 2
 
@@ -45,6 +52,7 @@ type config struct {
 	engine, router, model, sizes, tokens, sampled, out string
 	kills                                              int
 	switches                                           []string // passed on to both engines
+	pods                                               podsConfig
 }
 
 func main() {
@@ -60,7 +68,7 @@ func run(ctx context.Context, args []string, errs io.Writer) int {
 		fmt.Fprintf(errs, "kills: %v (%s)\n", err, usage)
 		return exitNoRecord
 	}
-	run, err := write(ctx, c)
+	run, err := write(ctx, c, errs)
 	if err != nil {
 		fmt.Fprintf(errs, "kills: %v\n", err)
 		return exitNoRecord
@@ -87,12 +95,13 @@ func parse(args []string) (config, error) {
 	var c config
 	flags := flag.NewFlagSet("kills", flag.ContinueOnError)
 	flags.SetOutput(io.Discard) // errors and the usage are printed in one place
-	files := []struct {
-		name string
-		into *string
-	}{{"engine", &c.engine}, {"router", &c.router}, {"model", &c.model}, {"sizes", &c.sizes},
-		{"tokens", &c.tokens}, {"sampled", &c.sampled}, {"out", &c.out}}
-	for _, f := range files {
+	var engineAddresses string
+	always := []flagInto{{"model", &c.model}, {"sizes", &c.sizes}, {"tokens", &c.tokens},
+		{"sampled", &c.sampled}, {"out", &c.out}}
+	processes := []flagInto{{"engine", &c.engine}, {"router", &c.router}}
+	pods := []flagInto{{"node", &c.pods.node}, {"kubeconfig", &c.pods.kubeconfig}, {"pod", &c.pods.template},
+		{"router-address", &c.pods.router}, {"engine-addresses", &engineAddresses}}
+	for _, f := range slices.Concat(always, processes, pods) {
 		flags.StringVar(f.into, f.name, "", "")
 	}
 	flags.IntVar(&c.kills, "kills", 0, "")
@@ -106,10 +115,26 @@ func parse(args []string) (config, error) {
 	if flags.NArg() > 0 {
 		return c, fmt.Errorf("%q is not a flag", flags.Arg(0))
 	}
-	for _, f := range files {
-		if *f.into == "" {
+	// One flag of Pods is enough to say which kind is meant: the other kind's
+	// flags are then refused, not passed over.
+	needed, refused := processes, pods
+	if slices.ContainsFunc(pods, given) {
+		needed, refused = pods, processes
+	}
+	for _, f := range slices.Concat(always, needed) {
+		if !given(f) {
 			return c, fmt.Errorf("-%s is needed", f.name)
 		}
+	}
+	if i := slices.IndexFunc(refused, given); i >= 0 {
+		return c, fmt.Errorf("-%s is for processes and does not go with the flags of Pods", refused[i].name)
+	}
+	if engineAddresses != "" {
+		one, other, found := strings.Cut(engineAddresses, ",")
+		if !found || one == "" || other == "" || one == other {
+			return c, fmt.Errorf("-engine-addresses is %q, want two, HOST:PORT,HOST:PORT", engineAddresses)
+		}
+		c.pods.engines = [2]string{one, other}
 	}
 	if c.kills < 1 {
 		return c, fmt.Errorf("-kills is %d, want 1 or more", c.kills)
@@ -122,22 +147,32 @@ func parse(args []string) (config, error) {
 	return c, nil
 }
 
+type flagInto struct {
+	name string
+	into *string
+}
+
+func given(f flagInto) bool { return *f.into != "" }
+
 // write makes the run and puts its record into a new file.
-func write(ctx context.Context, c config) (kills.Run, error) {
+func write(ctx context.Context, c config, errs io.Writer) (kills.Run, error) {
 	// Seen before the run, which takes long.
 	if err := canMake(c.out); err != nil {
 		return kills.Run{}, fmt.Errorf("-out %s: %w", c.out, err)
 	}
-	for flag, file := range map[string]string{"-engine": c.engine, "-router": c.router} {
-		if err := notAScript(file); err != nil {
-			return kills.Run{}, fmt.Errorf("%s %s: %w", flag, file, err)
+	// With Pods the engine and the router are in the image, not here.
+	if c.pods.node == "" {
+		for flag, file := range map[string]string{"-engine": c.engine, "-router": c.router} {
+			if err := notAScript(file); err != nil {
+				return kills.Run{}, fmt.Errorf("%s %s: %w", flag, file, err)
+			}
 		}
 	}
 	want, err := reference(c.tokens, c.sampled)
 	if err != nil {
 		return kills.Run{}, err
 	}
-	run, err := record(ctx, c, want)
+	run, err := record(ctx, c, want, errs)
 	var text bytes.Buffer
 	if err == nil {
 		err = kills.WriteRun(&text, run)

@@ -1,0 +1,6 @@
+# The dead Pod is not removed before the next is made.
+file: cmd/kills/run.go
+old: if old := r.engines[slot]; old != nil {
+new: if old := r.engines[slot]; old != nil && slot < 0 {
+run: go test -run '^TestPodRound$' ./cmd/kills
+says: --- FAIL: TestPodRound

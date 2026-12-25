@@ -1,0 +1,6 @@
+# The words are taken before the Pod has ended.
+file: cmd/kills/pods.go
+old: len(fields) == 5 && slices.Contains([]string{"Failed", "Succeeded"}, fields[1])
+new: len(fields) == 5 && slices.Contains([]string{"Failed", "Succeeded", "Running"}, fields[1])
+run: go test -run '^TestTheKubeletsWords$' ./cmd/kills
+says: --- FAIL: TestTheKubeletsWords

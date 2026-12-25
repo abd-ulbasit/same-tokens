@@ -14,7 +14,7 @@ type ask struct {
 // plan is one round.
 type plan struct {
 	victim int    // which of the router's two engines is killed, 0 or 1
-	cut    int    // lines of each of its answers that the gate lets through
+	cut    int    // lines of each of its answers that have arrived at the kill
 	asks   [4]ask // in the order they are sent: the router gives them to the engines in turns
 }
 
@@ -22,10 +22,10 @@ type plan struct {
 // factor with 179 or 63, and a short run is spread over all of them.
 const cutStep = 37
 
-// planned gives round k, from 0, of answers of length tokens to questions
-// questions.
-func planned(k, questions, length int) plan {
-	p := plan{victim: k % 2, cut: 1 + (cutStep*k)%(length-1)}
+// planned gives round k, from 0, of answers to questions questions. The cut is
+// from 1 to mostCut lines.
+func planned(k, questions, mostCut int) plan {
+	p := plan{victim: k % 2, cut: 1 + (cutStep*k)%mostCut}
 	// The victim's two questions move on each round, so that each of them is
 	// handed over at both temperatures. The survivor gets the next two.
 	half := questions / 2
