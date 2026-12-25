@@ -1,0 +1,6 @@
+# A token reaches the reader and is forgotten: the next engine writes it again.
+file: internal/rescue/engine.go
+old: a.next.Tokens = append(a.next.Tokens, token.Token)
+new: _ = token
+run: go test -run '^TestCarriesOnAfterABreak$' ./internal/rescue
+says: --- FAIL: TestCarriesOnAfterABreak

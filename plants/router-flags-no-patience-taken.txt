@@ -1,0 +1,6 @@
+# The command takes a patience of 0, which gives up at the first full line.
+file: cmd/router/main.go
+old: case o.patience <= 0:
+new: case o.patience < 0:
+run: go test -run '^TestWrongFlags$' ./cmd/router
+says: --- FAIL: TestWrongFlags

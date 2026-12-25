@@ -1,0 +1,6 @@
+# Two starts cannot be told apart.
+file: cmd/engine/serve.go
+old: Engine: rand.Text()[:16],
+new: Engine: rand.Text()[:0] + "0123456789abcdef",
+run: go test ./cmd/engine -run '^TestServes$'
+says: --- FAIL: TestServes

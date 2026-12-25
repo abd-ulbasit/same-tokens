@@ -1,0 +1,6 @@
+# The state of a broken engine says nothing is broken.
+file: cmd/engine/serve.go
+old: state.Broken, state.Conditions = "rule 1",
+new: state.Broken, state.Conditions = "",
+run: go test ./cmd/engine -run '^TestBrokenVersionsSayWhatTheyBreak$'
+says: --- FAIL: TestBrokenVersionsSayWhatTheyBreak

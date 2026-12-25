@@ -1,0 +1,6 @@
+# A 400 for the rest counts as a break-off, so three of them end the answer.
+file: internal/rescue/engine.go
+old: return notTaken, fmt.Errorf("it refused the rest
+new: return brokeOff, fmt.Errorf("it refused the rest
+run: go test -run '^TestAWrongQuestion$/nobody_takes_it' ./internal/rescue
+says: --- FAIL: TestAWrongQuestion

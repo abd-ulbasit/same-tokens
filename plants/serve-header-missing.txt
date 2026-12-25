@@ -1,0 +1,9 @@
+# The router could not see that two engines differ.
+file: internal/serve/serve.go
+old:
+|	w.Header().Set(wire.Conditions, s.said.Conditions)
+|
+new:
+|
+run: go test ./internal/serve -run '^TestStatusBeforeTheFirstToken$'
+says: --- FAIL: TestStatusBeforeTheFirstToken

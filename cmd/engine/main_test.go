@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abd-ulbasit/same-tokens/internal/engine"
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 )
 
@@ -25,6 +26,12 @@ const tiny = "../../reference/tiny/"
 var tool string
 
 func TestMain(m *testing.M) {
+	// A test starts this binary again to run the whole command on a model that
+	// no size of the command names.
+	if sum := os.Getenv(asCommand); sum != "" {
+		engine.Tiny.File = sum
+		os.Exit(run(os.Args[1:], os.Stderr))
+	}
 	folder, err := os.MkdirTemp("", "engine-test")
 	if err != nil {
 		panic(err)

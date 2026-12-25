@@ -1,6 +1,6 @@
 # -piece has no effect.
 file: cmd/engine/answering.go
-old: Rows: a.o.piece
+old: Rows: o.piece
 new: Rows: 0
 run: go test ./cmd/engine -run '^TestTinyQuestions$'
 says: --- FAIL: TestTinyQuestions

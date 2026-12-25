@@ -1,0 +1,6 @@
+# An infinite temperature is taken: it would panic in a step.
+file: internal/schedule/line.go
+old: || math.IsInf(r.Temperature, 1):
+new: || math.IsInf(r.Temperature, -1):
+run: go test ./internal/schedule -run '^TestAddRefusesTemperature$'
+says: --- FAIL: TestAddRefusesTemperature

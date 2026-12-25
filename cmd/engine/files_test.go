@@ -162,38 +162,40 @@ func TestOneNameTwiceAtOnce(t *testing.T) {
 	}
 }
 
-// sysctl writes the numbers as the user's language does, unless told otherwise.
+// uptime writes the numbers as the user's language does, unless told otherwise.
 func TestLoadAverageInGerman(t *testing.T) {
 	t.Setenv("LC_ALL", "de_DE.UTF-8")
-	if _, err := loadAverage(thisSystem); err != nil {
+	if _, err := loadAverage(); err != nil {
 		t.Error(err)
 	}
 }
 
 func TestParseLoad(t *testing.T) {
 	for text, want := range map[string]float64{
-		"{ 2.70 2.81 2.90 }\n":         2.70, // macOS: sysctl -n vm.loadavg
-		"0.52 0.58 0.59 1/389 12345\n": 0.52, // Linux: /proc/loadavg
-		"{ 0.00 0.10 0.20 }":           0,
-		"{ 103.5 50.00 20.00 }\n":      103.5,
+		"10:05  up 10 days, 20:43, 7 users, load averages: 56.86 63.28 50.98\n":    56.86, // macOS
+		" 05:05:43 up 5 days, 46 min,  0 users,  load average: 0.84, 0.88, 1.18\n": 0.84,  // Linux
+		" 05:05:43 up 5 days, 46 min,  1 user,  load average: 0.00, 0.01, 0.05\n":  0,
+		" 05:05:43 up 12:01,  0 users,  load average: 103.50, 50.00, 20.00\n":      103.5,
 	} {
 		if got, err := parseLoad(text); err != nil || got != want {
 			t.Errorf("%q: %v, %v, want %v", text, got, err, want)
 		}
 	}
-	for _, text := range []string{"", "{ }", "2.5", "{ a b c }", "{ -1 0 0 }", "NaN 0 0", "+Inf 0 0", "{ 2,70 2,81 2,90 }"} {
-		if got, err := parseLoad(text); err == nil {
-			t.Errorf("%q: taken as %v", text, got)
+	for _, numbers := range []string{"", "2.5", "0.84, 0.88", "a, b, c", "-1.00, 0.00, 0.00", "NaN, 0.00, 0.00",
+		"+Inf, 0.00, 0.00", "2,70 2,81 2,90", "1e3, 0.00, 0.00", "0.84, 0.88, 1.18 and more"} {
+		if got, err := parseLoad("up 5 days, load average: " + numbers + "\n"); err == nil {
+			t.Errorf("%q: taken as %v", numbers, got)
 		}
 	}
 }
 
 func TestLoadAverage(t *testing.T) {
-	if load, err := loadAverage(thisSystem); err != nil || load < 0 {
+	if load, err := loadAverage(); err != nil || load < 0 {
 		t.Errorf("on this system: %v, %v", load, err)
 	}
-	if load, err := loadAverage("plan9"); err == nil {
-		t.Errorf("on a system where it cannot be read: %v", load)
+	t.Setenv("PATH", t.TempDir())
+	if load, err := loadAverage(); err == nil {
+		t.Errorf("without a program to ask: %v", load)
 	}
 }
 

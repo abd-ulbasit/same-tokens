@@ -1,0 +1,6 @@
+# An engine that stops in the middle of its state is waited for without end.
+file: internal/rescue/engine.go
+old: context.WithTimeout(ctx, a.engines.ResponseHeaderTimeout)
+new: context.WithCancel(ctx)
+run: go test -run '^TestTheStateBeforeTheRest$/silent_after_the_status' ./internal/rescue
+says: --- FAIL: TestTheStateBeforeTheRest

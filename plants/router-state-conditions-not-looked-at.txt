@@ -1,0 +1,6 @@
+# The state is read and its conditions are not looked at.
+file: internal/rescue/engine.go
+old: case state.Conditions != a.conditions:
+new: case false:
+run: go test -run '^TestOtherConditionsDoNotCarryOn$/the_state_says_so' ./internal/rescue
+says: --- FAIL: TestOtherConditionsDoNotCarryOn

@@ -1,0 +1,6 @@
+# A channel with room for one token: one slow reader stops everybody.
+file: internal/serve/serve.go
+old: make(chan schedule.Token, q.Length)
+new: make(chan schedule.Token, 1)
+run: go test ./internal/serve -run '^TestOthersDoNotWait$'
+says: --- FAIL: TestOthersDoNotWait

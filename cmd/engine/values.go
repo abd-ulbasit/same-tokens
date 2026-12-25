@@ -63,26 +63,20 @@ func (v *watchedValues) keep(line report.Values) {
 	lines[at] = line
 }
 
-// missing names a watched position that lacks lines: one of every part in every
-// layer, and the three outside the layers. The ask file is refused when it could
-// not get them all, so this says that the line has changed, and the run must not
-// go on as if nobody had asked.
-func (v *watchedValues) missing(layers int) error {
+// all puts the watched positions one after the other, lowest first. It refuses a
+// position that lacks lines: one of every part in every layer, and the three
+// outside the layers. The ask file is refused when it could not get them all, so
+// this says that the line has changed, and the run must not go on as if nobody
+// had asked.
+func (v *watchedValues) all(layers int) (all []report.Values, err error) {
 	want := (len(report.Parts)-3)*layers + 3
 	for _, position := range slices.Sorted(maps.Keys(v.watched)) {
-		if n := len(v.watched[position]); n != want {
-			return fmt.Errorf("question %d, position %d: %d lines of layer values, want %d",
-				v.question, position, n, want)
+		lines := v.watched[position]
+		if len(lines) != want {
+			return nil, fmt.Errorf("question %d, position %d: %d lines of layer values, want %d",
+				v.question, position, len(lines), want)
 		}
+		all = append(all, lines...)
 	}
-	return nil
-}
-
-// all puts the watched positions one after the other, lowest first.
-func (v *watchedValues) all() []report.Values {
-	var all []report.Values
-	for _, position := range slices.Sorted(maps.Keys(v.watched)) {
-		all = append(all, v.watched[position]...)
-	}
-	return all
+	return all, nil
 }

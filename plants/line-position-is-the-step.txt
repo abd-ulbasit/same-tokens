@@ -1,0 +1,6 @@
+# The random number depends on how many steps the engine has taken.
+file: internal/schedule/step.go
+old: token := answer.Choose(scores, r.Temperature, r.Seed, position)
+new: token := answer.Choose(scores, r.Temperature, r.Seed, l.model.Steps+position*0)
+run: go test ./internal/schedule -run '^TestCutInTwoAtEveryPlace$'
+says: --- FAIL: TestCutInTwoAtEveryPlace

@@ -1,0 +1,6 @@
+# After giving up the answer ends in order: a half answer looks whole.
+file: internal/rescue/router.go
+old: panic(http.ErrAbortHandler)
+new: return
+run: go test -run '^TestGivesUpAfterThree$' ./internal/rescue
+says: --- FAIL: TestGivesUpAfterThree

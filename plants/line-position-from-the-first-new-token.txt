@@ -1,0 +1,6 @@
+# Rule 4 is broken although nobody asked for it.
+file: internal/schedule/step.go
+old: if l.settings.BreakRule4 {
+new: if len(r.Question) > 0 {
+run: go test ./internal/schedule -run '^TestCutInTwoAtEveryPlace$'
+says: --- FAIL: TestCutInTwoAtEveryPlace

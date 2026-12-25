@@ -1,0 +1,10 @@
+# Pushed counts a request that had no block to lose.
+file: internal/schedule/plan.go
+old:
+|		l.Pushed++
+|	}
+new:
+|	}
+|	l.Pushed++
+run: go test ./internal/schedule -run '^TestPushedCountsThoseThatHeldBlocks$'
+says: --- FAIL: TestPushedCountsThoseThatHeldBlocks

@@ -1,0 +1,6 @@
+# An engine under other conditions finishes an answer.
+file: internal/rescue/engine.go
+old: case a.conditions != "" && marks[0] != a.conditions:
+new: case false:
+run: go test -run '^TestOtherConditionsDoNotCarryOn$' ./internal/rescue
+says: --- FAIL: TestOtherConditionsDoNotCarryOn

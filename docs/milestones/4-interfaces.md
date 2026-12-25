@@ -45,9 +45,20 @@ That reading is now `internal/listen`, 59 lines, which is not counted. The rule 
 
 Above 3,000 this design says to stop and decide. So it is the readers that stand outside, and the sixth cut, that keep the sum below it.
 
+**With everything in it was 3,054, then 2,987, and after the review of `serve` it is 2,997.** The line took 16 lines (budget 13), `serve` 202 (163) and the command 120 (87). So we stopped at the command and looked for what is said in more words than it needs. No feature went, no check, and nothing moved to another package:
+
+| Simpler | Lines | How |
+|---|---|---|
+| The load | -20 | `uptime` prints it on macOS and on Linux, so one way to read it is enough. It takes only numbers with a point, where the old one also took `1e3`. On a system without `uptime` there is no run, as before without `sysctl` or `/proc` |
+| The flags | -22 | One list of what is refused, in place of three functions and a table. The same is refused. A missing `-sizes` is now called a wrong one |
+| The run file | -19 | Its keys are a list and a loop. Two checks of one loop each, and one write, stand where they are used |
+| Arrivals | -6 | An ask file without arrivals gets zeros once, in place of a function that is asked each time |
+
+The review of `serve` then cost 10 lines: an answer is cut, not ended, when its reader closes the sending side, and the program reads its own file before the model. **There are 3 lines of room,** and the tasks that are left change nothing in the engine. **Not taken:** the reading of the load out of the engine. The scripts would have to hand it over, and they belong to the judge.
+
 The router is no part of the engine and is not counted: 257 lines with `cmd/router`, and it uses `wire` and `listen`.
 
-All cuts come in wave 1, before anything is added. Nothing moved to another package, no comment went, no two statements share a line. **`make check` counts from task J2 on and fails
+The six cuts came in wave 1, before anything was added, and the four simpler ones with the command. Nothing moved to another package, no comment went, no two statements share a line. **`make check` counts from task J2 on and fails
 above 3,000.** It counts `internal/wire` and `internal/serve` as soon as they are there, also before `cmd/engine` uses them. The limit does not move.
 
 **Cut 2 is as strict as before.** `engine-speed.sh` looks for `.tmp-` files, which an engine leaves when it is stopped while it saves. That look stays, and a second one comes (**J2b**, before the cut): at the same place and before anything runs, any file that does not end with `}` and a new line is named. A run file
@@ -112,7 +123,7 @@ func ReadState(body io.Reader) (wire.State, error)
 
 package serve
 
-func New(m *engine.Model, l *schedule.Line, mark, conditions string) *Server
+func New(m *engine.Model, l *schedule.Line, start wire.State) *Server // start: Engine, Conditions, Broken. No counter in it
 func (s *Server) Handler() http.Handler
 func (s *Server) Run() error // the one goroutine of the Line. Ends only when a step failed
 
@@ -157,6 +168,7 @@ type Kill struct {
 
 Two endpoints. `engine -serve ADDRESS -model FILE -sizes NAME -together N -blocks N [-piece 0] [-threads 1] [-break-rule-1] [-break-rule-4]`.
 `-serve` goes without `-ask` and `-out`. The port opens when the model is loaded, so whoever can connect gets an answer.
+`-break-rule-4` is refused without `-serve` (an ask file has no temperature) and together with `-break-rule-1`, so that a broken version breaks one rule only, and `State.Broken` needs no fourth value.
 
 **`POST /answer`** takes one `Question` and gives one line of JSON for each token, as soon as it is chosen.
 
@@ -182,8 +194,9 @@ system does not say it. Who mixes types behind one router is not covered by the 
 **Between the goroutines.** The `Line`, the pool and the counters belong to the goroutine of `Run`. An HTTP goroutine never touches them. It passes a
 note, a function, over one channel, and `Run` runs all waiting notes between two steps: join, or read the state. With nobody in the line `Run` waits
 for a note. Each request has a channel with room for its whole answer, so `Run` never waits for a reader. A reader that takes nothing for 30 seconds is cut off.
+Notes go before steps, so very many who ask for `/state` slow the line down. 128 at once were tried: it never stopped.
 
-**The reader goes away.** The HTTP goroutine ends, and **the request is finished all the same.** Its tokens go into its channel, which nobody reads. That costs work and changes no answer. Nothing in the line can be taken out, so what milestone 3's model says about `stop` stays as it is.
+**The reader goes away.** A reader that closes its sending side counts as gone, and its answer is cut. The HTTP goroutine ends, and **the request is finished all the same.** Its tokens go into its channel, which nobody reads. That costs work and changes no answer. Nothing in the line can be taken out, so what milestone 3's model says about `stop` stays as it is.
 An abandoned request keeps its place among the 64 until its answer has its length. 64 of them with 64 tokens each, at about 20 tokens a second, are 3 to 4 minutes in which a new question gets 503. The router then asks the other engine, and gives up after `Patience` when that one is full too. Longer answers block it longer.
 An engine that the router left while it was alive has such a request as well. We do not mend it.
 
@@ -231,6 +244,7 @@ engine that wrote the first token. Nothing on disk. If the router dies, its answ
 engine = the next in the list, one further for each answer
 again:
     ask engine for the rest: the tokens it remembers, and the length that is left
+    for the rest of an answer, read its /state first:   other conditions there: not taken, and it is not asked
     not taken (no connection, 503, other conditions):   next engine after 0.1 s. Give up when nobody took it for PATIENCE
     taken: for each whole line: is its position the next one? pass it on, then remember it
     the length is reached:                              done
@@ -238,6 +252,9 @@ again:
     cut off, half a line, or a wrong line:              close this connection, next engine.
                                                         Give up after three in a row that broke off like this and gave no new token
 ```
+
+**Why the state is read before a rest:** an engine calculates every question it takes to its end, so one under other conditions, asked again and again, is flooded with work nobody reads.
+`/state` breaks off and stays silent like the question. The header is still looked at: the engine can be another one a moment later. Whoever plays an engine in a test has to answer `/state` for a rest.
 
 | Question | Answer |
 |---|---|
@@ -252,7 +269,7 @@ again:
 | A second kill | The same loop. The model has three tries |
 | A question that breaks every engine that reads it | It takes three engines with it, then the reader gets an error |
 | No engine left | Before anything was sent: 502 with the reason. After that: the connection is cut, never ended in order, and the log says why |
-| A wrong question | The engine's 400 is passed on. Not asked twice |
+| A wrong question | The engine's 400 is passed on, with the first 1,000 bytes of its text, read within the limit for the status. Not asked twice. For the rest of an answer it is "not taken": another engine under the same conditions may have more blocks |
 | Other build, other model | The header differs, so this engine does not carry on. It may start new answers |
 
 The status goes to the reader as soon as an engine has taken the question. The test of the kills needs that: it sends the next question only then, so it knows the order.

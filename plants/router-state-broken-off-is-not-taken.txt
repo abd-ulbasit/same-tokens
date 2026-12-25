@@ -1,0 +1,12 @@
+# A state that cannot be read does not count as a break-off.
+file: internal/rescue/engine.go
+old:
+|	case err != nil:
+|		return brokeOff, err
+|	case state
+new:
+|	case err != nil:
+|		return notTaken, err
+|	case state
+run: go test -run '^TestTheStateBeforeTheRest$/not_a_state' ./internal/rescue
+says: --- FAIL: TestTheStateBeforeTheRest

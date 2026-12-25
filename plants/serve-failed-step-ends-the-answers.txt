@@ -1,0 +1,13 @@
+# After a failed step the answers are filled up and ended, and look whole.
+file: internal/serve/serve.go
+old:
+|			if err := s.step(); err != nil {
+|
+new:
+|			if err := s.step(); err != nil {
+|				for _, tokens := range s.answers {
+|					close(tokens)
+|				}
+|
+run: go test ./internal/serve -run '^TestStepThatFails$'
+says: --- FAIL: TestStepThatFails

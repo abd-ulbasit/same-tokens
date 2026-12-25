@@ -17,30 +17,16 @@ func checkRun(r Run) error {
 		return fmt.Errorf("broken is %q, want \"rule 1\" or nothing", r.Broken)
 	}
 	for i, a := range r.Answers {
-		if err := checkAnswer(a); err != nil {
-			return fmt.Errorf("answers[%d].%w", i, err)
+		for j, f := range a.Fingerprints {
+			if !isHex(f, 16) {
+				return fmt.Errorf("answers[%d].fingerprints[%d] is %q, want 16 lower-case hex digits", i, j, f)
+			}
 		}
 	}
 	for i, v := range r.Values {
-		if err := checkValues(v); err != nil {
-			return fmt.Errorf("values[%d].%w", i, err)
+		if !slices.Contains(Parts, v.Part) {
+			return fmt.Errorf("values[%d].part is %q, not one of the compared parts", i, v.Part)
 		}
-	}
-	return nil
-}
-
-func checkAnswer(a Answer) error {
-	for i, f := range a.Fingerprints {
-		if !isHex(f, 16) {
-			return fmt.Errorf("fingerprints[%d] is %q, want 16 lower-case hex digits", i, f)
-		}
-	}
-	return nil
-}
-
-func checkValues(v Values) error {
-	if !slices.Contains(Parts, v.Part) {
-		return fmt.Errorf("part is %q, not one of the compared parts", v.Part)
 	}
 	return nil
 }

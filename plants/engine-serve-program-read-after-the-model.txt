@@ -1,0 +1,24 @@
+# A file replaced while the model loads gives its own sum.
+file: cmd/engine/serve.go
+old:
+|	file, err := program()
+|	if err != nil {
+|		return fmt.Errorf("reading the program's own file, for its sha256: %w", err)
+|	}
+|	model, err := loadModel(o)
+|	if err != nil {
+|		return err
+|	}
+|
+new:
+|	model, err := loadModel(o)
+|	if err != nil {
+|		return err
+|	}
+|	file, err := program()
+|	if err != nil {
+|		return fmt.Errorf("reading the program's own file, for its sha256: %w", err)
+|	}
+|
+run: go test ./cmd/engine -run '^TestProgramIsReadBeforeTheModel$'
+says: --- FAIL: TestProgramIsReadBeforeTheModel

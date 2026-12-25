@@ -1,0 +1,6 @@
+# All of a long refusal is read and passed on.
+file: internal/rescue/engine.go
+old: io.LimitReader(response.Body, longestRefusal)
+new: io.LimitReader(response.Body, wire.Limit)
+run: go test -run '^TestAWrongQuestion$/only_the_first_part' ./internal/rescue
+says: --- FAIL: TestAWrongQuestion

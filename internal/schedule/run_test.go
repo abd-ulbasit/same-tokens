@@ -63,10 +63,17 @@ func tokens(start, n int) []int {
 	return out
 }
 
-// alone answers one question by engine.Step, one row at a time, in one block
-// that holds all of it: no line, no sharing, nothing pushed out.
-func alone(t testing.TB, m *engine.Model, question []int, length int) (out answered) {
+// alone is aloneAs at temperature 0.
+func alone(t testing.TB, m *engine.Model, question []int, length int) answered {
 	t.Helper()
+	return aloneAs(t, m, Request{Question: question, Length: length})
+}
+
+// aloneAs answers one request by engine.Step, one row at a time, in one block
+// that holds all of it: no line, no sharing, nothing pushed out.
+func aloneAs(t testing.TB, m *engine.Model, r Request) (out answered) {
+	t.Helper()
+	question, length := r.Question, r.Length
 	known := slices.Clone(question)
 	p, held := pool(len(question)+length, 1), &memory.Holder{}
 	p.Take(held, p.Next(), nil)
@@ -77,7 +84,7 @@ func alone(t testing.TB, m *engine.Model, question []int, length int) (out answe
 			t.Fatal(err)
 		}
 		if scores[0] != nil {
-			known = append(known, answer.Best(scores[0]))
+			known = append(known, answer.Choose(scores[0], r.Temperature, r.Seed, len(known)))
 			out.tokens = append(out.tokens, known[len(known)-1])
 			out.fingerprints = append(out.fingerprints, answer.Fingerprint(scores[0]))
 		}
@@ -97,6 +104,7 @@ type seen struct {
 	// Worked out from the parts alone: blocks jumped over that the request had
 	// not calculated, and times it went back, of those after its first token.
 	shared, pushed, pushedInAnswer int
+	lost                           int // Line.Pushed at the end
 }
 
 // run adds all requests at once, steps until the line is empty, and holds every
@@ -107,7 +115,7 @@ func run(t testing.TB, m *engine.Model, p *memory.Pool, s Settings, requests []R
 	// Before the line sees the questions: it must not be able to change them.
 	wants := map[int]answered{}
 	for _, r := range requests {
-		wants[r.ID] = alone(t, m, r.Question, r.Length)
+		wants[r.ID] = aloneAs(t, m, r)
 	}
 	for _, r := range requests {
 		if err := l.Add(r); err != nil {
@@ -139,6 +147,7 @@ func run(t testing.TB, m *engine.Model, p *memory.Pool, s Settings, requests []R
 			ended[token.ID] = token.Last
 		}
 	}
+	got.lost = l.Pushed
 	for _, r := range requests {
 		want := wants[r.ID]
 		if a := got.answers[r.ID]; a == nil || !reflect.DeepEqual(*a, want) || !ended[r.ID] {

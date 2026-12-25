@@ -1,0 +1,8 @@
+# The client does not use the dialer of the design.
+file: internal/rescue/engine.go
+old:
+|		DialContext:           r.dialEngine,
+|
+new:
+run: go test -run '^TestKeepAliveOnTheSocket$' ./internal/rescue
+says: --- FAIL: TestKeepAliveOnTheSocket

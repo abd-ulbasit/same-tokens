@@ -1,0 +1,6 @@
+# The version that must fail is the right one.
+file: internal/schedule/step.go
+old: position -= len(r.Question) // from
+new: position -= 0 // from
+run: go test ./internal/schedule -run '^TestCutInTwoAtEveryPlace$'
+says: --- FAIL: TestCutInTwoAtEveryPlace

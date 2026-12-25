@@ -1,0 +1,6 @@
+# The engine stays when it takes no more connections.
+file: cmd/engine/serve.go
+old: ended <- fmt.Errorf("serving on
+new: _ = fmt.Errorf("serving on
+run: go test ./cmd/engine -run '^TestEndOfTheHTTPServerIsReported$'
+says: --- FAIL: TestEndOfTheHTTPServerIsReported

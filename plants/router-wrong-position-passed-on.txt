@@ -1,0 +1,6 @@
+# The position of a line is not looked at: a repeated or skipped token passes.
+file: internal/rescue/engine.go
+old: case token.Position != len(a.next.Tokens):
+new: case token.Position < 0:
+run: go test -run '^TestCarriesOnAfterABreak$' ./internal/rescue
+says: --- FAIL: TestCarriesOnAfterABreak

@@ -1,0 +1,6 @@
+# Every answer is chosen with the seed of the oldest in the line.
+file: internal/schedule/step.go
+old: r.Temperature, r.Seed, position)
+new: r.Temperature, l.line[0].Seed, position)
+run: go test ./internal/schedule -run '^TestTemperaturesAndSeedsAtOnce$'
+says: --- FAIL: TestTemperaturesAndSeedsAtOnce

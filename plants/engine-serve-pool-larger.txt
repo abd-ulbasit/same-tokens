@@ -1,0 +1,6 @@
+# The server takes more memory than -blocks says.
+file: cmd/engine/serve.go
+old: makePool(o.sizes, o.blocks)
+new: makePool(o.sizes, o.blocks+100)
+run: go test ./cmd/engine -run '^TestPoolOfServe$'
+says: --- FAIL: TestPoolOfServe

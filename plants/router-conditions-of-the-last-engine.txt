@@ -1,0 +1,12 @@
+# The conditions are those of the engine asked last: one refused once is taken the next time.
+file: internal/rescue/engine.go
+old:
+|		return a.otherConditions(marks[0])
+|
+new:
+|		why := a.otherConditions(marks[0])
+|		a.conditions = marks[0]
+|		return why
+|
+run: go test -run '^TestOtherConditionsDoNotCarryOn$' ./internal/rescue
+says: --- FAIL: TestOtherConditionsDoNotCarryOn

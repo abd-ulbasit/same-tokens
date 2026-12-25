@@ -1,0 +1,8 @@
+# A list of engines with a space is taken, and one of them is never reached.
+file: cmd/router/main.go
+old:
+| || strings.ContainsFunc(engine, unicode.IsSpace)
+new:
+| || strings.ContainsFunc(engine, unicode.IsControl)
+run: go test -run '^TestWrongFlags$' ./cmd/router
+says: --- FAIL: TestWrongFlags

@@ -1,0 +1,6 @@
+# The keep-alive of the design is off: what is left are the settings Go picks.
+file: internal/rescue/engine.go
+old: Enable: true, Idle
+new: Enable: false, Idle
+run: go test -run '^TestKeepAliveOnTheSocket$' ./internal/rescue
+says: --- FAIL: TestKeepAliveOnTheSocket

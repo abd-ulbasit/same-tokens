@@ -1,0 +1,10 @@
+# The handler touches the line itself, beside the goroutine of Run.
+file: internal/serve/serve.go
+old:
+|		s.note(func() {
+|
+new:
+|		func(run func()) { run() }(func() {
+|
+run: go test ./internal/serve -run '^TestStatusBeforeTheFirstToken$'
+says: --- FAIL: TestStatusBeforeTheFirstToken

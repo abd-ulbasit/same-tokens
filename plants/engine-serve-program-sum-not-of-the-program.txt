@@ -1,0 +1,6 @@
+# Another build passes for the same.
+file: cmd/engine/serve.go
+old: sum := sha256.Sum256(program)
+new: sum := sha256.Sum256(program[:0])
+run: go test ./cmd/engine -run '^TestServes$'
+says: --- FAIL: TestServes

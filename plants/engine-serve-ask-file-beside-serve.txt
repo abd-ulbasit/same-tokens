@@ -1,0 +1,6 @@
+# An ask file is taken and never answered.
+file: cmd/engine/main.go
+old: case serving && (o.ask != "" || o.out != ""):
+new: case serving && (o.ask != "" && o.out != ""):
+run: go test ./cmd/engine -run '^TestWrongUsageOfServe$'
+says: --- FAIL: TestWrongUsageOfServe

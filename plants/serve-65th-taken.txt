@@ -1,0 +1,6 @@
+# One request more than the line holds.
+file: internal/serve/serve.go
+old: s.line.Len() >= most
+new: s.line.Len() > most
+run: go test ./internal/serve -run '^TestLineOf64$'
+says: --- FAIL: TestLineOf64

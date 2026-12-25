@@ -1,0 +1,6 @@
+# The command gives the router no patience at all.
+file: cmd/router/main.go
+old: Patience: o.patience,
+new: Patience: 0,
+run: go test -run '^TestServes$' ./cmd/router
+says: --- FAIL: TestServes

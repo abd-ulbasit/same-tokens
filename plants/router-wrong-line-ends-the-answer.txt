@@ -1,0 +1,12 @@
+# A wrong line ends the answer in order: the reader gets a part and takes it for the whole.
+file: internal/rescue/engine.go
+old:
+|		case err != nil:
+|			return brokeOff, err
+|
+new:
+|		case err != nil:
+|			return finished, nil
+|
+run: go test -run '^TestCarriesOnAfterABreak$' ./internal/rescue
+says: --- FAIL: TestCarriesOnAfterABreak

@@ -1,0 +1,6 @@
+# The program stays, and its readers wait for ever.
+file: cmd/engine/serve.go
+old: go func() { ended <- server.Run() }()
+new: go func() { _ = server.Run() }()
+run: go test ./cmd/engine -run '^TestAFailedStepEndsTheProgram$'
+says: --- FAIL: TestAFailedStepEndsTheProgram

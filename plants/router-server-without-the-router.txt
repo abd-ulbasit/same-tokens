@@ -1,0 +1,6 @@
+# The command serves something that is not the router at its paths.
+file: cmd/router/main.go
+old: Handler:           &rescue.Router{Engines: o.engines, Patience: o.patience, Log: said},
+new: Handler:           http.StripPrefix("/elsewhere", &rescue.Router{Engines: o.engines, Patience: o.patience, Log: said}),
+run: go test -run '^TestServes$' ./cmd/router
+says: --- FAIL: TestServes

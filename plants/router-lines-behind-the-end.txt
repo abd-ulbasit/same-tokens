@@ -1,0 +1,6 @@
+# Lines behind the last one wanted are passed on.
+file: internal/rescue/engine.go
+old: for a.next.Length > 0 {
+new: for a.next.Length > -2 {
+run: go test -run '^TestNoMoreLinesThanWanted$' ./internal/rescue
+says: --- FAIL: TestNoMoreLinesThanWanted

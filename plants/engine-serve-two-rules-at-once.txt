@@ -1,0 +1,6 @@
+# A version wrong in two ways is taken.
+file: cmd/engine/main.go
+old: case o.breakRule1 && o.breakRule4:
+new: case o.breakRule1 && o.breakRule4 && o.piece > 0:
+run: go test ./cmd/engine -run '^TestWrongUsageOfServe$'
+says: --- FAIL: TestWrongUsageOfServe

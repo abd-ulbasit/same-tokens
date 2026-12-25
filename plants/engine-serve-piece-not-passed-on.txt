@@ -1,0 +1,6 @@
+# A step has more rows than asked for.
+file: cmd/engine/serve.go
+old: o.settings(o.together)
+new: schedule.Settings{Together: o.together, Threads: o.threads}
+run: go test ./cmd/engine -run '^TestServes$'
+says: --- FAIL: TestServes

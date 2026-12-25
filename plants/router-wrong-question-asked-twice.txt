@@ -1,0 +1,6 @@
+# A question that an engine calls wrong is taken to the next one.
+file: internal/rescue/engine.go
+old: return a.refuse(response)
+new: return notTaken, fmt.Errorf("status 400")
+run: go test -run '^TestAWrongQuestion$' ./internal/rescue
+says: --- FAIL: TestAWrongQuestion

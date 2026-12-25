@@ -1,0 +1,10 @@
+# The deadline is set once, so a long answer is cut.
+file: internal/serve/serve.go
+old: err := flow.SetWriteDeadline(time.Now().Add(s.patience))
+new:
+|var err error
+|	if data == nil {
+|		err = flow.SetWriteDeadline(time.Now().Add(s.patience))
+|	}
+run: go test ./internal/serve -run '^TestPatienceIsForOneWrite$'
+says: --- FAIL: TestPatienceIsForOneWrite

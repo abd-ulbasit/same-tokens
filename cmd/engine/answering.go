@@ -14,10 +14,11 @@ import (
 )
 
 // now reads the clock for both ends of every time: when a question is sent, and
-// when a step is done. makePool makes the blocks. Only a test replaces them.
+// when a step is done. makePool makes the blocks. Only a test replaces these.
 var (
 	now      = time.Now
 	makePool = newPool
+	program  = readProgram
 )
 
 // answering is a run while it is being made.
@@ -48,10 +49,11 @@ func answerAll(r *report.Run, model *engine.Model, o options, ask report.Ask) er
 		return err
 	}
 	for _, v := range a.values {
-		if err := v.missing(o.sizes.Layers); err != nil {
+		values, err := v.all(o.sizes.Layers)
+		if err != nil {
 			return fmt.Errorf("%s: %w", o.ask, err)
 		}
-		r.Values = append(r.Values, v.all()...)
+		r.Values = append(r.Values, values...)
 	}
 	r.Counted = report.Counted{Steps: model.Steps, Rows: model.Rows}
 	// Read from the model, not from the flag: it says which path the sums took.
@@ -61,9 +63,14 @@ func answerAll(r *report.Run, model *engine.Model, o options, ask report.Ask) er
 	return nil
 }
 
+// settings are those of a line for so many at once, asked from a file or served.
+func (o options) settings(together int) schedule.Settings {
+	return schedule.Settings{Together: together, Rows: o.piece, Threads: o.threads, BreakRule4: o.breakRule4}
+}
+
 // line makes a line of its own pool of so many blocks, for so many at once.
 func (a *answering) line(together, blocks int) *schedule.Line {
-	settings := schedule.Settings{Together: together, Rows: a.o.piece, Threads: a.o.threads}
+	settings := a.o.settings(together)
 	// The number Step is given: sums starts that many for a multiplication and
 	// does not count which of them got work.
 	a.run.Threads = settings.Threads
@@ -95,10 +102,13 @@ func (a *answering) eachAlone() error {
 func (a *answering) together() error {
 	line := a.line(a.o.together, a.o.blocks)
 	a.run.Together, a.run.Blocks = a.o.together, a.o.blocks
-	waiting := len(a.ask.Questions)
+	waiting, arrives := len(a.ask.Questions), a.ask.Arrives
+	if len(arrives) == 0 {
+		arrives = make([]int, waiting) // everybody is there from the start
+	}
 	for step := 0; waiting > 0 || line.Len() > 0; step++ {
 		for i := range a.ask.Questions {
-			if arrives(a.ask, i) != step {
+			if arrives[i] != step {
 				continue
 			}
 			a.sent[i] = now()
@@ -116,15 +126,6 @@ func (a *answering) together() error {
 		}
 	}
 	return nil
-}
-
-// arrives is the step before which question i joins the line. An ask without
-// Arrives has everybody there from the start.
-func arrives(ask report.Ask, i int) int {
-	if len(ask.Arrives) == 0 {
-		return 0
-	}
-	return ask.Arrives[i]
 }
 
 // send puts question i at the end of the line. Its clock is running by then.

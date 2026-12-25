@@ -104,6 +104,7 @@ func (l *Line) pushOut() {
 	// One that waits for its first block runs and holds nothing.
 	if len(r.held.Blocks) > 0 {
 		l.pool.Stop(&r.held)
+		l.Pushed++
 	}
 	r.next = 0
 }

@@ -1,6 +1,6 @@
 # The line gets another number of threads than -threads.
 file: cmd/engine/answering.go
-old: Threads: a.o.threads}
-new: Threads: 1}
+old: Threads: o.threads,
+new: Threads: 1,
 run: go test ./cmd/engine -run '^TestTinyQuestions$'
 says: --- FAIL: TestTinyQuestions
