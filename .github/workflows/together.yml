@@ -35,7 +35,7 @@ concurrency:
 jobs:
   together:
     runs-on: ubuntu-latest
-    # Three runs took 7 to 8 minutes; this is three times that.
+    # Three runs took 6 to 8 minutes; this is three times that.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
