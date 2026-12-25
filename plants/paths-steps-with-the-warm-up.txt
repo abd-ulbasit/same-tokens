@@ -1,0 +1,6 @@
+# The steps of the warm-up count as steps of the round: tokens per step come out too low, and differ less than they do.
+file: internal/judge/paths.go
+old: after.Calls-before.Calls))
+new: after.Calls))
+run: go test ./internal/judge -run '^TestPaths'
+says: one safe round over: 

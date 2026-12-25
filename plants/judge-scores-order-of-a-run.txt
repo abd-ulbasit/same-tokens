@@ -1,0 +1,10 @@
+# An unlisted server is named before missing scores.
+file: internal/judge/kinds.go
+old:
+|newEngine, fingerprinted,
+|			noServer,
+new:
+|newEngine,
+|			noServer, fingerprinted,
+run: go test ./internal/judge -run '^TestEngineFingerprintOrder$'
+says: --- FAIL: TestEngineFingerprintOrder

@@ -1,0 +1,6 @@
+# A file of llama.cpp or a speed file borrows this field: broken.
+file: internal/record/closed.go
+old: if s.Broken != "" {
+new: if s.Broken == "?" {
+run: go test ./internal/record -run '^TestNewFieldsAreClosed$'
+says: --- FAIL: TestNewFieldsAreClosed

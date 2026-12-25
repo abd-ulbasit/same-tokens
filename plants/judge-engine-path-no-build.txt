@@ -1,0 +1,6 @@
+# An engine without a build passes.
+file: internal/judge/engine.go
+old: if len(build) == 0 {
+new: if len(build) < 0 {
+run: go test ./internal/judge -run '^TestEngineSaysItsPathTwice$'
+says: --- FAIL: TestEngineSaysItsPathTwice

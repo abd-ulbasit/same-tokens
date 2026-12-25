@@ -55,7 +55,8 @@ func closedSeeds(f *testing.F) {
 // server has that key too.
 var newKey = regexp.MustCompile(`"(?i:Speaks|Unsaid|Broken|Counted|Scores|Marked)":`)
 
-// Whatever Read accepts, Write gives back byte for byte, and has no new field.
+// Whatever Read accepts, Write gives back byte for byte, and only a table of our
+// engine has a new field.
 func FuzzRead(f *testing.F) {
 	seeds(f, written(f, fullRecord()), written(f, Record{Head: Head{Format: 1}}))
 	closedSeeds(f)
@@ -67,7 +68,7 @@ func FuzzRead(f *testing.F) {
 		if again := written(t, r); !bytes.Equal(again, data) {
 			t.Errorf("accepted %q, writes %q", data, again)
 		}
-		if newKey.Match(data) || newField(r) != "" {
+		if r.Speaks != "engine" && newKey.Match(data) {
 			t.Errorf("accepted a new field: %q", data)
 		}
 	})
@@ -84,7 +85,7 @@ func FuzzReadSpeed(f *testing.F) {
 		if again := writtenSpeed(t, s); !bytes.Equal(again, data) {
 			t.Errorf("accepted %q, writes %q", data, again)
 		}
-		if newKey.Match(data) || newField(s) != "" {
+		if newKey.Match(data) || s.Speaks != "" {
 			t.Errorf("accepted a new field: %q", data)
 		}
 	})

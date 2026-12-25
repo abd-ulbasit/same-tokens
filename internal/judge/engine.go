@@ -7,7 +7,9 @@ package judge
 // (Pushed) are taken on trust.
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
@@ -159,6 +161,44 @@ func twoPerStep(s subject) *refusal {
 	// Divided, not doubled: 2 * steps could overflow.
 	if steps < int64(s.length) || steps > written/2 {
 		return refuse(NotTogether, "%d tokens written in %d steps: the requests were not served together", written, steps)
+	}
+	return nil
+}
+
+// marks is the word the engine puts at the end of its conditions for each rule
+// it can be told to break. These are all the values it knows.
+var marks = map[string]string{"": "", "rule 1": fastMark, "rule 4": " broken=4"}
+
+// saysWrong tells what is wrong with what an engine says of itself, or "". It
+// says twice which rule it breaks: by name, and at the end of its conditions.
+// So a file from which one of the two was taken is seen. One from which both
+// were taken reads as the safe path: only the gate, which asks which path each
+// table is of, can see that. The build is words that package own takes from the
+// conditions, so each must stand there.
+func saysWrong(s record.Server) string {
+	build, conditions := strings.Fields(s.Build), strings.Fields(s.Info)
+	if len(build) == 0 {
+		return "the engine does not say its build"
+	}
+	for _, word := range build {
+		if !slices.Contains(conditions, word) {
+			return fmt.Sprintf("the build of the engine says %q, which is no word of its conditions %q", word, s.Info)
+		}
+	}
+	mark, known := marks[s.Broken]
+	if !known {
+		return fmt.Sprintf("the engine says it breaks %q, which no engine knows", s.Broken)
+	}
+	if !strings.HasSuffix(s.Info, mark) || strings.Contains(strings.TrimSuffix(s.Info, mark), "broken=") {
+		return fmt.Sprintf("the engine says it breaks %q and its conditions are %q, the two must say the same", s.Broken, s.Info)
+	}
+	return ""
+}
+
+// saysItsPath comes after noServer, which makes sure of an entry to read.
+func saysItsPath(s subject) *refusal {
+	if why := saysWrong(s.server); why != "" {
+		return refuse(NoSettings, "%s", why)
 	}
 	return nil
 }

@@ -1,0 +1,13 @@
+# Only the first other token is asked for its scores.
+file: internal/judge/scores.go
+old:
+|whole[at] != alone.Tokens[at] && score == alone.Scores[at] {
+|			return at + 1
+new:
+|whole[at] != alone.Tokens[at] {
+|			if score != alone.Scores[at] {
+|				return 0
+|			}
+|			return at + 1
+run: go test ./internal/judge -run '^TestContradiction$'
+says: --- FAIL: TestContradiction

@@ -1,0 +1,6 @@
+# The judge takes a file without Speaks that has fingerprints: judged as llama.cpp.
+file: internal/record/closed.go
+old: if f.Speaks == "engine" {
+new: if f.Speaks == "engine" || f.Speaks == "" {
+run: go test ./internal/record -run '^TestNewFieldsAreClosed$'
+says: --- FAIL: TestNewFieldsAreClosed

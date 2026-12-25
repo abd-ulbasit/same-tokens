@@ -1,0 +1,6 @@
+# A file of llama.cpp or a speed file borrows this field: counted.
+file: internal/record/closed.go
+old: if r.Before.Counted != nil || r.After.Counted != nil {
+new: if r.Before.Counted != nil && r.After.Counted != nil {
+run: go test ./internal/record -run '^TestNewFieldsAreClosed$'
+says: --- FAIL: TestNewFieldsAreClosed

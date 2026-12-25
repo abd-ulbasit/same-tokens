@@ -1,0 +1,6 @@
+# The price of the safe path: load of 2 taken.
+file: internal/judge/paths_command.go
+old: case i == 0 && !(load < quietLoad):
+new: case i == 0 && !(load <= quietLoad):
+run: go test -run TestPathsLoad ./internal/judge
+says: --- FAIL: TestPathsLoad

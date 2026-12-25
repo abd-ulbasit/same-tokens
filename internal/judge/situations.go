@@ -21,7 +21,7 @@ func (b base) finished(row Row) (Row, *refusal) {
 	if why := firstRefusal(s, b.oneAtATime()...); why != nil {
 		return row, why
 	}
-	why = b.compare(&row, s.run.Answers)
+	why = b.compare(&row, s.run.Answers, row.Cut)
 	return row, why
 }
 
@@ -49,7 +49,7 @@ func (b base) together(row Row) (Row, *refusal) {
 		step, calculated := float64(s.server.LargestStep), written+run.After.Read-run.Before.Read
 		row.PerStep = float64(written) * step / (float64(calls)*step + float64(calculated))
 	}
-	why = b.compare(&row, run.Answers)
+	why = b.compare(&row, run.Answers, 0)
 	return row, why
 }
 
@@ -106,7 +106,7 @@ func (b base) lowMemory(row Row) (Row, *refusal) {
 		return row, why
 	}
 	row.Pushed = s.run.After.Pushed - s.run.Before.Pushed
-	why = b.compare(&row, s.run.Answers)
+	why = b.compare(&row, s.run.Answers, 0)
 	return row, why
 }
 

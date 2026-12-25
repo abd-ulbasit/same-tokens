@@ -1,0 +1,6 @@
+# A file of llama.cpp or a speed file borrows this field: marked.
+file: internal/record/closed.go
+old: case k.Marked != "":
+new: case k.Marked == "?":
+run: go test ./internal/record -run '^TestNewFieldsAreClosed$'
+says: --- FAIL: TestNewFieldsAreClosed

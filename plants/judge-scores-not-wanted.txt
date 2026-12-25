@@ -1,0 +1,6 @@
+# A run without fingerprints counts.
+file: internal/judge/kinds.go
+old: newEngine, fingerprinted,
+new: newEngine,
+run: go test ./internal/judge -run '^TestEngineFingerprintsWanted$'
+says: --- FAIL: TestEngineFingerprintsWanted

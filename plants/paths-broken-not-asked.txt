@@ -1,0 +1,6 @@
+# The price of the safe path: broken not asked.
+file: internal/judge/paths.go
+old: if server.Broken != says {
+new: if server.Broken != says && server.Broken == "x" {
+run: go test -run TestPathsTaken ./internal/judge
+says: --- FAIL: TestPathsTaken

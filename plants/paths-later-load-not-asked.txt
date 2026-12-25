@@ -1,0 +1,6 @@
+# The price of the safe path: later load not asked.
+file: internal/judge/paths_command.go
+old: case !(load <= float64(threads)+spare):
+new: case i < 0 && !(load <= float64(threads)+spare):
+run: go test -run TestPathsLoad ./internal/judge
+says: --- FAIL: TestPathsLoad

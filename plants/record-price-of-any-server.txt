@@ -1,0 +1,6 @@
+# A price file of any server is written and read.
+file: internal/record/price.go
+old: if h.Speaks != "engine" {
+new: if h.Speaks != "engine" && h.Format == 0 {
+run: go test -run TestPriceOfAnotherServer ./internal/record
+says: --- FAIL: TestPriceOfAnotherServer

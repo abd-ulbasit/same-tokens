@@ -4,6 +4,9 @@ package judge
 // answers of 8, cuts at 2, 4 and 6. Nothing is found again, so a run calculates
 // read + written - answers rows: 76 + 24 - 3 = 97 for the whole questions.
 //
+// Every new token has a fingerprint that depends on the question and the place
+// alone, so the same answer has the same scores everywhere.
+//
 // Every run has a new engine. The kills go as the tool makes them: an engine
 // answers one second half and is then the next one killed.
 
@@ -54,13 +57,13 @@ func engineCounters(start string, answers []record.Answer) (before, after record
 }
 
 func addEngine(r *record.Record, start string, memory int) {
-	r.Servers = append(r.Servers, record.Server{Start: start, Memory: memory, Build: "program=x system=y", Info: "conditions"})
+	r.Servers = append(r.Servers, record.Server{Start: start, Memory: memory, Build: "program=x system=y", Info: "conditions program=x system=y"})
 }
 
 // answered is the answer to one question from after its first cut tokens.
 func (a asked) answered(q, cut int, start string) record.Answer {
 	return record.Answer{Question: q, Sent: slices.Concat(a.questions[q-1], a.answers[q-1][:cut]),
-		Tokens: slices.Clone(a.answers[q-1][cut:]), Start: start}
+		Tokens: slices.Clone(a.answers[q-1][cut:]), Scores: prints(q, 0)[cut:], Start: start}
 }
 
 func (a asked) run(r *record.Record, situation string, cut int) record.Run {
@@ -85,7 +88,7 @@ func (a asked) kills(r *record.Record) {
 			n++
 			addEngine(r, second, 256)
 			k := record.Kill{Question: q, Cut: cut, Start: killed, Marked: killed, Signal: 9, PortClosed: true,
-				Received: slices.Clone(a.answers[q-1][:cut+1]), Rest: a.answered(q, cut, second)}
+				Received: slices.Clone(a.answers[q-1][:cut+1]), Scores: prints(q, 0)[:cut+1], Rest: a.answered(q, cut, second)}
 			for i := range k.Received {
 				k.Counts = append(k.Counts, i+1)
 			}

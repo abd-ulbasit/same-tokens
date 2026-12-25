@@ -1,0 +1,6 @@
+# The scores before a kill are taken from "alone".
+file: internal/judge/kill.go
+old: slices.Concat(k.Scores[:min(row.Cut, len(k.Scores))], k.Rest.Scores)
+new: slices.Concat(b.alone[a.Question-1].Scores[:min(row.Cut, len(b.alone[a.Question-1].Scores))], k.Rest.Scores)
+run: go test ./internal/judge -run '^TestOtherScores$'
+says: --- FAIL: TestOtherScores

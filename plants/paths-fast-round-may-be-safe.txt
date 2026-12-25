@@ -1,0 +1,6 @@
+# The price of the safe path: fast round may be safe.
+file: internal/judge/paths.go
+old: case round.Fast && found.OtherScores == 0:
+new: case round.Fast && found.OtherScores == 0 && found.Changed > 0:
+run: go test -run TestPathsTaken ./internal/judge
+says: --- FAIL: TestPathsTaken

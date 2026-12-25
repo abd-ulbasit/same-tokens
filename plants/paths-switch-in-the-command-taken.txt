@@ -1,0 +1,6 @@
+# The price of the safe path: switch in the command taken.
+file: internal/judge/paths_command.go
+old: return name == fastSwitch || name == "-"+fastSwitch
+new: return name == "none"
+run: go test -run TestPathsSwitch ./internal/judge
+says: --- FAIL: TestPathsSwitch

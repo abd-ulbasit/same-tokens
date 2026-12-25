@@ -1,0 +1,13 @@
+# A speed file of our engine is read.
+file: internal/record/closed.go
+old:
+|case Speed:
+|		name := inHead(f.Head)
+new:
+|case Speed:
+|		if f.Speaks == "engine" {
+|			return ""
+|		}
+|		name := inHead(f.Head)
+run: go test ./internal/record -run '^TestNewFieldsAreClosed$'
+says: --- FAIL: TestNewFieldsAreClosed

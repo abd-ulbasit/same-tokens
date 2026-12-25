@@ -1,0 +1,8 @@
+# Another token with the same scores counts.
+file: internal/judge/scores.go
+old: return differences(row, b.alone, all)
+new:
+|differences(row, b.alone, all)
+|	return nil
+run: go test ./internal/judge -run '^TestContradiction$'
+says: --- FAIL: TestContradiction

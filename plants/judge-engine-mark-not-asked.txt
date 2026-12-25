@@ -1,6 +1,6 @@
 # An answer of another engine is taken.
 file: internal/judge/kinds.go
-old: noServer, ownMarks, otherTraffic, askedOnce},
-new: noServer, otherTraffic, askedOnce},
+old: saysItsPath, ownMarks, otherTraffic, askedOnce},
+new: saysItsPath, otherTraffic, askedOnce},
 run: go test -run 'TestEngineEveryRun' ./internal/judge
 says: --- FAIL: TestEngineEveryRun

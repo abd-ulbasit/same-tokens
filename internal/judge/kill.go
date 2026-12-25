@@ -27,9 +27,12 @@ func (b base) killed(row Row) (Row, *refusal) {
 			why.words = fmt.Sprintf("question %d: %s", a.Question, why.words)
 			return row, why
 		}
-		answers = append(answers, k.Rest)
+		// Compared as its tokens are: what arrived up to the cut, then the rest.
+		whole := k.Rest
+		whole.Scores = slices.Concat(k.Scores[:min(row.Cut, len(k.Scores))], k.Rest.Scores)
+		answers = append(answers, whole)
 	}
-	why := b.compare(&row, answers)
+	why := b.compare(&row, answers, 0)
 	return row, why
 }
 

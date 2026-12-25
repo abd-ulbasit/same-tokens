@@ -1,0 +1,6 @@
+# The price of the safe path: speeds of a path not asked.
+file: internal/judge/paths_numbers.go
+old: }{{"ratios", ratios}, {"speeds of the safe path", safe}, {"speeds of the fast path", fast}} {
+new: }{{"ratios", ratios}, {"speeds of the safe path", safe[:1]}, {"speeds of the fast path", fast[:1]}} {
+run: go test -run TestPathsNoise ./internal/judge
+says: --- FAIL: TestPathsNoise

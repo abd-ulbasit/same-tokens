@@ -1,0 +1,6 @@
+# A word of the build passes as a part of another word.
+file: internal/judge/engine.go
+old: !slices.Contains(conditions, word)
+new: !strings.Contains(s.Info, word) && len(conditions) > 0
+run: go test ./internal/judge -run '^TestEngineSaysItsPathTwice$'
+says: --- FAIL: TestEngineSaysItsPathTwice
