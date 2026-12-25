@@ -1,8 +1,8 @@
 # A question that was refused moves a counter.
 file: internal/serve/serve.go
-old: id := s.said.Questions + 1
+old: id := s.questions + 1
 new:
-|s.said.Questions++
-|	id := s.said.Questions
+|s.questions++
+|	id := s.questions
 run: go test ./internal/serve -run '^TestWrongQuestions$'
 says: --- FAIL: TestWrongQuestions

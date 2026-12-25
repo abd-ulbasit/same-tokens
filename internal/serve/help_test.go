@@ -51,7 +51,7 @@ func newServer(t testing.TB, blocks int) *Server {
 	t.Helper()
 	m := tiny(t)
 	line := schedule.New(m, pool(blocks), schedule.Settings{Together: 8, Threads: 1})
-	return New(m, line, mark, conditions)
+	return New(m, line, wire.State{Engine: mark, Conditions: conditions, Broken: "rule 4"})
 }
 
 // question gives n token numbers of the tiny model, other ones for another start.
@@ -147,6 +147,15 @@ func await[T any](t testing.TB, c <-chan T, what string) (v T) {
 func hand(t testing.TB, s *Server) {
 	t.Helper()
 	await(t, s.notes, "a note")()
+}
+
+// look asks /state while the test is the goroutine of the line.
+func look(t testing.TB, s *Server, url string) wire.State {
+	t.Helper()
+	asked := make(chan wire.State, 1)
+	go func() { asked <- stateOf(t, url) }()
+	hand(t, s)
+	return await(t, asked, "the state")
 }
 
 // status takes a reply whose status must be want.

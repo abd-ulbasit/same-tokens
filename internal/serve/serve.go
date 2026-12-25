@@ -11,10 +11,8 @@ package serve
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/abd-ulbasit/same-tokens/internal/engine"
@@ -25,47 +23,37 @@ import (
 // most is how many requests can be in the line, those of readers who left too.
 const most = 64
 
-var errStopped = errors.New("serve: the engine stopped after a step failed")
-
 // Server is one engine behind HTTP.
 type Server struct {
 	// Set by New and never changed, so every goroutine may read them.
-	mark, conditions string
-	patience         time.Duration // how long one write to a reader may take
-	notes            chan func()   // run by Run, between two steps
-	stopped          chan struct{} // closed when Run has ended
+	start    wire.State    // what /state says of this start: all but the counters
+	patience time.Duration // how long one write to a reader may take
+	notes    chan func()   // run by Run, between two steps
 
 	// Of Run's goroutine.
 	model   *engine.Model
 	line    *schedule.Line
 	answers map[int]chan schedule.Token // by ID, of the requests in line
-	said    wire.State                  // what /state says, and the counters in it
+	// Counted since the start, for /state.
+	questions, read, written int
 }
 
-// New makes a server of an empty line of m. mark is this start's own, and
-// conditions is what two engines that must give the same bits have in common.
-func New(m *engine.Model, l *schedule.Line, mark, conditions string) *Server {
-	s := &Server{
-		mark: mark, conditions: conditions, patience: 30 * time.Second,
-		notes: make(chan func()), stopped: make(chan struct{}),
+// New makes a server of an empty line of m. start holds what /state says from
+// the start on: Engine, this start's own mark, Conditions, what two engines that
+// must give the same bits have in common, and Broken.
+func New(m *engine.Model, l *schedule.Line, start wire.State) *Server {
+	return &Server{
+		start: start, patience: 30 * time.Second, notes: make(chan func()),
 		model: m, line: l, answers: map[int]chan schedule.Token{},
-		said: wire.State{Engine: mark, Conditions: conditions},
 	}
-	// The conditions say which rule is broken, as two such engines must not pass
-	// for the same. Read from there, so that the two cannot say different things.
-	for _, field := range strings.Fields(conditions) {
-		if rule, found := strings.CutPrefix(field, "broken="); found {
-			s.said.Broken = "rule " + rule
-		}
-	}
-	return s
 }
 
 // Run is the one goroutine of the line. It runs all notes that wait, then
 // calculates one step, and with nobody in the line waits for a note. It ends
-// only when a step failed: the line cannot be trusted after that.
+// only when a step failed: the line cannot be trusted after that. Whoever called
+// it must then end the program: nobody runs notes any more, and the cut
+// connections are what tells the readers that their answers are not whole.
 func (s *Server) Run() error {
-	defer close(s.stopped)
 	for {
 		if s.line.Len() == 0 {
 			(<-s.notes)()
@@ -90,7 +78,7 @@ func (s *Server) step() error {
 		return err
 	}
 	for _, t := range tokens {
-		s.said.Written++
+		s.written++
 		s.answers[t.ID] <- t
 		if t.Last {
 			delete(s.answers, t.ID)
@@ -99,18 +87,11 @@ func (s *Server) step() error {
 	return nil
 }
 
-// note has Run run f and waits until it has. It says no when Run has ended: f
-// has then not run, and never will.
-func (s *Server) note(f func()) bool {
+// note has Run run f and waits until it has.
+func (s *Server) note(f func()) {
 	done := make(chan struct{})
-	// notes has no room, so a note that was sent is one that Run has taken.
-	select {
-	case s.notes <- func() { f(); close(done) }:
-		<-done
-		return true
-	case <-s.stopped:
-		return false
-	}
+	s.notes <- func() { f(); close(done) }
+	<-done
 }
 
 // Handler serves POST /answer and GET /state.
@@ -129,9 +110,7 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	}
 	var tokens chan schedule.Token
 	var status int
-	if !s.note(func() { tokens, status, err = s.join(q) }) {
-		status, err = http.StatusServiceUnavailable, errStopped
-	}
+	s.note(func() { tokens, status, err = s.join(q) })
 	if err != nil {
 		http.Error(w, err.Error(), status)
 		return
@@ -146,14 +125,15 @@ func (s *Server) join(q wire.Question) (chan schedule.Token, int, error) {
 		return nil, http.StatusServiceUnavailable,
 			fmt.Errorf("serve: %d requests are in the line already, try again later", s.line.Len())
 	}
-	id := s.said.Questions + 1
+	id := s.questions + 1
 	err := s.line.Add(schedule.Request{ID: id, Question: q.Tokens, Length: q.Length,
 		Temperature: q.Temperature, Seed: q.Seed})
 	if err != nil {
 		return nil, http.StatusBadRequest, err
 	}
-	s.said.Questions = id
-	s.said.Read += len(q.Tokens)
+	s.questions = id
+	// All of them, also those that are the answer so far of an earlier request.
+	s.read += len(q.Tokens)
 	// Made after Add, which has seen that the length is one a model can have.
 	s.answers[id] = make(chan schedule.Token, q.Length)
 	return s.answers[id], http.StatusOK, nil
@@ -164,7 +144,7 @@ func (s *Server) join(q wire.Question) (chan schedule.Token, int, error) {
 // the reader leaves it just ends: the request stays in the line until its answer
 // has its length, because nothing can be taken out.
 func (s *Server) send(w http.ResponseWriter, r *http.Request, q wire.Question, tokens <-chan schedule.Token) {
-	w.Header().Set(wire.Conditions, s.conditions)
+	w.Header().Set(wire.Conditions, s.start.Conditions)
 	w.WriteHeader(http.StatusOK)
 	s.write(w, nil)
 	for i := range q.Length {
@@ -173,16 +153,9 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request, q wire.Question, t
 		case t = <-tokens:
 		case <-r.Context().Done():
 			return
-		case <-s.stopped:
-			// Nothing is sent any more. What is here is still right. Without the
-			// rest the connection is cut: ended in order, it would look whole.
-			if len(tokens) == 0 {
-				panic(http.ErrAbortHandler)
-			}
-			t = <-tokens
 		}
 		line, err := json.Marshal(wire.Token{Position: len(q.Tokens) + i,
-			Token: t.Token, Fingerprint: t.Fingerprint, Engine: s.mark})
+			Token: t.Token, Fingerprint: t.Fingerprint, Engine: s.start.Engine})
 		if err != nil {
 			panic(fmt.Sprintf("serve: writing token %d of request %d: %v", i, t.ID, err))
 		}
@@ -210,21 +183,15 @@ func (s *Server) write(w http.ResponseWriter, data []byte) {
 // that json.Marshal writes.
 func (s *Server) tell(w http.ResponseWriter, _ *http.Request) {
 	var now wire.State
-	if !s.note(func() { now = s.state() }) {
-		http.Error(w, errStopped.Error(), http.StatusServiceUnavailable)
-		return
-	}
+	s.note(func() {
+		now = s.start
+		now.Questions, now.Read, now.Written = s.questions, s.read, s.written
+		now.Steps, now.Rows, now.Pushed = s.model.Steps, s.model.Rows, s.line.Pushed
+		now.Waiting = s.line.Len()
+	})
 	data, err := json.Marshal(now)
 	if err != nil {
 		panic(fmt.Sprintf("serve: writing the state %+v: %v", now, err))
 	}
 	s.write(w, data)
-}
-
-// state is only for Run's goroutine.
-func (s *Server) state() wire.State {
-	now := s.said
-	now.Steps, now.Rows, now.Pushed = s.model.Steps, s.model.Rows, s.line.Pushed
-	now.Waiting = s.line.Len()
-	return now
 }

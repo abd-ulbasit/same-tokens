@@ -112,7 +112,7 @@ func ReadState(body io.Reader) (wire.State, error)
 
 package serve
 
-func New(m *engine.Model, l *schedule.Line, mark, conditions string) *Server
+func New(m *engine.Model, l *schedule.Line, start wire.State) *Server // start: Engine, Conditions, Broken. No counter in it
 func (s *Server) Handler() http.Handler
 func (s *Server) Run() error // the one goroutine of the Line. Ends only when a step failed
 

@@ -30,7 +30,7 @@ func TestStatusBeforeTheFirstToken(t *testing.T) {
 	if got := response.Header.Get(wire.Conditions); got != conditions {
 		t.Errorf("the header %s is %q, want %q", wire.Conditions, got, conditions)
 	}
-	if got := s.state(); got.Written != 0 || got.Steps != 0 || got.Waiting != 1 {
+	if got := look(t, s, url); got.Written != 0 || got.Steps != 0 || got.Waiting != 1 {
 		t.Fatalf("%+v: a token was chosen before anybody asked for a step", got)
 	}
 	go s.Run()
@@ -59,7 +59,7 @@ func TestAbandonedRequestIsFinished(t *testing.T) {
 		if written == 6 {
 			want = 0
 		}
-		if got := s.state(); got.Waiting != want || got.Written != written {
+		if got := look(t, s, url); got.Waiting != want || got.Written != written {
 			t.Fatalf("%+v, want %d waiting and %d written", got, want, written)
 		}
 	}
@@ -193,7 +193,7 @@ func TestLineOf64(t *testing.T) {
 	if words := join(1, 503); !strings.Contains(words, "64 requests are in the line") {
 		t.Errorf("503 says %q", words)
 	}
-	if got := s.state(); got.Waiting != 64 || got.Questions != 64 || got.Read != 64*4 || got.Steps != 0 {
+	if got := look(t, s, url); got.Waiting != 64 || got.Questions != 64 || got.Read != 64*4 || got.Steps != 0 {
 		t.Errorf("after one was turned away %+v", got)
 	}
 	if err := s.step(); err != nil {
@@ -203,8 +203,8 @@ func TestLineOf64(t *testing.T) {
 	join(1, 503)
 }
 
-// A step fails: Run says why, nobody is left waiting, and no answer that lacks
-// tokens ends as if it were whole.
+// A step fails: Run says why, and no answer that lacks tokens ends. The program
+// then ends, which cuts those connections: package serve leaves them waiting.
 func TestStepThatFails(t *testing.T) {
 	s := newServer(t, 16)
 	url, ended := serve(t, s)
@@ -232,22 +232,17 @@ func TestStepThatFails(t *testing.T) {
 	if err := await(t, ran, "Run to end"); err == nil || !strings.Contains(err.Error(), "score of token 0 is NaN") {
 		t.Errorf("Run gave %v, want the score that is not a number", err)
 	}
-	for i, length := range []int{1, 40, 40} {
-		response := status(t, replies[i], 200)
-		got, err := lines(response.Body)
-		if whole := len(got) == length; whole != (i == 0) || (err == nil) != whole {
-			t.Errorf("answer %d: %d of %d tokens, ended with %v", i+1, len(got), length, err)
-		}
-		await(t, ended, "a handler that was waiting")
+	if got, err := lines(status(t, replies[0], 200).Body); err != nil || len(got) != 1 {
+		t.Errorf("the answer that was complete: %d tokens, %v", len(got), err)
 	}
-	// Whoever comes now is told, and does not wait.
-	status(t, ask(context.Background(), url, text(t, question(1, 4, 1))), 503)
-	response, err := client.Get(url + "/state")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer response.Body.Close()
-	if words, _ := io.ReadAll(response.Body); response.StatusCode != 503 || !strings.Contains(string(words), "step failed") {
-		t.Errorf("/state gave %d and %q", response.StatusCode, words)
+	status(t, replies[1], 200)
+	status(t, replies[2], 200)
+	await(t, ended, "the handler of the complete answer")
+	// That something does not happen can only be waited for. A loaded machine
+	// cannot make this fail, only make a mistake harder to see.
+	select {
+	case <-ended:
+		t.Error("an answer that lacks tokens was ended")
+	case <-time.After(time.Second):
 	}
 }

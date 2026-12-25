@@ -1,6 +1,6 @@
 # The handler touches the line itself, beside the goroutine of Run.
 file: internal/serve/serve.go
-old: !s.note(func() { tokens, status, err = s.join(q) }) {
-new: tokens, status, err = s.join(q); false {
+old: s.note(func() { tokens, status, err = s.join(q) })
+new: tokens, status, err = s.join(q)
 run: go test ./internal/serve -run '^TestStatusBeforeTheFirstToken$'
 says: --- FAIL: TestStatusBeforeTheFirstToken

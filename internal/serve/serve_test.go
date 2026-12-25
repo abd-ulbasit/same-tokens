@@ -50,7 +50,7 @@ func TestStateCountsWhatWasAsked(t *testing.T) {
 	s := newServer(t, 6)
 	url, _ := serve(t, s)
 	go s.Run()
-	before := wire.State{Engine: mark, Conditions: conditions}
+	before := wire.State{Engine: mark, Conditions: conditions, Broken: "rule 4"}
 	if got := stateOf(t, url); got != before {
 		t.Errorf("at the start %+v, want %+v", got, before)
 	}
@@ -63,7 +63,8 @@ func TestStateCountsWhatWasAsked(t *testing.T) {
 	if got := finished(t, url); got != want {
 		t.Errorf("after one answer %+v, want %+v", got, want)
 	}
-	// Carried on: an ordinary question with two tokens of the answer in it.
+	// Carried on: an ordinary question with two tokens of the answer in it. All its
+	// 10 tokens count as read.
 	rest := wire.Question{Tokens: append(slices.Clone(q.Tokens), whole[0].Token, whole[1].Token), Length: 3}
 	answered(t, url, rest, whole[2:])
 	want.Questions, want.Read, want.Written, want.Steps, want.Rows = 2, 8+10, 5+3, 5+3, 12+12
@@ -88,32 +89,19 @@ func TestStateBetweenSteps(t *testing.T) {
 			t.Fatal(err)
 		}
 		// A second reader of the state, in the middle of the answers.
-		asked := make(chan wire.State, 1)
 		if step == 3 {
-			go func() { asked <- stateOf(t, url) }()
-			hand(t, s)
-			if got := await(t, asked, "the state"); got.Waiting != 2 || got.Written != 8 || got != s.state() {
+			if got := look(t, s, url); got.Waiting != 2 || got.Written != 8 || got.Steps != 4 {
 				t.Errorf("after 4 steps %+v, want 2 waiting and 8 written", got)
 			}
 		}
 	}
-	if got := s.state(); got.Pushed != 1 || got.Waiting != 0 || got.Read != 20 || got.Written != 24 {
+	if got := look(t, s, url); got.Pushed != 1 || got.Waiting != 0 || got.Read != 20 || got.Written != 24 {
 		t.Errorf("at the end %+v, want 1 pushed out, 20 read and 24 written", got)
 	}
 	for i, q := range []wire.Question{question(1, 10, 12), question(2, 10, 12)} {
 		got, err := lines(status(t, replies[i], 200).Body)
 		if want := alone(t, m, q); err != nil || !slices.Equal(got, want) {
 			t.Errorf("answer %d: %v, %v; alone %v", i+1, got, err, want)
-		}
-	}
-}
-
-func TestBrokenIsSaidByTheConditions(t *testing.T) {
-	for end, want := range map[string]string{"": "", " broken=1": "rule 1", " broken=4": "rule 4"} {
-		m := tiny(t)
-		s := New(m, nil, mark, conditions+end)
-		if s.said.Broken != want {
-			t.Errorf("conditions ending in %q: broken is %q, want %q", end, s.said.Broken, want)
 		}
 	}
 }
