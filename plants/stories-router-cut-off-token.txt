@@ -1,0 +1,11 @@
+# What is there of a line that was cut off goes to the reader.
+file: internal/rescue/engine.go
+old:
+|		if readErr != nil {
+|
+new:
+|		if readErr != nil {
+|			_ = a.send(line)
+|
+run: go test -run TestStories ./internal/rescue
+says: --- FAIL: TestStories
