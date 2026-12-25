@@ -123,7 +123,7 @@ func (p *scene) engine(mark string, pauseAt int) http.Handler {
 				}
 				select {
 				case <-asked:
-				case <-time.After(100 * time.Millisecond):
+				case <-time.After(2 * time.Second):
 				}
 			}
 			text, _ := json.Marshal(wire.Token{Position: len(q.Tokens) + i, Token: i,
@@ -279,7 +279,11 @@ func TestPodsThatCannotBeUsed(t *testing.T) {
 	} {
 		p := aPlayedCluster(t, 0)
 		c.set(t, p)
-		set(t, &readyWithin, 300*time.Millisecond)
+		// Short only where the time is meant to run out: elsewhere a busy
+		// machine must not be taken for an engine that is not there.
+		if c.name == "never ready" {
+			set(t, &readyWithin, 300*time.Millisecond)
+		}
 		question := verdict.KillsQuestion{Prompt: []int{1}}
 		r := &rig{want: verdict.KillsReference{Length: 64, Questions: []verdict.KillsQuestion{question}}}
 		stop, err := r.pods(t.Context(), p.config)
@@ -350,13 +354,21 @@ func TestTheKubeletsWords(t *testing.T) {
 			t.Errorf("%q: %q, %v", words, k.Pod, err)
 		}
 	}
+	// Another Pod's words are seen at once, so the usual limit stands: a short
+	// one could run out before kubectl has answered.
+	other := "u-999 Failed 137 Error 0"
+	p.put(t, "words", other+"\n")
+	var k kills.Kill
+	err := r.engines[0].ended(t.Context(), &k)
+	if err == nil || !strings.Contains(err.Error(), "has the uid u-999 now, the killed one had u-100") || k.Pod != "" {
+		t.Errorf("%q: %q, %v", other, k.Pod, err)
+	}
 	set(t, &endWithin, 300*time.Millisecond)
 	for _, c := range []struct{ words, says string }{
 		{"u-100 Running   0", "to have ended"},
 		{"u-100 Running 137 Error 0", "to have ended"},
 		{"u-100 Failed   0", "to have ended"},
 		{"", "to have ended"},
-		{"u-999 Failed 137 Error 0", "has the uid u-999 now, the killed one had u-100"},
 	} {
 		p.put(t, "words", c.words+"\n")
 		var k kills.Kill
