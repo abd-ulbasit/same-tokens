@@ -127,8 +127,9 @@ make together      # many at once, four runs: 7 minutes on a GitHub machine, 21 
 make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. Run nothing else meanwhile
 ```
 
-`make check` takes [9 to 12 minutes](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml?query=branch%3Amain) on a
-GitHub machine. A command that finds something wrong ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
+`make check` takes [9 to 15 minutes](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml?query=branch%3Amain) on
+GitHub's machines, where its parts run side by side, and took 36 and 45 on a busy M1 Pro. A command that finds something wrong
+ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
 `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH` before `make specs`, which also downloads its checker into `~/.quint`.
 
 `ok      verdict runs` means that all 1,024 tokens are those of the library and all 1,024 fingerprints are
@@ -138,6 +139,13 @@ the same both ways. What went in and what came out is then in `.cache/engine/`: 
 A second line, `verdict processors`, compares the first run with [fingerprints kept](reference/fingerprints.json) from the
 milestone 2 engine on an M1 Pro. On an Apple silicon Mac a difference fails. On other machines `differ` is only printed: we
 promise the same bits for one type of processor.
+
+`make together` leaves the same in `.cache/together/`: `ask.json`, and `alone.json`, `again.json`, `together.json` and
+`fast.json` for its four runs. They look like `whole.json`. The list `steps` at their end has a line for each step: `[2,0,16]` in
+it says that question 2 calculated 16 rows from position 0 on. The package [internal/report](internal/report/report.go) says what each field means.
+
+The memory of the engine is also held against its model: `make check` takes every step in the map of the model, plays it with
+the real code and compares ([how](docs/milestones/3.md#how-we-know)). To see only that: `go test -run TestStories -v ./internal/memory`.
 
 The program is `.cache/engine/bin/engine`. `-piece N` allows at most N rows in one step (0, the default: no limit).
 `-together N -blocks B`, both or neither, answers up to N questions at once in B shared blocks. `-break-rule-1` takes the
