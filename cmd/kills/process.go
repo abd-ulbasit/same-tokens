@@ -127,8 +127,8 @@ func silent(ctx context.Context, address, mark string) error {
 	case ctx.Err() != nil:
 		return fmt.Errorf("asking the killed engine at %s: %w", address, ctx.Err())
 	case short.Err() != nil:
-		return fmt.Errorf("something at %s takes a question and does not answer in %v, after the engine there was "+
-			"killed: it cannot be told that the engine is gone", address, deadWithin)
+		return fmt.Errorf("%s neither refused a connection nor answered in %v, after the engine there was killed: "+
+			"it cannot be told that the engine is gone", address, deadWithin)
 	case err == nil && state.Engine == mark:
 		return fmt.Errorf("the engine at %s still answers after its process was killed: something other than "+
 			"that process is the engine; it is still running and has to be ended by hand", address)
