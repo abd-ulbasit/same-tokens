@@ -1,0 +1,11 @@
+# The gate lets one line more through than the cut.
+file: cmd/kills/holdback.go
+old:
+|	for i := 0; i <= now.cut; i++ {
+|
+new:
+|	now.cut++
+|	for i := 0; i <= now.cut; i++ {
+|
+run: go test -run '^TestHoldsAtTheCut$' ./cmd/kills
+says: --- FAIL: TestHoldsAtTheCut

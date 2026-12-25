@@ -1,0 +1,9 @@
+# An engine goes on running at the end.
+file: cmd/kills/run.go
+old:
+|		r.engines[1].stop()
+|
+new:
+|
+run: go test -run '^TestKillsWithRealEngines$' ./cmd/kills
+says: --- FAIL: TestKillsWithRealEngines

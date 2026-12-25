@@ -1,0 +1,11 @@
+# Something is asked between the state of the victim and the kill.
+file: cmd/kills/round.go
+old:
+|	if k.Signal, err = victim.kill(ctx); err != nil {
+new:
+|	if _, err = readState(ctx, survivor.address); err != nil {
+|		return k, err
+|	}
+|	if k.Signal, err = victim.kill(ctx); err != nil {
+run: go test -run '^TestRound$' ./cmd/kills
+says: --- FAIL: TestRound

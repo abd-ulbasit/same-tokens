@@ -1,0 +1,6 @@
+# A second engine asked alone is the first one again.
+file: cmd/kills/run.go
+old: for slot, engine := range r.engines {
+new: for slot, engine := range [2]*process{r.engines[0], r.engines[0]} {
+run: go test -run '^TestKillsWithRealEngines$' ./cmd/kills
+says: --- FAIL: TestKillsWithRealEngines

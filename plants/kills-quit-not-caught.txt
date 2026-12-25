@@ -1,0 +1,8 @@
+# QUIT ends kills at once, and its engines live on.
+file: cmd/kills/main.go
+old:
+|, syscall.SIGQUIT)
+new:
+|)
+run: go test -run '^TestSignal$' ./cmd/kills
+says: --- FAIL: TestSignal

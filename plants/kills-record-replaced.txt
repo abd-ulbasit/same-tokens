@@ -1,0 +1,6 @@
+# An old record is replaced.
+file: cmd/kills/main.go
+old: os.O_WRONLY|os.O_CREATE|os.O_EXCL
+new: os.O_WRONLY|os.O_CREATE|os.O_TRUNC
+run: go test -run '^TestARecordIsNotReplaced$' ./cmd/kills
+says: --- FAIL: TestARecordIsNotReplaced

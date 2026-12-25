@@ -1,0 +1,6 @@
+# The state is asked before the answers of the victim have reached the cut.
+file: cmd/kills/round.go
+old: if err := atCut(ctx, reached, asked[p.victim], asked[p.victim+2]); err != nil {
+new: if err := error(nil); err != nil && reached != nil {
+run: go test -run '^TestRound$' ./cmd/kills
+says: --- FAIL: TestRound

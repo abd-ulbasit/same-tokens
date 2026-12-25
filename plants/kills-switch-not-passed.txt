@@ -1,0 +1,6 @@
+# A switch does not reach the engines.
+file: cmd/kills/process.go
+old: append(args, c.switches...)...
+new: args...
+run: go test -run '^TestSwitchesAreHandedOn$' ./cmd/kills
+says: --- FAIL: TestSwitchesAreHandedOn

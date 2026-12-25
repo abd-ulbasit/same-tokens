@@ -1,0 +1,8 @@
+# Whatever answers on the port of the dead engine refuses the run.
+file: cmd/kills/process.go
+old:
+|case err == nil && state.Engine == mark:
+new:
+|case err == nil && state.Engine != "":
+run: go test -run '^TestSilent$' ./cmd/kills
+says: --- FAIL: TestSilent

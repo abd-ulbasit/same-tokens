@@ -1,0 +1,8 @@
+# The answers of the survivor are read to their end before the kill.
+file: cmd/kills/round.go
+old:
+|	// Nothing may come between these two.
+new:
+|	asked[1-p.victim].whole()
+run: go test -run '^TestRound$' ./cmd/kills
+says: --- FAIL: TestRound
