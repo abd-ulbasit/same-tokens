@@ -1,0 +1,6 @@
+# A refusal loses its words.
+file: internal/judge/engine.go
+old: "the file holds a number that this server does not say"
+new: ""
+run: go test -run '^TestEngineWords$' ./internal/judge
+says: --- FAIL: TestEngineWords

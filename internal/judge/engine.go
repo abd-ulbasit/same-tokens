@@ -3,8 +3,8 @@ package judge
 // The rules of our engine. It has no count of tokens taken from its cache, and
 // it keeps what it calculated on purpose. So the rule against a cache is not a
 // counter here: every run has a new engine, and the rows it calculated are held
-// against the rows its questions need. Its counts of steps and rows are taken
-// on trust.
+// against the rows its questions need. Its counts of steps, rows and push-outs
+// (Pushed) are taken on trust.
 
 import (
 	"slices"
@@ -32,19 +32,32 @@ func saidNothing(s subject) *refusal {
 	return nil
 }
 
+// counted wants both counts, 0 or more and not fallen: nothing is calculated
+// with them before that, or a number far below 0 could wrap around to a good one.
 func counted(s subject) *refusal {
-	if s.run.Before.Counted == nil || s.run.After.Counted == nil {
+	b, a := s.run.Before.Counted, s.run.After.Counted
+	if b == nil || a == nil {
 		return refuse(NotSaid, "the server did not say how many questions it took and rows it calculated")
+	}
+	if b.Asked < 0 || b.Rows < 0 || a.Asked < b.Asked || a.Rows < b.Rows {
+		return refuse(Restarted, "the engine's counts fell or are below 0: %d questions and %d rows after %d and %d",
+			a.Asked, a.Rows, b.Asked, b.Rows)
 	}
 	return nil
 }
 
-// newEngine refuses an engine that was asked before: it may have kept blocks
-// that this run's questions then found.
+// unused says that an engine had done nothing when these counters were read.
+func unused(c record.Counters) bool {
+	n := c.Counted
+	return n != nil && n.Asked == 0 && n.Rows == 0 && c.Calls == 0 && c.Read == 0 && c.Written == 0 && c.Pushed == 0
+}
+
+// newEngine refuses an engine that had worked before: it may have kept blocks
+// that this run's questions then found. It comes after counted.
 func newEngine(s subject) *refusal {
-	if before := s.run.Before.Counted; before.Asked != 0 || before.Rows != 0 {
-		return refuse(Cached, "the engine had taken %d questions and calculated %d rows before this run: start a new one",
-			before.Asked, before.Rows)
+	if b := s.run.Before; !unused(b) {
+		return refuse(Cached, "the engine had worked before this run, start a new one: questions %d, rows %d, steps %d, read %d, written %d, push-outs %d",
+			b.Counted.Asked, b.Counted.Rows, b.Calls, b.Read, b.Written, b.Pushed)
 	}
 	return nil
 }
@@ -146,64 +159,6 @@ func twoPerStep(s subject) *refusal {
 	// Divided, not doubled: 2 * steps could overflow.
 	if steps < int64(s.length) || steps > written/2 {
 		return refuse(NotTogether, "%d tokens written in %d steps: the requests were not served together", written, steps)
-	}
-	return nil
-}
-
-// markOfKill holds the lines that arrived before the kill against the engine
-// that was killed.
-func markOfKill(_ base, k record.Kill, _ []int) *refusal {
-	if k.Marked != k.Start {
-		return refuse(OtherEngine, "the lines before the kill carry the start mark %q, the engine killed was %q", k.Marked, k.Start)
-	}
-	return nil
-}
-
-// nothingKept stands for the sum in the first half of a kill: the engine dies
-// before it can say its rows. So the file must show that there was no block to
-// find. The engine answered no run, and at most one second half before, whose
-// request with its answer begins with another block. Requests that are not in
-// the file are not seen.
-func nothingKept(b base, k record.Kill, question []int) *refusal {
-	for _, run := range b.record.Runs {
-		if run.Before.Start == k.Start || run.After.Start == k.Start {
-			return refuse(Cached, "the engine that was killed had answered the run %q: it may have kept blocks of it", run.Situation)
-		}
-	}
-	var earlier []record.Kill
-	for _, other := range b.record.Kills {
-		if other.Before.Start == k.Start {
-			earlier = append(earlier, other)
-		}
-	}
-	switch {
-	case len(earlier) == 0:
-		return nil
-	case len(earlier) > 1:
-		return refuse(Cached, "the engine that was killed had answered %d second halves: it may have kept blocks of them", len(earlier))
-	}
-	return b.nothingToFind(earlier[0], question, k.Received)
-}
-
-// nothingToFind says whether the one second half that the killed engine had
-// answered can have left a block for this question and what arrived of it.
-func (b base) nothingToFind(before record.Kill, question, received []int) *refusal {
-	was, now := before.Before.Counted, before.After.Counted
-	if was == nil || now == nil || was.Asked != 0 || was.Rows != 0 || now.Asked != 1 || before.After.Start != before.Before.Start {
-		return refuse(Cached, "the engine that was killed was not new when it answered the second half of question %d, or took more than that",
-			before.Question)
-	}
-	// Without the whole of that request we cannot know what was kept of it.
-	sent := b.alone[before.Question-1].Sent
-	whole := len(before.Received) >= before.Cut && len(before.Rest.Tokens) == b.record.Length-before.Cut &&
-		slices.Equal(before.Rest.Sent, slices.Concat(sent, before.Received[:before.Cut]))
-	if !whole {
-		return refuse(Cached, "what the engine that was killed had answered for question %d is not in the file", before.Question)
-	}
-	kept, ok := firstBlock(before.Rest.Sent, before.Rest.Tokens)
-	mine, ok2 := firstBlock(question, received)
-	if ok && ok2 && kept == mine {
-		return refuse(Cached, "the engine that was killed had answered a request that begins with the same %d tokens", blockSize)
 	}
 	return nil
 }

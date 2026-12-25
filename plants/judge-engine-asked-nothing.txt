@@ -1,0 +1,6 @@
+# A second half that asked nothing counts as one question.
+file: internal/judge/engine_kill.go
+old: now.Asked != 1 {
+new: now.Asked > 1 {
+run: go test -run '^TestEngineKilledSecondHalfBefore$' ./internal/judge
+says: --- FAIL: TestEngineKilledSecondHalfBefore

@@ -1,0 +1,6 @@
+# The mark of a killed engine may stand in the answers of a run.
+file: internal/judge/engine_kill.go
+old: return a.Start == mark })
+new: return a.Start == mark && false })
+run: go test -run '^TestEngineMarks$' ./internal/judge
+says: --- FAIL: TestEngineMarks

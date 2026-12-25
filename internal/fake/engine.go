@@ -25,12 +25,19 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/wire"
 )
 
+// EnginePause is the pause that the program waits before the last token of the
+// first two questions of a start.
+const EnginePause = lastTokenPause
+
 // EngineOptions say how a fake of our engine behaves.
 type EngineOptions struct {
 	Lie              string
 	Together, Blocks int    // as the flags of cmd/engine
 	State            string // folder that outlives the process
 	BreakRule1       bool   // the fast path, and said so
+	// Pause is waited before the last token of the first two questions of a
+	// start: 0 for none, as in a test, where nobody is killed.
+	Pause time.Duration
 }
 
 const (
@@ -84,7 +91,7 @@ func newEngineServer(o EngineOptions) (*engineServer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("starting the fake engine: %w", err)
 	}
-	s := &engineServer{options: o, starts: starts, afterKill: afterKill, pause: lastTokenPause,
+	s := &engineServer{options: o, starts: starts, afterKill: afterKill, pause: o.Pause,
 		arrived: make(chan struct{}, 1), line: newEngineLine(o.Together, o.Blocks)}
 	s.line.fast = o.BreakRule1
 	// 16 letters and digits, another one after every start.

@@ -37,7 +37,6 @@ func serveEngine(t *testing.T, o EngineOptions) engineFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.pause = 0
 	web := httptest.NewServer(s.handler())
 	t.Cleanup(web.Close)
 	return engineFixture{own.Client{Port: web.Listener.Addr().(*net.TCPAddr).Port}, s}
@@ -224,7 +223,7 @@ func equalTokens(a, b *asked) bool {
 // The first two questions of a start wait before their last token, so that the
 // tool's kill comes in time. Later ones do not.
 func TestEngineWaitsBeforeTheLastToken(t *testing.T) {
-	s, err := newEngineServer(EngineOptions{Together: 1, Blocks: 8, State: t.TempDir()})
+	s, err := newEngineServer(EngineOptions{Together: 1, Blocks: 8, State: t.TempDir(), Pause: EnginePause})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +243,7 @@ func TestEngineWaitsBeforeTheLastToken(t *testing.T) {
 
 func TestEngineRefusesAtTheStart(t *testing.T) {
 	for _, o := range []EngineOptions{
-		{Lie: "nonsense"}, {Lie: "drafts"}, {Lie: "wrong-in-stream"}, {Together: -1}, {Blocks: -1},
+		{Lie: "nonsense"}, {Lie: "drafts"}, {Lie: "traffic-in-first-half"}, {Together: -1}, {Blocks: -1},
 	} {
 		o.State = t.TempDir()
 		o.Together, o.Blocks = o.Together+1, o.Blocks+1
@@ -268,6 +267,16 @@ func (f engineFixture) idle(t *testing.T) {
 		f.s.mu.Unlock()
 		if ctx.Err() != nil {
 			t.Fatal("the engine never finished")
+		}
+	}
+}
+
+// Inside a test nobody is killed, so nothing is waited for unless asked.
+func TestEnginePausesOnlyWhenTold(t *testing.T) {
+	for _, pause := range []time.Duration{0, time.Hour} {
+		s, err := newEngineServer(EngineOptions{Together: 1, Blocks: 8, State: t.TempDir(), Pause: pause})
+		if err != nil || s.pause != pause {
+			t.Errorf("told %v: %v, %v", pause, s.pause, err)
 		}
 	}
 }

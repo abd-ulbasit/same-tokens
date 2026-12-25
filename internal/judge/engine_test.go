@@ -64,6 +64,16 @@ func engineRun(run int, label string) []ruleCase {
 	in("no count before", NotSaid, func(x *record.Run) { x.Before.Counted = nil })
 	in("no count after", NotSaid, func(x *record.Run) { x.After.Counted = nil })
 	// The rows and questions still grow by the right number: only the start is wrong.
+	// An engine that has worked before is not new, whatever it says it was asked.
+	in("steps before", Cached, func(x *record.Run) { x.Before.Calls++; x.After.Calls++ })
+	in("read before", Cached, func(x *record.Run) { x.Before.Read++; x.After.Read++ })
+	in("written before", Cached, func(x *record.Run) { x.Before.Written += 3; x.After.Written += 3 })
+	in("pushed before", Cached, func(x *record.Run) { x.Before.Pushed++; x.After.Pushed++ })
+	// Counts that fell or are below 0 are not calculated with.
+	in("rows fell", Restarted, func(x *record.Run) { x.After.Counted.Rows = math.MinInt64 })
+	in("asked fell", Restarted, func(x *record.Run) { x.After.Counted.Asked = -1 })
+	in("rows below 0 before", Restarted, func(x *record.Run) { x.Before.Counted.Rows = -1 })
+	in("asked below 0 before", Restarted, func(x *record.Run) { x.Before.Counted.Asked = -1 })
 	in("asked before", Cached, func(x *record.Run) { x.Before.Counted.Asked++; x.After.Counted.Asked++ })
 	in("rows before", Cached, func(x *record.Run) { x.Before.Counted.Rows++; x.After.Counted.Rows++ })
 	add("server not in the list", NoSettings, func(_ *record.Record, x *record.Run) { x.Before.Start, x.After.Start = "gone", "gone" })
@@ -92,6 +102,7 @@ func exactRun(run int, label string) []ruleCase {
 		return c
 	}
 	return []ruleCase{
+		named("no row calculated", Cached, func(x *record.Run) { x.After.Counted.Rows = 0 }),
 		named("one row fewer", Cached, func(x *record.Run) { x.After.Counted.Rows-- }),
 		named("one row more", Uncounted, func(x *record.Run) { x.After.Counted.Rows++ }),
 		// A push-out explains more rows, and is the reason given.
@@ -124,11 +135,7 @@ func TestEngineOneAtATime(t *testing.T) {
 			for i := range x.Answers {
 				x.Answers[i].Start = "s0"
 			}
-			// Counted on from alone's, or the run would not be one of its own.
-			for _, c := range []*record.Counters{&x.Before, &x.After} {
-				c.Calls, c.Read, c.Written = c.Calls+100, c.Read+100, c.Written+100
-			}
-		}, every: SameStart, control: true},
+		}, every: Missing, control: true},
 	})
 }
 
@@ -299,6 +306,11 @@ func TestEngineKilledSecondHalfBefore(t *testing.T) {
 		}},
 		x("asked before", Cached, func(x *record.Kill) { x.Before.Counted.Asked = 1 }),
 		x("rows before", Cached, func(x *record.Kill) { x.Before.Counted.Rows = 1 }),
+		x("asked not at all", OtherTraffic, func(x *record.Kill) { x.After.Counted.Asked = 0 }),
+		x("steps before", Cached, func(x *record.Kill) { x.Before.Calls++; x.After.Calls++ }),
+		x("read before", Cached, func(x *record.Kill) { x.Before.Read++; x.After.Read++ }),
+		x("written before", Cached, func(x *record.Kill) { x.Before.Written++; x.After.Written++ }),
+		x("pushed before", Cached, func(x *record.Kill) { x.Before.Pushed++; x.After.Pushed++ }),
 		x("asked twice", OtherTraffic, func(x *record.Kill) { x.After.Counted.Asked = 2 }),
 		x("no count before", NotSaid, func(x *record.Kill) { x.Before.Counted = nil }),
 		x("no count after", NotSaid, func(x *record.Kill) { x.After.Counted = nil }),
@@ -308,4 +320,67 @@ func TestEngineKilledSecondHalfBefore(t *testing.T) {
 		x("another question was sent", Missing, func(x *record.Kill) { x.Rest.Sent = slices.Concat(x.Rest.Sent, []int{1}) }),
 		x("its answer is short", WrongLength, func(x *record.Kill) { x.Rest.Tokens = x.Rest.Tokens[1:] }),
 	})
+}
+
+// The mark of the engine that is killed stands in its own first half and in the
+// whole of one earlier second half, and nowhere else. e3 is that engine, kill 3
+// that of question 1 at cut 4; kill 1, of question 2 at cut 2, is another.
+func TestEngineMarks(t *testing.T) {
+	const mark, other = "e3", 1
+	there := func(name string, its Code, row string, spoil func(r *record.Record)) ruleCase {
+		return ruleCase{name: name, spoil: spoil, refused: map[string]Code{row: its, killed: Cached}}
+	}
+	half := func(name string, its Code, spoil func(x *record.Kill)) ruleCase {
+		return there(name, its, "killed@2", func(r *record.Record) { spoil(&r.Kills[other]) })
+	}
+	answers := func(name string, run int, row string) ruleCase {
+		return there(name, OtherEngine, row, func(r *record.Record) { r.Runs[run].Answers[1].Start = mark })
+	}
+	check(t, engineHonest, []ruleCase{
+		half("another second half ended on it", Restarted, func(x *record.Kill) { x.After.Start = mark }),
+		half("another second half's answer", OtherEngine, func(x *record.Kill) { x.Rest.Start = mark }),
+		half("another second half ended on it and answered", Restarted, func(x *record.Kill) {
+			x.After.Start, x.Rest.Start = mark, mark
+		}),
+		half("another second half began on it", Restarted, func(x *record.Kill) { x.Before.Start = mark }),
+		half("another first half's lines", OtherEngine, func(x *record.Kill) { x.Marked = mark }),
+		answers("answers of too little memory", iLow, low),
+		answers("an answer of a finished run", iFinished6, "finished by a new request@6"),
+		there("a run that only began on it", Restarted, finished, func(r *record.Record) { r.Runs[iFinished4].Before.Start = mark }),
+		// Its only second half is one that came after its kill.
+		there("a later second half", SameStart, "killed@6", func(r *record.Record) {
+			addEngine(r, "own", 256)
+			r.Kills[3].Start, r.Kills[3].Marked = "own", "own"
+			x := &r.Kills[7]
+			x.Before.Start, x.After.Start, x.Rest.Start = "own", "own", "own"
+		}),
+	})
+}
+
+// The honest records start at 0, where a rule that forgets to subtract, or adds,
+// is not seen. So the rules that subtract are asked directly, about counters
+// that start above it.
+func TestEngineRulesSubtract(t *testing.T) {
+	a := usual()
+	var r record.Record
+	s := subject{run: a.run(&r, record.Together, 0), length: length}
+	for _, c := range []*record.Counters{&s.run.Before, &s.run.After} {
+		c.Calls, c.Written, c.Pushed = c.Calls+100, c.Written+1000, c.Pushed+5
+		c.Counted.Asked, c.Counted.Rows = c.Counted.Asked+7, c.Counted.Rows+500
+	}
+	s.run.After.Calls -= 14 // 24 tokens in 10 steps
+	for name, rule := range map[string]rule{"asked": askedOnce, "rows": rowsAddUp, "together": twoPerStep} {
+		if why := rule(s); why != nil {
+			t.Errorf("%s: %s", name, why.words)
+		}
+	}
+	s.run.After.Calls += 3 // 13 steps are too many for 24 tokens, whatever was written before
+	if twoPerStep(s) == nil {
+		t.Error("together: 13 steps counted")
+	}
+	s.run.After.Pushed += 2
+	s.run.After.Counted.Rows += 81 // 2 push-outs, the longest question has 40
+	if why := againTooFew(40)(s); why != nil {
+		t.Errorf("again: %s", why.words)
+	}
 }

@@ -1,0 +1,6 @@
+# Only where a second half began is looked for the mark of a killed engine.
+file: internal/judge/engine_kill.go
+old: if k.Before.Start == mark || k.After.Start == mark || k.Rest.Start == mark {
+new: if k.Before.Start == mark {
+run: go test -run '^TestEngineMarks$' ./internal/judge
+says: --- FAIL: TestEngineMarks

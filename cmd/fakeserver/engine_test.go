@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/abd-ulbasit/same-tokens/internal/client"
+	"github.com/abd-ulbasit/same-tokens/internal/fake"
 	"github.com/abd-ulbasit/same-tokens/internal/own"
 )
 
@@ -118,5 +119,18 @@ func TestEngineListAndRefusals(t *testing.T) {
 		if err := run(args, io.Discard); err == nil || !strings.Contains(err.Error(), c.names) {
 			t.Errorf("%s: %v", c.args, err)
 		}
+	}
+}
+
+// The program waits before the last token of its first answers: the tool's kill
+// has to come before it.
+func TestEngineProgramPauses(t *testing.T) {
+	p := startEngine(t, "-state", t.TempDir())
+	begun := time.Now()
+	if _, err := engineAt(t, p).Ask(patience(t), []int{1, 2, 3}, 4); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(begun); took < fake.EnginePause {
+		t.Errorf("the answer took %v, at least %v expected", took, fake.EnginePause)
 	}
 }

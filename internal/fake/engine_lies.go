@@ -4,8 +4,8 @@ package fake
 // table "Planted mistakes" of docs/milestones/5-interfaces.md. Of the old ones,
 // these make no sense for our engine and are refused:
 //   - same-text, other-text: our lines have no text.
-//   - wrong-in-stream, traffic-in-first-half: the engine only streams, so it
-//     cannot tell an answer that will be killed from any other.
+//   - traffic-in-first-half: an engine that is killed takes its counts with it,
+//     so another request beside a first half would leave no trace at all.
 //   - late-log, splits-after-count, no-shared-memory: about llama.cpp's log, and
 //     the engine's log says no setting.
 //   - claims-busy, uses-cache, drafts: about numbers that /state does not have.
@@ -79,6 +79,10 @@ var engineLies = map[string]func(s *engineServer){
 			engineWrongContinuations(s)
 		}
 	},
+	// One wrong token in a first half. The engine only streams, but after a kill
+	// its first question continues an answer and its second, the one to be
+	// killed, does not. The engine of the very first kill cannot tell.
+	"wrong-in-stream": engineWrongInFirstHalf,
 	// Every second step goes uncounted while it carries on from part of an answer.
 	"beside-continued": func(s *engineServer) {
 		steps := 0

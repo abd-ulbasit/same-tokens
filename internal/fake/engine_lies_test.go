@@ -47,6 +47,20 @@ var engineScenes = map[string]engineScene{
 	}},
 }
 
+// The same two questions on one engine, the continued one first: that is what
+// an engine sees that is killed later, a second half and then a first half.
+func init() {
+	engineScenes["first half"] = engineScene{send: func(t *testing.T, f engineFixture) []*asked {
+		second := askedQuestions(1, 20, 8)[0]
+		for range 8 {
+			second.send = append(second.send, next(second.send))
+		}
+		first := askedQuestions(2, 20, 16)[1]
+		f.oneByOne(t, []*asked{second, first})
+		return []*asked{second, first}
+	}}
+}
+
 // enginePlayed is one run of a scene.
 type enginePlayed struct {
 	answers  []*asked
@@ -133,6 +147,11 @@ func engineDiff(honest, lying enginePlayed) string {
 // Every lie must be here or in a test of its own, named in elsewhere.
 var engineShows = []struct{ lie, scene, want string }{
 	{"none", "alone", ""}, {"none", "together", ""}, {"none", "little", ""}, {"none", "continued", ""},
+	{"wrong-in-stream", "first half", "q2 token 8-16, q2 score 8-16"},
+	// Nothing came before, so nothing tells the first half apart.
+	{"wrong-in-stream", "alone", ""},
+	{"wrong-in-stream", "continued", ""},
+	{"none", "first half", ""},
 	{"other-score", "together", "q1 score 12"},
 	{"other-score", "alone", ""},
 	{"same-scores", "together", "q1 token 12-24, q1 score 13-24"},

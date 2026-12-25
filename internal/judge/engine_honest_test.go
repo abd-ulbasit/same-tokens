@@ -38,10 +38,9 @@ func usual() asked {
 }
 
 // engineCounters are what a new engine reports around exactly the work of these
-// answers, one step per token written. Its other counters start above 0, so
-// that a rule that forgets to subtract is noticed.
+// answers, one step per token written. Before it, it has counted nothing.
 func engineCounters(start string, answers []record.Answer) (before, after record.Counters) {
-	before = record.Counters{Start: start, Calls: 5, Read: 7, Written: 3, Pushed: 2, Counted: &record.Counted{}}
+	before = record.Counters{Start: start, Counted: &record.Counted{}}
 	after = before
 	counted := record.Counted{Asked: int64(len(answers))}
 	for _, a := range answers {

@@ -1,0 +1,6 @@
+# Counts that fell or are below 0 are calculated with.
+file: internal/judge/engine.go
+old: if b.Asked < 0 || b.Rows < 0 || a.Asked < b.Asked || a.Rows < b.Rows {
+new: if false {
+run: go test -run '^TestEngineEveryRun$' ./internal/judge
+says: --- FAIL: TestEngineEveryRun

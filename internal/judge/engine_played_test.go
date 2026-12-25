@@ -196,9 +196,6 @@ func played(t *testing.T) record.Record {
 }
 
 func TestEnginePlayed(t *testing.T) {
-	// The fake waits before the last token of an engine's first answers. Run
-	// beside the other parallel tests, and after all the quick ones.
-	t.Parallel()
 	r := played(t)
 	rows := Table(r)
 	if got := refusals(t, rows); len(got) != 0 || len(rows) != 6 {

@@ -106,7 +106,7 @@ func run(args []string, logTo io.Writer) error {
 	var handler http.Handler
 	var err error
 	if *speaks == ourEngine {
-		engine.Lie, engine.State = o.Lie, o.State
+		engine.Lie, engine.State, engine.Pause = o.Lie, o.State, fake.EnginePause
 		handler, err = fake.NewEngine(engine)
 	} else {
 		handler, err = fake.New(o)

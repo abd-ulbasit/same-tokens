@@ -93,6 +93,16 @@ func engineWrongOnce(s *engineServer, when func(*engineRequest) bool) {
 	}, otherToken)
 }
 
+func engineWrongInFirstHalf(s *engineServer) {
+	continued := false // the first question of this start
+	changeChoice(s, func(_ *engineLine, r *engineRequest) bool {
+		if r.id == 1 {
+			continued = engineContinues(r)
+		}
+		return continued && r.id == 2 && !engineContinues(r) && len(r.known)-r.question+1 == wrongInStreamAt
+	}, otherToken)
+}
+
 // engineWrongContinuations changes the first token after part of an answer.
 func engineWrongContinuations(s *engineServer) {
 	changeChoice(s, func(_ *engineLine, r *engineRequest) bool {
