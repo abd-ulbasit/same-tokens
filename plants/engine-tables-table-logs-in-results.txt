@@ -1,0 +1,6 @@
+# The logs of a table are written into results/.
+file: scripts/engine-tables.sh
+old: -logs "$records/logs-$name"
+new: -logs "$out/logs-$name"
+run: scripts/engine-tables-test.sh tables
+says: FAIL    the logs of the tables are beside the records

@@ -1,0 +1,6 @@
+# A stop during the wait for a quiet machine is not seen until the wait ends.
+file: scripts/engine-tables.sh
+old: child sleep 30 ||
+new: sleep 30 ||
+run: scripts/engine-tables-test.sh signals
+says: FAIL    without waiting for the program to end by itself

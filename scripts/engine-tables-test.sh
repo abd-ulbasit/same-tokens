@@ -15,9 +15,12 @@ set -euo pipefail
 echo "a made-up model" >"$tmp/model"
 printf '{\n  "sha256": "%s",\n}\n' "$(shasum -a 256 "$tmp/model" | cut -d' ' -f1)" >"$tmp/tokens.json"
 
+# A played program that waits gives up after two minutes, so that a script that stops nothing fails and does not
+# hang. No less: on a loaded machine the 5 seconds that the script gives a program can take many times that.
+#
 # The played tool. $CODES/WHAT holds the code it ends with, hang-WHAT makes it say that it is there and wait
 # ("deaf": it does not end at TERM), nofile-WHAT makes it write no results file. WHAT is safe, fast, price, or
-# show-safe and show-fast. The wait ends on its own, so a script that stops nothing fails and does not hang.
+# show-safe and show-fast.
 mkdir -p "$tmp/stub" && STUB=$tmp/stub && : >"$STUB/engine"
 cat >"$STUB/sametokens" <<'TOOL'
 #!/usr/bin/env bash
@@ -31,8 +34,10 @@ name=${out##*/} && name=${name%.json}
 what=$name && [[ $verb != show ]] || what=show-$name
 code=0 && [[ ! -e $CODES/$what ]] || code=$(<"$CODES/$what")
 if [[ -e $CODES/hang-$what ]]; then
+  # The lock must still be there when a program is told to stop.
+  trap '[[ -e .cache/engine.lock ]] || : >"$CODES/unlocked-early"; exit 2' TERM
   [[ $(<"$CODES/hang-$what") != deaf ]] || trap '' TERM
-  sleep 20 &
+  sleep 120 &
   echo "$$ $!" >"$CODES/pids"
   echo there >"$CODES/ready"
   wait
@@ -40,7 +45,8 @@ if [[ -e $CODES/hang-$what ]]; then
 fi
 # A tool that says it could not run leaves no file. One that ends with any other code may have left one.
 [[ $verb == show || -e $CODES/nofile-$what ]] || ((code == 2)) || echo "new json of $name" >"$out"
-[[ -e $CODES/notable-$what ]] || echo "new table of $name"
+words="printed by the $verb of" && [[ $verb != show ]] || words="new table of"
+[[ -e $CODES/notable-$what ]] || echo "$words $name"
 exit "$code"
 TOOL
 chmod +x "$STUB/sametokens"
@@ -50,7 +56,7 @@ mv "$tmp/bin/go" "$tmp/go-lib"
 cat >"$tmp/bin/go" <<GO
 #!/usr/bin/env bash
 if [[ -e \$CODES/hang-go ]]; then
-  sleep 20 &
+  sleep 120 &
   echo "\$\$ \$!" >"\$CODES/pids"
   echo there >"\$CODES/ready"
   wait
@@ -65,15 +71,24 @@ cat >"$tmp/bin/sleep" <<'SLEEP'
 [[ $1 == 30 ]] || exec /bin/sleep "$@"
 echo "sleep 30" >>"$CALLS"
 if [[ -e $CODES/hang-wait ]]; then
-  echo "$$" >"$CODES/pids"
+  /bin/sleep 120 &
+  echo "$$ $!" >"$CODES/pids"
   echo there >"$CODES/ready"
-  exec /bin/sleep 20
+  wait
+  : >"$CODES/ran-out"
+  exit 0
 fi
 [[ ! -e $CODES/quiet-after ]] || (($(grep -c '^sleep 30' "$CALLS") < $(<"$CODES/quiet-after"))) || rm "${CODES:?}/uptime"
 SLEEP
 cat >"$tmp/bin/caffeinate" <<'AWAKE'
 #!/bin/sh
 echo "$*" >>"$CODES/awake"
+i=0
+while kill -0 "$3" 2>/dev/null; do
+  i=$((i + 1))
+  [ "$i" -lt 1200 ] || { : >"$CODES/awake-waited-for"; exit 0; }
+  /bin/sleep 0.1
+done
 AWAKE
 # $CODES/cp: a full disk, half a file and a failure, for the file whose name it holds. $CODES/cp-signal: TERM
 # to the script while that file is copied.
@@ -154,6 +169,15 @@ is "the commands are the design's, and each table comes from show" diff <(asked)
 is "no table is put on the screen" eval '! says "new table"'
 is "the lock is gone" unlocked
 is "the Mac is kept awake while it runs" grep -q '^-i -w [0-9]' "$CODES/awake"
+is "and the script does not wait for what keeps it awake" test ! -e "$CODES/awake-waited-for"
+# logs WHAT: each call of that kind has its logs in the folder of this call, not in results/.
+logs() { [[ $(grep -c "^sametokens $1 .* -logs \.cache/engine-tables/$2-[A-Za-z0-9]*/logs-" "$CALLS") == "$(tools "$1")" ]]; }
+is "the logs of the tables are beside the records" logs run tables
+# A stop that arrives right after the program that keeps the Mac awake has started, for a script that keeps it
+# as a job of its own until a "disown".
+tiny && echo 'disown() { kill -TERM "$$"; builtin disown "$@"; }' >"$CODES/bash-env"
+BASH_ENV=$CODES/bash-env run
+is "a stop just after that start does not make it wait either" test ! -e "$CODES/awake-waited-for"
 tiny && MACHINE="Linux x86_64" run
 is "on Linux they go to results/engine-runner" new "$repo/results/engine-runner" safe fast
 is "and the Mac's folder is not touched" old "$out" safe
@@ -163,6 +187,8 @@ is "a folder that is named gets them" new "$tmp/named" safe fast
 is "and results/ is not touched" old "$out" safe
 tiny && spoiled run
 is "settings from outside reach neither the build nor the tool" eval 'clean "$CODES/goenv" && clean "$CODES/env"'
+is "go is told to read no settings file and to use no C" \
+  test "$(grep -cxE 'GOENV=off|CGO_ENABLED=0' "$CODES/goenv")" = 4
 fi
 
 if part start; then
@@ -196,6 +222,19 @@ fi
 
 if part lock; then
 lock_tests engine-tables.sh
+# A stop at the moment the lock file is made: the played ":" is what makes it, and sends TERM, to the script
+# alone and to its whole group as a terminal does.
+for to in '"$$"' '-- "-$$"'; do
+  tiny && echo ":() { kill -TERM $to; }" >"$CODES/bash-env"
+  set -m
+  BASH_ENV=$CODES/bash-env "$repo/scripts/engine-tables.sh" tables >"$tmp/out" 2>&1 &
+  script=$!
+  set +m
+  status=0 && { wait "$script" || status=$?; }
+  is "stopped as the lock is made (kill $to): it ends with 2" test "$status" = 2
+  is "and no lock stays" unlocked
+  is "and nothing is removed or started" eval 'old "$out" safe && [[ ! -s $CALLS ]]'
+done
 tiny && : >"$repo/.cache/engine.lock" && run
 is "a second copy removes nothing of the first one's" old "$out" safe
 fi
@@ -217,10 +256,12 @@ tiny && with safe 1 && run
 is "nor one that run refused" test "$status" = 1 -a ! -e "$out/safe.json"
 tiny && with safe 1 && with show-safe 1 && run && run
 is "a later call does not remove a refused table" test "$(cat "$repo"/.cache/engine-tables/*/safe.json | wc -l)" -eq 2
-tiny && with price 1 && run price
+tiny && with price 1 && with show-price 1 && run price
 is "a refused price ends with 1" test "$status" = 1
 is "is not in results/" gone "$out" price
 is "and is kept" kept price
+tiny && with show-price 1 && run price
+is "a price that show refuses is not published either" test "$status" = 1 -a ! -e "$out/price.json"
 fi
 
 if part price; then
@@ -228,8 +269,10 @@ tiny && run price
 is "a price that counts ends with 0" ends 0 "price.json"
 is "and is in results/" new "$out" price
 is "the tables stay" old "$out" safe
-is "the command is the design's, one call" diff <(asked) <(echo \
-  "price -server engine -questions questions/48-apart.json -memory 256 -length 64 -switch=-break-rule-1 -o price.json -- $engine")
+is "the command is the design's, one call, and the text comes from show" diff <(asked) <(printf '%s\n' \
+  "price -server engine -questions questions/48-apart.json -memory 256 -length 64 -switch=-break-rule-1 -o price.json -- $engine" \
+  "show price.json")
+is "its logs are beside the records" eval '[[ $(grep -c " -logs \.cache/engine-tables/price-[A-Za-z0-9]*/logs-price " "$CALLS") == 1 ]]'
 is "a quiet machine is not waited for" test "$(grep -c '^sleep' "$CALLS")" = 0
 tiny && with uptime "load averages: 2.00 1.00 1.00" && with quiet-after 3 && run price
 is "a busy machine is waited for" test "$status" = 0 -a "$(grep -c '^sleep 30' "$CALLS")" = 3
@@ -255,6 +298,9 @@ for code in 2 3 137; do
   is "a tool that ends with $code ends it with 2" ends 2 "safe: the tool ended with $code"
   is "with no second table and nothing published" test "$(tools run)" = 1 -a ! -e "$out/safe.json" -a ! -e "$out/fast.json"
 done
+tiny && with show-price 2 && run price
+is "a price whose text cannot be made ends with 2" ends 2 "show-price: the tool ended with 2"
+is "and is not published" gone "$out" price
 tiny && with price 4 && run price
 is "a price that ends with 4 ends with 2" ends 2 "price: the tool ended with 4"
 tiny && with show-fast 3 && run
@@ -299,10 +345,11 @@ if part signals; then
 held() {
   mkfifo "$CODES/ready" && exec 9<>"$CODES/ready"
   set -m
-  "$repo/scripts/engine-tables.sh" "$2" >"$tmp/out" 2>&1 &
+  # A test that is started with HUP ignored, as under nohup, would hand that on, and bash cannot undo it.
+  perl -e '$SIG{HUP} = "DEFAULT"; exec @ARGV or exit 3' "$repo/scripts/engine-tables.sh" "$2" >"$tmp/out" 2>&1 &
   script=$!
   set +m
-  is "$1 is reached" read -r -t 60 -u 9
+  is "$1 is reached" read -r -t 120 -u 9
 }
 for stopped in "INT ends safe tables" "TERM ends safe tables" "HUP ends safe tables" "TERM deaf safe tables" \
   "TERM ends fast tables" "TERM ends show-safe tables" "TERM ends go tables" "TERM ends price price" \
@@ -318,6 +365,7 @@ for stopped in "INT ends safe tables" "TERM ends safe tables" "HUP ends safe tab
   is "and nothing goes on running" all_gone
   is "without waiting for the program to end by itself" test ! -e "$CODES/ran-out"
   is "and no lock stays" unlocked
+  is "and the lock was held until each program was told to stop" test ! -e "$CODES/unlocked-early"
   case $at in
     safe | go) is "and no table, old or half made" gone "$out" safe fast ;;
     show-safe) is "and no table without its results file" gone "$out" safe fast ;;

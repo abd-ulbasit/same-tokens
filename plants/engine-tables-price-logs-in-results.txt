@@ -1,0 +1,6 @@
+# The logs of the price are written into results/.
+file: scripts/engine-tables.sh
+old: -logs "$records/logs-price"
+new: -logs "$out/logs-price"
+run: scripts/engine-tables-test.sh price
+says: FAIL    its logs are beside the records

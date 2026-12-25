@@ -1,0 +1,8 @@
+# A stop as the lock is made leaves it behind.
+file: scripts/engine-tables.sh
+old:
+|trap 'halted=1' INT TERM HUP
+|# The process of
+new: # The process of
+run: scripts/engine-tables-test.sh lock
+says: FAIL    and no lock stays

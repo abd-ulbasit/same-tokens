@@ -85,12 +85,18 @@ trap '' PIPE # a reader that leaves must not end this before the engines are gon
 lock=.cache/engine.lock
 mkdir -p .cache || stop "making .cache failed"
 # A file made with set -C: only one process can make it (see together.sh, where this is from).
-if ! why=$( (set -C && : >"$lock") 2>&1); then
+# Signals are held until it is known whose the file is: one between the two would leave it behind.
+halted=''
+trap 'halted=1' INT TERM HUP
+# The process of $( ) itself ignores them: one in between would die of a signal to the whole group.
+if ! why=$({ trap '' INT TERM HUP && set -C && : >"$lock"; } 2>&1); then
   [[ -e $lock ]] || stop "making $lock failed: $why"
   stop "$lock is there: a 'make engine-tables', 'make engine-price', 'make engine', 'make engine-speed', \
 'make together' or 'make kills' is running. If none is, remove it: rm -r $lock"
 fi
 locked=$lock
+trap 'exit 2' INT TERM HUP
+[[ -z $halted ]] || stop "stopped by a signal."
 
 # Before anything that can fail: from here on, no file of an earlier run can pass for one of this run.
 names=(safe fast)
@@ -113,8 +119,8 @@ done < <([[ ! -d .cache/hf ]] || find -L .cache/hf -type f -name model.safetenso
 [[ -n $model ]] || stop "no model with sha256 $want under .cache/hf ($others model files with another one): run 'make reference'"
 
 if [[ $machine == Darwin* ]]; then
-  caffeinate -i -w $$ >/dev/null 2>&1 & # ends with this script
-  disown                                # or leave would wait for it
+  # Ends with this script. Never a job of it, not for a moment: "leave" would wait for it, and it for the script.
+  (caffeinate -i -w $$ >/dev/null 2>&1 &)
   say "The Mac is kept awake. Leave the lid open."
 fi
 
@@ -164,9 +170,17 @@ publish() {
   say "engine-tables: $name counts: $out/$name.json and $name.txt"
 }
 
-# table NAME [FLAG...] -- [ENGINE-FLAG...]: one run, and its table from the file, as "show" makes it.
+# show_and_publish NAME CODE: the text comes from the results file, as "show" makes it, and the worse of the
+# two codes decides.
+show_and_publish() {
+  local name=$1 made=$2 shown=0
+  tool_run "show-$name" "$records/$name.txt" show "$records/$name.json" || shown=$?
+  publish "$name" $((made > shown ? made : shown))
+}
+
+# table NAME [FLAG...] -- [ENGINE-FLAG...]: one run and its table.
 table() {
-  local name=$1 flags=() made=0 shown=0
+  local name=$1 flags=() made=0
   shift
   while [[ $1 != -- ]]; do
     flags+=("$1")
@@ -176,8 +190,7 @@ table() {
   say "== $name, $(date +%H:%M:%S), load: $(LC_ALL=C uptime | sed 's/.*averages*: *//')"
   tool_run "$name" "$records/$name.run.txt" run "${ask[@]}" -low-memory 80 ${flags[@]+"${flags[@]}"} \
     -o "$records/$name.json" -logs "$records/logs-$name" -- "${server[@]}" "$@" || made=$?
-  tool_run "show-$name" "$records/$name.txt" show "$records/$name.json" || shown=$?
-  publish "$name" $((made > shown ? made : shown))
+  show_and_publish "$name" "$made"
 }
 
 # Waits up to 15 minutes for a load under 2 in the last minute, which the build alone can be above. Whether the
@@ -200,10 +213,9 @@ else
   say "Run nothing else until this ends: other work changes the speed."
   quiet
   made=0
-  # "show" has no price: its table is what the tool prints.
-  tool_run price "$records/price.txt" price "${ask[@]}" -length 64 -switch=-break-rule-1 \
+  tool_run price "$records/price.run.txt" price "${ask[@]}" -length 64 -switch=-break-rule-1 \
     -o "$records/price.json" -logs "$records/logs-price" -- "${server[@]}" || made=$?
-  publish price "$made"
+  show_and_publish price "$made"
 fi
 say "== done, $(date +%H:%M:%S)"
 exit "$refused"

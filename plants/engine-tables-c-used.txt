@@ -1,0 +1,6 @@
+# The programs are built with C.
+file: scripts/engine-tables.sh
+old: export GOENV=off CGO_ENABLED=0
+new: export GOENV=off
+run: scripts/engine-tables-test.sh tables
+says: FAIL    go is told to read no settings file and to use no C

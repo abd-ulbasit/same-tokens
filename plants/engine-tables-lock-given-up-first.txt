@@ -1,0 +1,10 @@
+# The lock is free while the engines still run.
+file: scripts/engine-tables.sh
+old:
+|  # jobs -p: a signal can come when a program is running and its number is not kept yet.
+|
+new:
+|  [[ -z $locked ]] || rm -f "${locked:?}"
+|
+run: scripts/engine-tables-test.sh signals
+says: FAIL    and the lock was held until each program was told to stop

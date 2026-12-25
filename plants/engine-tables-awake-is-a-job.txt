@@ -1,0 +1,8 @@
+# A stop just after caffeinate started leaves the script and it waiting for each other.
+file: scripts/engine-tables.sh
+old: (caffeinate -i -w $$ >/dev/null 2>&1 &)
+new:
+|caffeinate -i -w $$ >/dev/null 2>&1 &
+|  disown
+run: scripts/engine-tables-test.sh tables
+says: FAIL    a stop just after that start does not make it wait either
