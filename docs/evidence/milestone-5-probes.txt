@@ -5,6 +5,7 @@ other programs were running (load 15 to 50). The real engine program (-serve, -t
 situation, asked over HTTP by a throwaway program. The 48 questions of questions/48.json, 128 tokens each. The tiny model knows 64 tokens, so each
 token number was folded to one below 64: lengths and equal beginnings are those of the real questions, the text is not.
 "tokens", "scores": answers of 48 with another token, with another fingerprint, against alone; in brackets the fingerprints that differ.
+"together, kept": all of them once more on the engine of "together 2". It is no row of the design any more.
 "over": rows calculated - (read + written - questions asked), from /state before and after. 0: every row once, nothing shared.
 
 1. QUESTIONS 9, 25 AND 41 SHORTENED (their opening cut to its first 9 tokens), 256 blocks, 80 for low memory
@@ -83,3 +84,12 @@ low memory             tokens  0 scores  0 (   0)  steps  1113 written/steps 5.5
 
 4. THE RESULTS FILES. With the new fields in package record, all left out when empty, the committed files of results/ are still read, written again to
 the same bytes, and give the same tables: gate milestone-1 results/mac, evidence results/runner, evidence results/larger and tables results pass.
+
+5. AFTER THE REVIEW: IS THE TINY ENGINE FINISHED BEFORE THE KILL? A question of 1 to 15 tokens, asked over HTTP, signal 9 when the cut has arrived. "Too
+late": the whole answer arrived all the same. 300 tries of each in every call, four calls one after the other (load 13 to 26)
+killed at 64 of 128 tokens   too late: 4, 26, 36, 12
+killed at  8 of 240 tokens   too late: 1, 0, 0, 0
+
+6. AS THE REVIEWER REPORTED, his raw output is not kept here: the sum of the rows held in 400 random runs on the real line of requests, with 2,138 push-outs,
+829 of them while the request was still reading. 80 blocks for low memory also fit a slow engine that was played. Killed at 64 of 128 tokens 2 of 450 were too
+late, at 8 of 240 none of 300. With "Unsaid" or "Speaks" written into results/mac/q8_0-normal.json, and the rules as first designed, all 10 rows counted.
