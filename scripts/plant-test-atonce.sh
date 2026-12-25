@@ -211,7 +211,7 @@ stopped INT 130 - again
 anew
 quick slow wrong 'echo >"$FOUR"; exec sleep 600' # far longer than ends looks
 early=$repo/scripts/early.sh
-sed 's/^  started+=($!)$/  read -r <"$FOUR"; kill -TERM $$; &/' "$repo/scripts/plant.sh" >"$early"
+sed 's/^  started+=($!)$/  read -r -t 60 <"$FOUR"; kill -TERM $$; &/' "$repo/scripts/plant.sh" >"$early"
 is "the copy is changed in one place" test "$(grep -c 'kill -TERM [$][$]' "$early")" = 1
 status=0 && bash "$early" >"$tmp/out" 2>&1 || status=$?
 is "a signal before a worker is listed ends with 143" test "$status" = 143
