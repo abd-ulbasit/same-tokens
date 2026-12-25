@@ -83,6 +83,8 @@ jobs:
           go-version-file: go.mod
           # There is no go.sum: the module has no dependencies.
           cache-dependency-path: go.mod
+      # Not only through make: a Makefile that lets commands fail would let this one fail too.
+      - run: scripts/check-yml-test.sh
       - run: make check-kills
 
   # The one name that the rules of main ask for. A job that failed would only be passed

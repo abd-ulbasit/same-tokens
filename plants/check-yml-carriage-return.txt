@@ -1,0 +1,6 @@
+# A line that hides behind a comment: YAML ends the line there, awk and sed do not.
+file: scripts/check-yml-test.sh
+old: now=$(sum "$yml")
+new: printf '# a comment\r    continue-on-error: true\n' >>"$yml"; now=$(sum "$yml")
+run: scripts/check-yml-test.sh
+says: FAIL    check.yml holds no carriage return

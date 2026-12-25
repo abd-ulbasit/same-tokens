@@ -7,18 +7,19 @@
 #   - "specs" runs "make specs", which is the model.
 #   - No job or step of these is skipped ("if:") or may fail ("continue-on-error").
 #   - Nothing above "jobs:" changes how a step runs ("env:", "defaults:").
-#   - No second job is called "check" or "specs".
+#   - No second job is called "check" or "specs", and each job runs its make command as it is.
 #   - No more than two jobs run at once, "mutants" included.
 # Why one sum and not the parts: there are too many places where one line makes a job green to name them all.
 # What would go wrong if it were wrong: a change could be merged without a check having passed.
 # The jobs "code" and "kills" both run this, so that it is still run when one of the two is switched off. It
-# looks at no other workflow.
+# looks at no other workflow. It is there for slips, not for somebody who wants to get round it: a Makefile with
+# another SHELL, or with "-" before a command, is for the review to see.
 # Usage: check-yml-test.sh
 # shellcheck disable=SC2016,SC2329
 set -euo pipefail
 CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.."
 yml=.github/workflows/check.yml
-wanted=3d9a210d032bb3f1ee1e9ebebec3aef214c64793388dfdd96463770f57bb89f7
+wanted=cc1825fefc99fefc74266a4cd42e01273710c4d346281056b4e42bb194b56237
 failed=0
 
 is() { # is MEANING command...
@@ -37,6 +38,8 @@ text() {
 sum() { text "$1" | shasum -a 256 | cut -d' ' -f1; }
 
 now=$(sum "$yml")
+# It ends a line for YAML and not for awk and sed, so what stands behind it could pass for a comment.
+is "check.yml holds no carriage return" eval '! grep -q "$(printf "\r")" "$yml"'
 is "check.yml is the text that was looked at" test "$now" = "$wanted"
 [[ $now == "$wanted" ]] || cat <<SAY
         $yml is not the text that was looked at. Look whether "check" and "specs" can now be green
