@@ -14,8 +14,8 @@ jobs:
   # 100 kills with the right version.
   right:
     runs-on: ubuntu-26.04
-    # A round took about 30 s on a busy Mac (docs/milestones/4-interfaces.md), so 100 and the questions alone
-    # are about an hour there. This is twice that: no round was timed on this kind of machine.
+    # On 2026-12-25 the 100 kills and the questions alone took 1803 s on this kind of machine, and the whole job
+    # 31 minutes (docs/evidence/kills/github.txt). The limit leaves room for a slower machine.
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -57,7 +57,7 @@ jobs:
   wrong:
     needs: right # one job less at once, and nothing to show when the right version does not pass
     runs-on: ubuntu-26.04
-    # 20 kills in two runs: about a quarter of an hour on the same Mac.
+    # 20 kills in two runs: the job took 15 minutes on 2026-12-25 (docs/evidence/kills/github.txt).
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
