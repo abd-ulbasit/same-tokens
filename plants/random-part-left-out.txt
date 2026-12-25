@@ -1,0 +1,6 @@
+# The line does not tell of the last part of a step that it calculated.
+file: internal/schedule/step.go
+old: return tokens, p.parts, nil
+new: return tokens, p.parts[:max(1, len(p.parts)-1)], nil
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: the engine took

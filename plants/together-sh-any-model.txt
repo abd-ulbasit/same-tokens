@@ -1,0 +1,6 @@
+# The model is known by its sha256.
+file: scripts/together.sh
+old: [[ $(sum "$file") == "$want" ]]
+new: [[ -n $file ]]
+run: scripts/together-test.sh start
+says: FAIL    a model with another sha256 is not taken

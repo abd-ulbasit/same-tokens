@@ -1,0 +1,6 @@
+# The same source gives the same program.
+file: scripts/together.sh
+old: go build -trimpath -buildvcs=false
+new: go build
+run: scripts/together-test.sh passes
+says: FAIL    the programs are built without paths

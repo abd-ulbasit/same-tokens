@@ -1,0 +1,6 @@
+# To the last line.
+file: scripts/together.sh
+old: cat "$work/fast.txt" || stop
+new: sed '$d' "$work/fast.txt" || stop
+run: scripts/together-test.sh passes
+says: FAIL    the judge's lines stand under their own headings, to the last one

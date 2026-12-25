@@ -1,0 +1,6 @@
+# The oldest loses its blocks, not the one that arrived last.
+file: internal/schedule/plan.go
+old: r := l.line[l.running]
+new: r := l.line[0]
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: panic: memory: At on a block whose memory was taken anew

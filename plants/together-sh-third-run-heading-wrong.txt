@@ -1,0 +1,6 @@
+# Run 3 is on the safe path.
+file: scripts/together.sh
+old: run 3 of 4: together, up to 8 questions at once
+new: run 3 of 4: the fast path, up to 8 questions at once
+run: scripts/together-test.sh passes
+says: FAIL    the headings are in order, each run's and then each judgement's

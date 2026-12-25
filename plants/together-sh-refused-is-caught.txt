@@ -1,0 +1,6 @@
+# A refused fast run is no proof.
+file: scripts/together.sh
+old: if ((status == 2)); then
+new: if ((status == 9)); then
+run: scripts/together-test.sh fast
+says: FAIL    a fast run that is refused is no proof

@@ -1,0 +1,6 @@
+# A run that loses its terminal ends with 2.
+file: scripts/together.sh
+old: trap 'exit 2' INT TERM HUP
+new: trap 'exit 2' INT TERM
+run: scripts/together-test.sh broken
+says: FAIL    stopped with HUP: it ends with 2

@@ -1,0 +1,6 @@
+# The judge does not count rows calculated a second time. Only holding it against what was seen shows it.
+file: internal/verdict/steps_walk.go
+old: w.seen.Again++
+new: w.seen.Again += 0
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: the judge works out

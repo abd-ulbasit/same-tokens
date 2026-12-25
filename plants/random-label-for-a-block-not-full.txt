@@ -1,0 +1,6 @@
+# A block gets a label also when the request does not know all its tokens.
+file: internal/schedule/plan.go
+old: end := r.next + size; end < len(r.known)
+new: end := min(r.next+size, len(r.known)); true
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: panic: memory: a label of

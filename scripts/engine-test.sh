@@ -17,7 +17,7 @@ env | grep ^GO >>"\$CODES/env"
 args=("\${@//smollm2/tiny}") out=\${8}
 second=0; [[ \$(grep -c ^engine "\$CALLS") != 2 ]] || second=1
 [[ \$second == 0 || ! -e \$CODES/fail ]] || exit 2
-# As the first run: 1 thread, whole.
+# As the first run: 1 thread, as many rows as fit.
 [[ \$second == 0 || ! -e \$CODES/again ]] || args=("\${args[@]:0:8}" -threads 1 -piece 0)
 GOMAXPROCS=4 "$tmp/real-engine" "\${args[@]}" 2>/dev/null || exit
 if [[ \$second == 1 && -e \$CODES/token ]]; then
@@ -46,7 +46,7 @@ tiny && run check
 is "an honest engine passes" ends 0 "ok      verdict runs"
 is "the programs are built without paths, so that their sha256 means something" \
   grep -q "^go build -trimpath -buildvcs=false -o .cache/engine/bin/engine ./cmd/engine$" "$CALLS"
-is "whole on 1 thread, then pieces of 7 on 4" diff <(grep ^engine "$CALLS" | sed 's/.* -threads/-threads/') \
+is "as many rows as fit on 1 thread, then pieces of 7 on 4" diff <(grep ^engine "$CALLS" | sed 's/.* -threads/-threads/') \
   <(printf '%s\n' "-threads 1 -piece 0" "-threads 4 -piece 7")
 is "and the lock is gone" test ! -e "$repo/.cache/engine.lock"
 : >"$CALLS" && echo old >"$repo/.cache/engine/whole.json" && run check

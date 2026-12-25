@@ -1,0 +1,6 @@
+# Nothing told is not a verdict.
+file: scripts/together.sh
+old: say() { echo "$@" || stop "writing to standard output failed"; }
+new: say() { echo "$@"; }
+run: scripts/together-test.sh broken
+says: FAIL    with standard output closed nothing is judged, and it ends with 2

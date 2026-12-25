@@ -1,6 +1,6 @@
-# The first run is whole on 1 thread.
+# The first run takes as many rows a step as fit, on 1 thread.
 file: scripts/engine.sh
 old: answer "$work/whole.json" 1 0
 new: answer "$work/whole.json" 1 7
 run: scripts/engine-test.sh runs
-says: FAIL    whole on 1 thread, then pieces of 7 on 4
+says: FAIL    as many rows as fit on 1 thread, then pieces of 7 on 4

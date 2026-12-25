@@ -1,0 +1,6 @@
+# The third run is on the safe path.
+file: scripts/together.sh
+old: answer together "${together[@]}" ||
+new: answer together "${together[@]}" -break-rule-1 ||
+run: scripts/together-test.sh passes
+says: FAIL    an honest engine passes

@@ -1,0 +1,6 @@
+# The seconds are the run's.
+file: scripts/together.sh
+old: $((SECONDS - started)) s
+new: 0 s
+run: scripts/together-test.sh passes
+says: FAIL    a run that takes a second is not told as 0 s

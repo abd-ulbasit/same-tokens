@@ -1,0 +1,6 @@
+# The line reads the token before the one at this position. Blocks and log stay right: only alone shows it.
+file: internal/schedule/plan.go
+old: Token: r.known[position], Position
+new: Token: r.known[max(position-1, 0)], Position
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: does not hold the numbers of alone

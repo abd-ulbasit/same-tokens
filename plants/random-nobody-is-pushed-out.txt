@@ -1,0 +1,11 @@
+# Who finds no free block waits, and pushes nobody out.
+file: internal/schedule/plan.go
+old:
+|			l.pushOut()
+|			if i >= l.running {
+|				return false
+|			}
+new:
+|			return false
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: requests are still in the line

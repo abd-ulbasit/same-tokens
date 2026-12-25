@@ -1,0 +1,6 @@
+# One lock with engine.sh.
+file: scripts/together.sh
+old: lock=.cache/engine.lock
+new: lock=.cache/together.lock
+run: scripts/together-test.sh start
+says: FAIL    a call while make engine runs is turned away

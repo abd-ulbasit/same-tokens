@@ -1,0 +1,6 @@
+# A stopped run ends with 2.
+file: scripts/together.sh
+old: trap 'exit 2' INT TERM HUP
+new: :
+run: scripts/together-test.sh broken
+says: FAIL    stopped with TERM: it ends with 2

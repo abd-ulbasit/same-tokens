@@ -1,0 +1,6 @@
+# Up to 8 at once.
+file: scripts/together.sh
+old: (-together 8 
+new: (-together 1 
+run: scripts/together-test.sh passes
+says: FAIL    an honest engine passes

@@ -39,9 +39,10 @@ check-affected: ## the list of files that cannot change what the mutation jobs f
 check-tables: ## scripts/llama-tables.sh removes old files first and keeps its exit codes (no model)
 	scripts/llama-tables-test.sh
 
-check-engine: ## scripts/engine.sh passes only what the judge passes, and never replaces a speed run (no download)
+check-engine: ## engine.sh and together.sh pass only what the judge passes; no speed run is replaced (no download)
 	scripts/engine-test.sh
 	scripts/engine-speed-test.sh
+	scripts/together-test.sh
 
 check-python: ## format and lint the Python file
 	$(TOOL) ruff format --no-cache --check reference
@@ -75,14 +76,17 @@ reference: ## check questions/48.json with the tokenizer, answer 16 questions ag
 reference-write: ## on purpose only: replace reference/tokens.json, values.json and tiny/ (not the weights)
 	$(UV) python reference/reference.py write
 
-# Our engine with the real model: scripts/engine.sh.
-.PHONY: check-engine engine engine-speed
+# Our engine with the real model: scripts/engine.sh and scripts/together.sh.
+.PHONY: check-engine engine engine-speed together
 
 engine: ## our engine answers the 16 questions two ways, the judge, then the kept fingerprints (needs make reference)
 	scripts/engine.sh check
 
 engine-speed: ## three more speed runs, kept for good, then the PRD's rule; leave the machine alone
 	scripts/engine.sh speed
+
+together: ## 32 questions alone, then 8 at once, and on the fast path that must be caught (needs make reference)
+	scripts/together.sh
 
 # The real runs. Each removes the files it makes before it starts: see the script.
 .PHONY: check-tables models tables speed larger

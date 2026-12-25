@@ -1,0 +1,6 @@
+# The safe run counts.
+file: scripts/together.sh
+old: result=$((safe > fast ? safe : fast))
+new: result=$fast
+run: scripts/together-test.sh safe
+says: FAIL    one fingerprint changed in the run together is not passed

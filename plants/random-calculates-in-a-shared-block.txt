@@ -1,0 +1,6 @@
+# A request that shares a block calculates the last row of it again, in a block that others hold.
+file: internal/schedule/plan.go
+old: r.next = end
+new: r.next = end - 1
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=2
+says: holds too

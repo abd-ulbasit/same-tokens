@@ -1,0 +1,9 @@
+# One that is pushed out goes on where it was, without its blocks.
+file: internal/schedule/plan.go
+old:
+|	r.next = 0
+|
+new:
+|
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: is at position

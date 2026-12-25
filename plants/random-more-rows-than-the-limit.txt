@@ -1,0 +1,6 @@
+# A step takes no note of the rows it has given out: each part may be as long as the limit.
+file: internal/schedule/plan.go
+old: left -= n
+new: left -= n - n
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
+says: rows in one step

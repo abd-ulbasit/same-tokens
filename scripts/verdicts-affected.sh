@@ -20,7 +20,8 @@ while IFS= read -r file; do
     scripts/llama-tables.sh | scripts/llama-tables-test.sh | scripts/engine.sh | scripts/engine-test.sh) ;;
     scripts/engine-test-lib.sh | scripts/engine-speed.sh | scripts/engine-speed-test.sh) ;;
     .github/workflows/models.yml | .github/workflows/reference.yml | .github/workflows/runner-table.yml) ;;
-    .github/workflows/engine.yml) ;;
+    .github/workflows/engine.yml | .github/workflows/together.yml) ;;
+    scripts/together.sh | scripts/together-test.sh) ;;
     *) affected=yes ;;
   esac
 done
