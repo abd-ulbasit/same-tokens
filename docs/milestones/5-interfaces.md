@@ -268,16 +268,16 @@ The pull requests and their order are in [5.md](5.md#the-tasks). Each task is a 
 For J0, a pull request of its own. Nothing in it gets weaker. **Reason:** the words "together" and "pushed out" are written for llama.cpp's counters, and a server that counts its steps needs the same idea in its own numbers. **Not decided there:** whether a table of vLLM with a refused row is enough. The sentence of milestone 1, "A table with a refused row is not a result", stays as it is.
 
 **1. Words, *Together*,** one sentence more at the end:
-> A server that counts its steps itself, as our engine does, needs no such estimate: requests per step are at least tokens written / steps, and the limit of two stays.
+> A server that counts every step itself and never guesses ahead, as our engine does, needs no such estimate: requests per step are at least tokens written / steps, and the limit of two stays.
 
 **2. Words, *Pushed out*,** at the end:
 > Our engine does not count lost tokens. For it the tool counts the rows calculated more than once. A request may find some of its own blocks again, so that number can only be too low, and the same limit holds for it.
 
 **3. Words, *Same scores*,** at the end:
-> When a server gives a fingerprint of its scores for every token, `sametokens` compares them all and counts the answers with other scores in a column of its own. Where a server gives none, only tokens are compared. The table of vLLM says so. The tables of llama.cpp were made before and do not say it, but the README does.
+> When a server gives a fingerprint of its scores for every token, `sametokens` compares them all and counts the answers with other scores in a column of its own. Where a server gives none, only tokens are compared. The table of vLLM has to say so. The tables of llama.cpp were made before and do not say it, so the README has to.
 
 **4. How it will work, *The tool*,** a paragraph more:
-> **Nothing from a cache.** No token may come from what another request left. The tool refuses such a run, for every server. Our engine keeps blocks on purpose, so it gets questions that share no block and a new start for every run. That shared blocks change nothing is shown by milestone 3, not by the tool.
+> **Nothing from a cache.** No token may come from a cache. The tool refuses such a run, for every server. There is one exception, for our engine and with too little memory: a request that was pushed out may find blocks of its own again. That can only make the number of rows calculated again too low. Our engine keeps blocks on purpose, so it gets questions that share no block, and a new start for every run. Within the kills a new engine first finishes one answer and then begins the next: there the tool checks that the two share no block. That shared blocks change nothing is shown by milestone 3, not by the tool.
 
 **5. Milestones, row 5, *You can see*:**
 > The table of our engine on the safe path and on the fast one, the speed of both, and the tool's table for one more server
@@ -292,7 +292,7 @@ New rows, before "**Engines that keep every bit**":
 ```
 | **What the promise costs, on GPUs:** [LLM-42](https://arxiv.org/html/2601.17768v1) (Jan 2026) | SGLang's deterministic mode wrote 24 to 36% fewer tokens a second in its tests of whole answers, and 56% fewer when one request of 11 asked for it. LLM-42 checks and repairs instead | The price on a CPU, inside one small engine, with the runs beside it |
 | [Detent](https://arxiv.org/abs/2611.10611) (Nov 2026) | Fixes only the few choices that depend on the group. 1.04 to 1.17 times the time per token of the standard settings, where the deterministic modes of vLLM and SGLang need 1.67 to 10.3 times | The same |
-| [determinism-experiments](https://github.com/lokalniai/determinism-experiments) (Oct 2026) | vLLM and llama.cpp on GPUs with the same token numbers. With 2, 4 or 8 at once llama.cpp repeated its answer alone in 18 to 54% of the tries. vLLM's special mode always did with the one model that was tried in it, at [49, 86 and 173 tokens a second with 2, 4 and 8 at once instead of 156, 264 and 512](https://github.com/lokalniai/determinism-experiments/blob/HEAD/REPORT.md) | A CPU, low memory and a killed server. Its plan had restarts and the cache, and says those runs are not part of it |
+| [determinism-experiments](https://github.com/lokalniai/determinism-experiments) (Oct 2026) | vLLM and llama.cpp on GPUs with the same token numbers. With 2, 4 or 8 at once llama.cpp repeated its answer alone in 18 to 54% of the tries. vLLM's special mode always did with the one model it accepted, at [49, 86 and 173 tokens a second with 2, 4 and 8 at once instead of 156, 264 and 512](https://github.com/lokalniai/determinism-experiments/blob/HEAD/REPORT.md) | A CPU, low memory and a killed server. Its plan had restarts and the cache, and says those runs are not part of it |
 | **vLLM on a CPU:** an [open request](https://github.com/vllm-project/vllm/issues/67696) (Nov 2026) | Its special mode does not start on a CPU. With a small model in 32-bit the scores of a request changed with its neighbours in 12 of 12 tries, on a Mac and on Linux. A prototype mends most of it | The tokens of our model, in the situations that its counters can show. Our table does not see its scores |
 ```
 
