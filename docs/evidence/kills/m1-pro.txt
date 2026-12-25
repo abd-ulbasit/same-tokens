@@ -3,7 +3,8 @@ processors and 6 GiB, kind v0.33.0, kubectl v1.35.4. The node image is the one p
 32-bit, 16 questions, 64 tokens each, at temperature 0 and at 0.8 with a seed.
 
 Made on commit 09baa38 of a branch. The four programs of this run (engine, router, kills, verdict) and deploy/ are built from
-the same files as in "Judge of milestone 4: make kills". scripts/kills.sh differs there in one thing: how it deletes the cluster
+the same files as in "Judge of milestone 4: make kills",
+now commit 9ccb029 on main. scripts/kills.sh differs there in one thing: how it deletes the cluster
 and the image at the end. Other packages and tests differ too, but none of the four programs uses them.
 
 It started at 11:28:14Z and ended at 12:04:03Z with exit code 0, after 2149 seconds: 1507 for the right version, 312 and 284
@@ -97,6 +98,8 @@ after the kills at 0.8: answers 200, complete (64 lines, no problem) 200, with o
 marks, positions and the survivor's own counts that do not fit: none
 victims ended: {'Failed 137 Error 0': 100} unfinished right before: {2: 100}
 hash of all answers after the kills, in the order of the record: dd29800cce557599
+  of those at 0: f46d2e32f5eeea5a
+  of those at 0.8: 9055044c09fc5c91
 alone at 0 against reference/fingerprints.json, tokens and fingerprints equal: True
 make together, official M1 Pro run, 'alone': hash of all 2048 9d54c7ce39650e36
 alone at 0 equals its questions 1, 3, 5, ...: True
@@ -115,6 +118,8 @@ after the kills at 0.8: answers 20, complete (64 lines, no problem) 20, with oth
 marks, positions and the survivor's own counts that do not fit: none
 victims ended: {'Failed 137 Error 0': 10} unfinished right before: {2: 10}
 hash of all answers after the kills, in the order of the record: e8eed850f3e65144
+  of those at 0: e022b6cfa5f98140
+  of those at 0.8: a5010532938948df
 == rule-4: sha256 fa908661f2374fcf954096e83bcbe416323c3cea508bf770b32d00d27e2b4934
 kills 10; alone: 32 and 32 answers, the two engines equal: True
 alone at 0: 16 answers, questions with other tokens than reference/: none; hash a7eb3ed8c5e53f39
@@ -129,3 +134,5 @@ after the kills at 0.8: answers 20, complete (64 lines, no problem) 20, with oth
 marks, positions and the survivor's own counts that do not fit: none
 victims ended: {'Failed 137 Error 0': 10} unfinished right before: {2: 10}
 hash of all answers after the kills, in the order of the record: d4e6eea6ad628bc3
+  of those at 0: 16f88e0b2302a2b2
+  of those at 0.8: 2cf4c344c18e08a2

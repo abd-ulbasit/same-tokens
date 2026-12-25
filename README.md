@@ -126,10 +126,11 @@ first new token of each request, so the second engine starts again at 0, and one
   1.2 GB. With Colima, this folder must be under your home folder.
 - It makes the cluster `same-tokens-kills` and the image `same-tokens:kills`, deletes both at the end, and refuses if one of
   them is there already. What was said and written is kept under `.cache/kills/`.
-- It took 36 minutes on a busy M1 Pro. On GitHub: WAITING_GITHUB
+- It took 36 minutes on a busy M1 Pro. On GitHub it took
+  [47 minutes](https://github.com/abd-ulbasit/same-tokens/actions/runs/51793101643): 31 for the job with the 100 kills, then 15 for the one with the wrong versions.
 - Passed: `kills: passed: the judge ended with 0 for the right version and with 1 for each wrong one`. As above, `differ` is
   what we want for a wrong version. Else lines that start with `kills: not as wanted:` say why, and the script ends with 1 (judged,
-  and not as wanted) or 2 (no verdict). A few `curl: (52)` lines while a router starts are normal.
+  and not as wanted) or 2 (no verdict). A few `curl: (52)` or `curl: (56)` lines while a router starts are normal.
 
 `make check` kills processes too, with the tiny model, no Docker and no download. There a gate holds tokens back, so it tests the
 hand-over after many different numbers of tokens, but says nothing about an engine that dies while it calculates.

@@ -1,14 +1,36 @@
-The same bits on two machines? The official runs of milestone 4, from right.json of "make kills".
+The same bits on the Mac and on GitHub? The official runs of milestone 4, from the three records of "make kills".
 
-One hash for each set of answers on each machine. It is the first 16 characters of the sha256 of the lines "TOKEN
-FINGERPRINT", one for each token. "Alone" is the first engine's answers before the first kill, in the order of the
-questions. "After the kills" is every answer of the 100 rounds, in the order of the record, which the number of the round
-fixes. Equal hashes mean that all tokens and all fingerprints of the set were equal.
+One hash for each set of answers on each side. It is the first 16 characters of the sha256 of the lines "TOKEN FINGERPRINT",
+one for each token. "Alone" is the first engine's answers before the first kill, in the order of the questions. "After the
+kills" is every answer of the rounds (100 for right, 10 for each wrong one), in the order of the record, which the number of
+the round fixes. Equal hashes mean that all tokens and all fingerprints of the set were equal.
 
-machine      alone, temperature 0   alone, temperature 0.8   after the kills
-M1 Pro       a7eb3ed8c5e53f39       d3accd7d84c0633c         dd29800cce557599
-GitHub       WAITING_GITHUB
+The Mac is an M1 Pro (arm64). On GitHub, right ran on an AMD EPYC 7763 and the two wrong versions on an Intel Xeon 6975P-C.
 
-On the M1 Pro, alone at temperature 0 gave the 1,024 tokens and fingerprints kept in reference/fingerprints.json. It gave
-also those that the official "make engine" and "make together" of milestone 3 gave there for the same 16 questions. Its
-tokens are those of reference/tokens.json, and those at 0.8 are those of reference/sampled.json.
+set             what              temp. M1 Pro             GitHub             equal
+right           alone             0     a7eb3ed8c5e53f39   a7eb3ed8c5e53f39   yes
+right           alone             0.8   d3accd7d84c0633c   d3accd7d84c0633c   yes
+right           after the kills   0     f46d2e32f5eeea5a   f46d2e32f5eeea5a   yes
+right           after the kills   0.8   9055044c09fc5c91   9055044c09fc5c91   yes
+rule 1 broken   alone             0     a43ec617dff965f2   a43ec617dff965f2   yes
+rule 1 broken   alone             0.8   2ca72cc7e582d8f6   2ca72cc7e582d8f6   yes
+rule 1 broken   after the kills   0     e022b6cfa5f98140   a8aa7390e7d8e7c5   NO
+rule 1 broken   after the kills   0.8   a5010532938948df   23633bbe137db9b3   NO
+rule 4 broken   alone             0     a7eb3ed8c5e53f39   a7eb3ed8c5e53f39   yes
+rule 4 broken   alone             0.8   a7968fa3e18f3dac   a7968fa3e18f3dac   yes
+rule 4 broken   after the kills   0     16f88e0b2302a2b2   16f88e0b2302a2b2   yes
+rule 4 broken   after the kills   0.8   2cf4c344c18e08a2   2cf4c344c18e08a2   yes
+
+Equal: everything of the right version, alone and after the kills, at both temperatures, between the M1 Pro and the AMD
+machine. Alone of both wrong versions, and every answer after the kills with rule 4 broken, between the M1 Pro and the Intel
+machine.
+
+Not equal: the answers after the kills with rule 1 broken, at both temperatures. There the bits of a row depend on which rows
+are calculated beside it, and that depends on timing. So this difference says nothing about the processors.
+
+Nothing was promised between types of processor. This is what these runs gave, for this model and these questions.
+
+On the M1 Pro, alone at temperature 0 with the right version gave the 1,024 tokens and fingerprints kept in
+reference/fingerprints.json, and so did the AMD machine. On the M1 Pro it gave also those that the official "make engine" and
+"make together" of milestone 3 gave there for the same 16 questions. With the right version the tokens of alone are those of
+reference/tokens.json, and those at 0.8 are those of reference/sampled.json, on both.
