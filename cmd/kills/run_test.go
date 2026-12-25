@@ -95,8 +95,9 @@ func (c command) started() []int {
 	return numbers
 }
 
-// allGone says that nothing the command started goes on running. It ends what
-// does, so that a failed test leaves nothing behind.
+// allGone says that nothing the command started goes on running, also nothing
+// of their groups. It ends what does, so that a failed test leaves nothing
+// behind.
 func (c command) allGone(t *testing.T, atLeast int) {
 	t.Helper()
 	started := c.started()
@@ -104,9 +105,16 @@ func (c command) allGone(t *testing.T, atLeast int) {
 		t.Errorf("%d processes were started, want %d or more", len(started), atLeast)
 	}
 	for _, n := range started {
-		if err := syscall.Kill(n, 0); !errors.Is(err, syscall.ESRCH) {
-			t.Errorf("process %d is still there: %v", n, err)
-			_ = syscall.Kill(n, syscall.SIGKILL)
+		// Who was left without a parent is waited for by the system, a moment later.
+		deadline := time.Now().Add(10 * time.Second)
+		for !errors.Is(syscall.Kill(-n, 0), syscall.ESRCH) && time.Now().Before(deadline) {
+			time.Sleep(10 * time.Millisecond)
+		}
+		for _, id := range []int{n, -n} {
+			if err := syscall.Kill(id, 0); !errors.Is(err, syscall.ESRCH) {
+				t.Errorf("process or group %d is still there: %v", id, err)
+				_ = syscall.Kill(id, syscall.SIGKILL)
+			}
 		}
 	}
 }
@@ -141,6 +149,14 @@ func TestKillsWithRealEngines(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, said)
 	}
 	got := readRun(t, c.args["-out"])
+	var rounds [3]int
+	for _, k := range got.Kills {
+		rounds[k.Last.Waiting]++
+	}
+	want := fmt.Sprintf("0, 1 and 2 unfinished answers in %d, %d and %d rounds", rounds[0], rounds[1], rounds[2])
+	if !strings.Contains(said, want) {
+		t.Errorf("it said %q, want %q", said, want)
+	}
 	// Two engines, a new one after each kill, and the router.
 	c.allGone(t, 7)
 	if got.Where != "processes" || got.Length != 180 || len(got.Kills) != 4 {
@@ -214,6 +230,22 @@ func TestSwitchesAreHandedOn(t *testing.T) {
 	}
 }
 
+// A script that does not exec is what the kill ends, and the engine lives on.
+// That is no kill of an engine: there is no record, and stop ends the group.
+func TestAKillThatMissesTheEngine(t *testing.T) {
+	c := aCommand(t)
+	for flag, name := range map[string]string{"-engine": "engine", "-router": "router"} {
+		c.args[flag] = c.noted(t, name, filepath.Join(built, name)+" \"$@\"\nexit $?")
+	}
+	code, said := c.runIt(t)
+	if _, err := os.Lstat(c.args["-out"]); code != 2 || err == nil ||
+		!strings.Contains(said, "round 1: the engine at") ||
+		!strings.Contains(said, "something other than the killed process is the engine") {
+		t.Errorf("exit %d, %q, the record: %v", code, said, err)
+	}
+	c.allGone(t, 3)
+}
+
 // Without a record the end is 2, never 1, and nothing is left.
 func TestNoRecord(t *testing.T) {
 	for _, c := range []struct {
@@ -248,12 +280,22 @@ func TestNoRecord(t *testing.T) {
 }
 
 func TestARecordIsNotReplaced(t *testing.T) {
+	// A folder that is not there, or is none, is seen before anything starts.
+	for name, said := range map[string]string{"missing/run": "looking for its folder", "engine/run": "-out"} {
+		c := aCommand(t)
+		c.args["-out"] = filepath.Join(c.dir, name)
+		if code, got := c.runIt(t); code != 2 || !strings.Contains(got, said) || len(c.started()) != 0 {
+			t.Errorf("%s: exit %d, %q, %d started", name, code, got, len(c.started()))
+		}
+	}
+
 	c := aCommand(t)
 	if err := os.WriteFile(c.args["-out"], []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	code, said := c.runIt(t)
-	if data, _ := os.ReadFile(c.args["-out"]); code != 2 || string(data) != "old" || len(c.started()) != 0 {
+	if data, _ := os.ReadFile(c.args["-out"]); code != 2 || string(data) != "old" || len(c.started()) != 0 ||
+		!strings.Contains(said, "the file is there already") {
 		t.Errorf("exit %d, %q, the file holds %q", code, said, data)
 	}
 	if err := newFile(c.args["-out"], []byte("new")); err == nil {

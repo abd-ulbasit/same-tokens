@@ -1,0 +1,9 @@
+# Alone, a second question is there beside the first.
+file: cmd/kills/run.go
+old:
+|answer := begin(one,
+new:
+|begin(one, "http://"+address, r.question(ask{number, temperature}), number)
+|answer := begin(one,
+run: go test -run '^TestAloneIsOneAtATime$' ./cmd/kills
+says: --- FAIL: TestAloneIsOneAtATime

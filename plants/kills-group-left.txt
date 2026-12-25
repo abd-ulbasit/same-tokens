@@ -1,0 +1,8 @@
+# Only the process is ended, and what it started lives on.
+file: cmd/kills/process.go
+old:
+|syscall.Kill(-p.command.Process.Pid, syscall.SIGKILL)
+new:
+|p.command.Process.Kill()
+run: go test -run '^TestAKillThatMissesTheEngine$' ./cmd/kills
+says: --- FAIL: TestAKillThatMissesTheEngine

@@ -2,6 +2,10 @@
 // and what every side said. See "The kills" in docs/milestones/4-interfaces.md.
 // If it were wrong, the record would tell of another kill than the one that
 // happened. It judges nothing: what is wrong with an answer is written down.
+//
+// "In the middle of two answers" is said of the reader: it has a part of both.
+// The engine is ahead of the holdback, and when it dies it has often calculated
+// one or both to their end. Last.Waiting says how many it had not.
 
 package main
 
@@ -56,6 +60,9 @@ func (r *rig) round(ctx context.Context, p plan) (kills.Kill, error) {
 		return k, err
 	}
 	if k.Signal, err = victim.kill(ctx); err != nil {
+		return k, err
+	}
+	if err := silent(ctx, victim.address); err != nil {
 		return k, err
 	}
 	r.holdbacks[p.victim].release()

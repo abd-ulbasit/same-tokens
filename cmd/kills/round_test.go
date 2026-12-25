@@ -1,116 +1,28 @@
 package main
 
-// One round against engines that the test plays, with the real router. The
-// victim is played slow: it holds its lines back until its state is asked, or
-// for a while. So a state that is asked before the lines went out shows it.
+// One round, against engines that the test plays, and the small things a round
+// is made of.
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/abd-ulbasit/same-tokens/internal/kills"
-	"github.com/abd-ulbasit/same-tokens/internal/rescue"
 	"github.com/abd-ulbasit/same-tokens/internal/verdict"
 	"github.com/abd-ulbasit/same-tokens/internal/wire"
 )
 
-type playedEngine struct {
-	mark            string
-	slow            bool
-	short           bool // every answer ends without a line
-	written, asked  atomic.Int64
-	stateAsked      chan struct{}
-	stateAskedClose sync.Once
-}
-
-func (p *playedEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/state" {
-		text, _ := json.Marshal(wire.State{Engine: p.mark, Conditions: "c",
-			Questions: int(p.asked.Load()), Written: int(p.written.Load())})
-		w.Write(text)
-		p.stateAskedClose.Do(func() { close(p.stateAsked) })
-		return
-	}
-	var q wire.Question
-	body, _ := io.ReadAll(r.Body)
-	if err := json.Unmarshal(body, &q); err != nil {
-		panic(err)
-	}
-	p.asked.Add(1)
-	w.Header().Set(wire.Conditions, "c")
-	w.WriteHeader(http.StatusOK)
-	http.NewResponseController(w).Flush()
-	if p.slow {
-		select {
-		case <-p.stateAsked:
-		case <-time.After(time.Second):
-		}
-	}
-	if p.short {
-		return
-	}
-	for i := range q.Length {
-		text, _ := json.Marshal(wire.Token{Position: len(q.Tokens) + i, Token: i,
-			Fingerprint: "0123456789abcdef", Engine: p.mark})
-		p.written.Add(1)
-		w.Write(append(text, '\n'))
-	}
-}
-
-// playedRig is a rig with played engines. Each has a process of its own to kill,
-// which only sleeps. asked counts what reached each holdback's /state.
-func playedRig(t *testing.T, victim int, short bool) (r *rig, asked *[2]atomic.Int64) {
-	t.Helper()
-	question := verdict.KillsQuestion{Prompt: []int{1, 2}, Seed: 3}
-	r = &rig{want: verdict.KillsReference{Length: 60, Questions: []verdict.KillsQuestion{question, question}}}
-	asked = &[2]atomic.Int64{}
-	for slot := range r.engines {
-		played := &playedEngine{mark: []string{"A", "B"}[slot], slow: slot == victim, short: short,
-			stateAsked: make(chan struct{})}
-		engine := httptest.NewServer(played)
-		process, err := startProcess("sleep", "600")
-		if err != nil {
-			t.Fatal(err)
-		}
-		process.address, process.mark = engine.Listener.Addr().String(), played.mark
-		r.engines[slot], r.holdbacks[slot] = process, newHoldback()
-		r.holdbacks[slot].aim(process.address)
-		front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
-			if q.URL.Path == "/state" {
-				asked[slot].Add(1)
-			}
-			r.holdbacks[slot].ServeHTTP(w, q)
-		}))
-		r.fronts[slot] = front.Listener.Addr().String()
-		t.Cleanup(func() { front.Close(); engine.Close(); process.stop() })
-	}
-	router := httptest.NewServer(&rescue.Router{Engines: r.fronts[:], Patience: time.Minute, Log: quiet()})
-	t.Cleanup(router.Close)
-	r.router = router.URL
-	return r, asked
-}
-
-func gone(p *process) bool {
-	select {
-	case <-p.exited:
-		return true
-	default:
-		return false
-	}
-}
-
 func playedRound(t *testing.T, r *rig, p plan) kills.Kill {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	k, err := r.round(ctx, p)
 	if err != nil {
@@ -122,7 +34,7 @@ func playedRound(t *testing.T, r *rig, p plan) kills.Kill {
 func TestRound(t *testing.T) {
 	const cut = 17
 	for victim := range 2 {
-		r, asked := playedRig(t, victim, false)
+		r, asked, log := playedRig(t, victim, false)
 		p := planned(victim, 2, 60)
 		p.cut = cut
 		k := playedRound(t, r, p)
@@ -132,6 +44,11 @@ func TestRound(t *testing.T) {
 		}
 		if !gone(r.engines[victim]) || gone(r.engines[1-victim]) {
 			t.Errorf("victim %d: the wrong engine was killed", victim)
+		}
+		// Behind the state right before the kill comes the look at the dead.
+		at := slices.Index(log.list, k.Victim+" state")
+		if at < 0 || at+1 >= len(log.list) || log.list[at+1] != k.Victim+" state, dead" {
+			t.Errorf("between the state and the kill something was asked: %q", log.list)
 		}
 		// The state right before the kill is asked when both answers are held,
 		// and of the engine itself.
@@ -170,7 +87,7 @@ func TestRound(t *testing.T) {
 // An answer that breaks off before the cut does not stop the round: it gets its
 // Problem, and the record says so.
 func TestRoundWithABrokenAnswer(t *testing.T) {
-	r, _ := playedRig(t, 2, true)
+	r, _, _ := playedRig(t, 2, true)
 	p := planned(0, 2, 60)
 	p.cut = 17
 	k := playedRound(t, r, p)
@@ -240,5 +157,60 @@ func TestWaitsEnd(t *testing.T) {
 	// The limit can end the look itself, or the pause between two.
 	if _, err := emptied(soon, busy.Listener.Addr().String()); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("a line that does not empty: %v", err)
+	}
+}
+
+// The signal in the record is the one the process ended by.
+func TestSignalIsFromTheWaitStatus(t *testing.T) {
+	for _, c := range []struct {
+		script string
+		signal int
+	}{{"kill -TERM $$", 15}, {"exit 0", 0}, {"exit 9", 0}, {"exec sleep 600", 9}} {
+		p, err := startProcess("sh", "-c", c.script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer p.stop()
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		// All but the last end without us.
+		if c.signal != 9 {
+			select {
+			case <-p.exited:
+			case <-ctx.Done():
+				t.Fatalf("%q did not end", c.script)
+			}
+		}
+		if got, err := p.kill(ctx); got != c.signal || err != nil {
+			t.Errorf("%q: signal %d, %v, want %d", c.script, got, err, c.signal)
+		}
+	}
+}
+
+// The answers alone are asked one at a time. The played engine stays with each
+// for a while, so that a second one would be there beside it.
+func TestAloneIsOneAtATime(t *testing.T) {
+	var busy, asked atomic.Int64
+	second := make(chan struct{}, 1)
+	engine := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		if busy.Add(1) > 1 {
+			t.Error("two questions at once")
+			second <- struct{}{}
+		}
+		defer busy.Add(-1)
+		w.WriteHeader(http.StatusOK)
+		http.NewResponseController(w).Flush()
+		select {
+		case <-second:
+		case <-time.After(500 * time.Millisecond):
+		}
+	}))
+	defer engine.Close()
+	question := verdict.KillsQuestion{Prompt: []int{1}}
+	r := &rig{want: verdict.KillsReference{Length: 1, Questions: []verdict.KillsQuestion{question, question}}}
+	answers, err := r.alone(context.Background(), engine.Listener.Addr().String())
+	if err != nil || len(answers) != 4 || asked.Load() != 4 {
+		t.Errorf("%d answers to %d questions, %v", len(answers), asked.Load(), err)
 	}
 }

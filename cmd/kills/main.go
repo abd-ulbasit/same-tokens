@@ -23,6 +23,7 @@ import (
 	"io/fs"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -58,12 +59,27 @@ func run(ctx context.Context, args []string, errs io.Writer) int {
 		fmt.Fprintf(errs, "kills: %v (%s)\n", err, usage)
 		return exitNoRecord
 	}
-	if err := write(ctx, c); err != nil {
+	run, err := write(ctx, c)
+	if err != nil {
 		fmt.Fprintf(errs, "kills: %v\n", err)
 		return exitNoRecord
 	}
 	fmt.Fprintf(errs, "kills: %d rounds are written to %s\n", c.kills, c.out)
+	fmt.Fprintf(errs, "kills: %s\n", unfinished(run))
 	return 0
+}
+
+// unfinished says in how many rounds the victim still calculated none, one or
+// both of its answers right before the kill, by its own word.
+func unfinished(run kills.Run) string {
+	var rounds [3]int
+	for _, k := range run.Kills {
+		if n := k.Last.Waiting; n >= 0 && n < len(rounds) {
+			rounds[n]++
+		}
+	}
+	return fmt.Sprintf("right before the kill the victim had 0, 1 and 2 unfinished answers in %d, %d and %d rounds",
+		rounds[0], rounds[1], rounds[2])
 }
 
 func parse(args []string) (config, error) {
@@ -106,14 +122,14 @@ func parse(args []string) (config, error) {
 }
 
 // write makes the run and puts its record into a new file.
-func write(ctx context.Context, c config) error {
-	// Seen before the run, which takes long. No record is ever replaced.
-	if _, err := os.Lstat(c.out); !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("-out %s: it is there already, or cannot be looked at: %v", c.out, err)
+func write(ctx context.Context, c config) (kills.Run, error) {
+	// Seen before the run, which takes long.
+	if err := canMake(c.out); err != nil {
+		return kills.Run{}, fmt.Errorf("-out %s: %w", c.out, err)
 	}
 	want, err := reference(c.tokens, c.sampled)
 	if err != nil {
-		return err
+		return kills.Run{}, err
 	}
 	run, err := record(ctx, c, want)
 	var text bytes.Buffer
@@ -121,9 +137,28 @@ func write(ctx context.Context, c config) error {
 		err = kills.WriteRun(&text, run)
 	}
 	if err != nil {
-		return err
+		return kills.Run{}, err
 	}
-	return newFile(c.out, text.Bytes())
+	return run, newFile(c.out, text.Bytes())
+}
+
+// canMake says whether path can become a new file: its folder is there and it is
+// not. No record is ever replaced.
+func canMake(path string) error {
+	switch _, err := os.Lstat(path); {
+	case err == nil:
+		return errors.New("the file is there already")
+	case !errors.Is(err, fs.ErrNotExist):
+		return fmt.Errorf("looking for the file: %w", err)
+	}
+	folder, err := os.Stat(filepath.Dir(path))
+	switch {
+	case err != nil:
+		return fmt.Errorf("looking for its folder: %w", err)
+	case !folder.IsDir():
+		return fmt.Errorf("%s is no folder", filepath.Dir(path))
+	}
+	return nil
 }
 
 // newFile makes path with data in it, or leaves nothing there.

@@ -1,0 +1,8 @@
+# The rounds are not counted by what the victim had unfinished.
+file: cmd/kills/main.go
+old:
+|rounds[n]++
+new:
+|rounds[0]++; _ = n
+run: go test -run '^TestKillsWithRealEngines$' ./cmd/kills
+says: --- FAIL: TestKillsWithRealEngines
