@@ -367,7 +367,9 @@ slow the engine down for the test: then we would test another engine. The verdic
 A shell in the node (`docker exec -i`) is kept open, and at the cut it gets the line `kill -9 NUMBER`. `restartPolicy` is `Never`, so the Pod stays, dead, with the kubelet's words about it: phase `Failed`, exit code 137, reason `Error`. Then the Pod is deleted and made again.
 Two bare Pods and no Deployment: one that restarts by itself waits longer after each crash, and 50 crashes would take hours.
 
-**The model file** is not in the image. Its real folder under `.cache` is mounted into the node, read only, and from there into the Pods. The image holds two programs and nothing else. An engine needs at most 0.8 GB.
+**The model file** is not in the image. Its real folder under `.cache` is mounted into the node, read only, and from there into the Pods. The image holds two programs and nothing else. An engine needs about 1.14 GB: the most memory it held (`VmHWM` in
+`/proc/PID/status` on the node, read every 5 s) was 1,136,444 kB, in kind with the real model on an M1 Pro (arm64 Linux, `-together 8 -blocks 64 -threads 2`).
+The Pod asks for no memory and has no limit.
 Each engine has a Service with a fixed address. The router and the three ports are reached through kind's port mappings on `127.0.0.1`. The node image is pinned by its sha256. The script has a lock as `engine.sh` does, and deletes the cluster at the end, also after a failure.
 
 **Where it runs.** `make check` on a Mac runs everything, the kills of processes too, and needs no model and no Docker for them. It is `make check-code`, `make check-plants` and then `make check-kills`. On GitHub these are jobs of `check.yml`. `code` and `plants` run side by side. `kills` comes with J8, gets 10 minutes, needs only Go, and waits for `code`. So never more than two jobs run here, and one each in `engine.yml` and `reference.yml`: four may run at once.
