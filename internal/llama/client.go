@@ -40,14 +40,14 @@ var web = &http.Client{
 	},
 }
 
-// Ready says whether the server answers that it is ready.
-func (c Client) Ready(ctx context.Context) bool {
+// Ready asks the server whether it is ready. nil says that it is.
+func (c Client) Ready(ctx context.Context) error {
 	response, err := c.send(ctx, http.MethodGet, "/health", nil)
 	if err != nil {
-		return false
+		return err
 	}
 	response.Body.Close()
-	return true
+	return nil
 }
 
 // send returns only a reply with status 200; the caller closes its body.

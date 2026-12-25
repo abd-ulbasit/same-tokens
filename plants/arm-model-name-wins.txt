@@ -1,0 +1,5 @@
+file: internal/situations/cpuinfo.go
+old: case arm:
+new: case arm && model == "":
+run: go test ./internal/situations -run '^TestAnArmProcessorIsNamedByItsNumbers$'
+says: --- FAIL: TestAnArmProcessorIsNamedByItsNumbers

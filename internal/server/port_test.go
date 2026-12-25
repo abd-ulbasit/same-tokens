@@ -195,13 +195,13 @@ func TestEightStartsAtOnce(t *testing.T) {
 // not count as closed. A time limit of 1 ns makes such a connection at will.
 func TestOnlyARefusalClosesThePort(t *testing.T) {
 	port := freeNumber(t)
-	if !refusesBefore(port, time.Now()) {
+	if refusesBefore(port, time.Now()) != nil {
 		t.Fatalf("nobody is on port %d, yet it was not refused", port)
 	}
 	old := dialLimit
 	dialLimit = time.Nanosecond
 	defer func() { dialLimit = old }()
-	if refusesBefore(port, time.Now().Add(50*time.Millisecond)) {
+	if refusesBefore(port, time.Now().Add(50*time.Millisecond)) == nil {
 		t.Fatal("a connection that timed out counted as refused")
 	}
 }
@@ -222,7 +222,7 @@ func TestAPortThatClosesALittleLaterIsClosed(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 		listener.Close()
 	}()
-	if !closes(listener.Addr().(*net.TCPAddr).Port) {
+	if closes(listener.Addr().(*net.TCPAddr).Port) != nil {
 		t.Fatal("a port that closed after 100 ms counted as open")
 	}
 }

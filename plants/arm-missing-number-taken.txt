@@ -1,0 +1,5 @@
+file: internal/situations/cpuinfo.go
+old: if core[key] == "" {
+new: if core[key] == "" && key == "CPU part" {
+run: go test ./internal/situations -run '^TestAnArmProcessorThatCannotBeToldApart$'
+says: --- FAIL: TestAnArmProcessorThatCannotBeToldApart

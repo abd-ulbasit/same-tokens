@@ -151,14 +151,14 @@ func TestReady(t *testing.T) {
 			}
 			w.WriteHeader(status)
 		})
-		if got := client.Ready(context.Background()); got != want {
+		if got := client.Ready(context.Background()) == nil; got != want {
 			t.Errorf("status %d: ready is %v", status, got)
 		}
 	}
 	closed := httptest.NewServer(reply(""))
 	closed.Close()
 	port := closed.Listener.Addr().(*net.TCPAddr).Port
-	if (Client{Port: port}).Ready(context.Background()) {
+	if (Client{Port: port}).Ready(context.Background()) == nil {
 		t.Error("ready, with nobody there")
 	}
 }

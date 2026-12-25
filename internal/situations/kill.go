@@ -83,9 +83,13 @@ func (s *session) firstHalf(ctx context.Context, r *running, k *record.Kill) (gi
 			return
 		}
 		killed = true
-		end, err := r.process.Kill()
+		end, err := killServer(r.process)
 		note(&k.Problem, err)
 		k.Signal, k.PortClosed = end.Signal, end.PortClosed
+		// This look is the one that counts, and a later one may find no fault.
+		if err == nil && !end.PortClosed {
+			note(&k.Problem, notClosed(r.client.Port, end.Open))
+		}
 	}
 	counted := 0 // the server's last count, the final event's included
 	err := r.client.Stream(ctx, s.plan.Questions[k.Question-1], s.plan.Length, func(e llama.Event) {

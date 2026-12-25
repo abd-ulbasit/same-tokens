@@ -1,0 +1,8 @@
+file: internal/server/port.go
+old:
+|			claim.Close()
+|			// Another port
+new:
+|			// Another port
+run: go test ./internal/server -run '^TestAStartWithoutLocalPortsKeepsNoClaim$'
+says: --- FAIL: TestAStartWithoutLocalPortsKeepsNoClaim

@@ -1,0 +1,5 @@
+file: internal/situations/server.go
+old: noPorts = server.NoLocalPorts(err)
+new: noPorts = nil
+run: go test ./internal/situations -run '^TestAStartWithoutLocalPortsSaysSo$'
+says: --- FAIL: TestAStartWithoutLocalPortsSaysSo

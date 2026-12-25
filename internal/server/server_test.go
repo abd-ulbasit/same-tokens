@@ -85,7 +85,7 @@ func TestAChildThatKeepsThePort(t *testing.T) {
 	pids := pidFile(t)
 	p := start(t, context.Background(), "escape", pids, "{port}")
 	up(t, p)
-	kill(t, p, End{Signal: 9, PortClosed: false})
+	kill(t, p, End{Signal: 9, Open: ErrStillAnswers})
 }
 
 // shortenPortWait is only safe where the port stays open for good.

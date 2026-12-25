@@ -26,6 +26,8 @@ type End struct {
 	Signal int
 	// PortClosed is true when a connection to the port was refused.
 	PortClosed bool
+	// Open is why PortClosed is false: ErrStillAnswers, or why no look could tell.
+	Open error
 }
 
 // sweep is what the sweeper runs once the tool lets go of its pipe: signal 9 to
@@ -156,7 +158,8 @@ func (p *Process) Kill() (End, error) {
 	if signal == int(syscall.SIGKILL) && !p.sent {
 		signal = noSignal
 	}
-	end := End{Signal: signal, PortClosed: closes(p.Port)}
+	open := closes(p.Port)
+	end := End{Signal: signal, PortClosed: open == nil, Open: open}
 	// Only now may another server have the number. A second Kill closes a closed
 	// listener, which changes nothing.
 	_ = p.claim.Close()
