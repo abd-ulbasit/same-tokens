@@ -125,7 +125,7 @@ mkdir -p "$working" && : >"$working/stale"
 expect "an old work folder is emptied before the first step" ok "ran: $all ." steps none
 # A lock is a file. A folder of that name is what an earlier version left, which was lock and work folder in one.
 for kind in file folder; do
-  if [[ $kind == file ]]; then : >"$lock"; else rm "$lock" && mkdir "$lock"; fi
+  if [[ $kind == file ]]; then : >"$lock"; else rm -f "$lock" && mkdir "$lock"; fi
   mkdir -p "$working" && : >"$working/theirs"
   rm -f "$tmp/calls" && touch "$tmp/calls"
   expect "a second run stops at a lock that is a $kind" fail "Another run is busy" steps none
@@ -135,7 +135,7 @@ for kind in file folder; do
   expect "and leaves the $kind alone" ok "" test -e "$lock"
   expect "and the other run's work" ok "" test -e "$working/theirs"
 done
-rm -r "$lock" "$working"
+rm -rf "$lock" "$working"
 chmod a-w "$tmp/repo/.cache"
 expect "a lock that cannot be made is not read as one that is taken" fail "cannot make .cache/get-llama.lock:" steps none
 expect "and the cause is told" fail "Permission denied" steps none
