@@ -1,0 +1,6 @@
+# Always 0: the highest score is taken.
+file: internal/schedule/step.go
+old: answer.Choose(scores, r.Temperature,
+new: answer.Choose(scores, 0*r.Temperature,
+run: go test ./internal/schedule -run '^TestCutInTwoAtEveryPlace$'
+says: --- FAIL: TestCutInTwoAtEveryPlace

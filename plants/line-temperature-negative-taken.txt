@@ -1,0 +1,6 @@
+# A negative temperature, or NaN, is taken: it would panic in a step.
+file: internal/schedule/line.go
+old: case !(r.Temperature >= 0) || math.IsInf
+new: case math.IsInf
+run: go test ./internal/schedule -run '^TestAddRefusesTemperature$'
+says: --- FAIL: TestAddRefusesTemperature

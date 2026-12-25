@@ -57,7 +57,14 @@ func (l *Line) step() ([]Token, []Part, error) {
 // choose takes the next token of r from the scores of its last known one. A
 // request whose answer is complete gives its blocks back and leaves the line.
 func (l *Line) choose(r *request, scores []float32) Token {
-	t := Token{ID: r.ID, Token: answer.Best(scores), Fingerprint: answer.Fingerprint(scores)}
+	// Rule 4: the position counts from the first token of the question, so who
+	// carries the answer on in a new request gets the same random numbers.
+	position := len(r.known)
+	if l.settings.BreakRule4 {
+		position -= len(r.Question) // from this request's first new token
+	}
+	token := answer.Choose(scores, r.Temperature, r.Seed, position)
+	t := Token{ID: r.ID, Token: token, Fingerprint: answer.Fingerprint(scores)}
 	r.known = append(r.known, t.Token)
 	if len(r.known) == r.want {
 		t.Last = true

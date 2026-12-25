@@ -27,6 +27,7 @@ package schedule
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/abd-ulbasit/same-tokens/internal/engine"
@@ -38,6 +39,8 @@ type Settings struct {
 	Together int // most requests that run at once
 	Rows     int // most rows in one step, 0 for no limit
 	Threads  int
+	// BreakRule4 is the version that must fail: see choose.
+	BreakRule4 bool
 }
 
 // Request is one question and how long its answer is to be.
@@ -45,6 +48,9 @@ type Request struct {
 	ID       int
 	Question []int
 	Length   int
+	// Temperature and Seed say how each new token is chosen: see answer.Choose.
+	Temperature float64 // 0 or more. At 0 the seed does nothing
+	Seed        uint64
 	// Watch may be nil, and may give nil. It is asked once for every row, so
 	// again for a position that is read again after a push-out. What it gives is
 	// engine.Row.Watch. A row has scores, also among its layer values, only if
@@ -79,6 +85,7 @@ type Line struct {
 	line     []*request // in order of arrival
 	running  int        // the first so many of line run
 	failed   error      // of the step that failed. The books may be half written
+	Pushed   int        // times a request that held blocks lost them
 }
 
 // New makes an empty line. All blocks of p are free, and they are the line's.
@@ -114,6 +121,9 @@ func (l *Line) check(r Request) error {
 		return err
 	}
 	switch s := l.settings; {
+	// answer.Choose would panic on it, in the middle of everybody's step.
+	case !(r.Temperature >= 0) || math.IsInf(r.Temperature, 1): // the first half takes NaN too
+		return fmt.Errorf("temperature %v, want a number of 0 or more", r.Temperature)
 	case s.Together < 1 || s.Rows < 0 || s.Threads < 1:
 		return fmt.Errorf("it could never run with %d requests at once, %d rows a step and %d threads",
 			s.Together, s.Rows, s.Threads)
