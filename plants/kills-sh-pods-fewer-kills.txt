@@ -1,0 +1,6 @@
+# Ten kills pass for the hundred.
+file: scripts/kills.sh
+old: run right 0 100
+new: run right 0 10
+run: scripts/kills-test.sh pods-runs
+says: FAIL    100 kills of the right version and 10 of each wrong one

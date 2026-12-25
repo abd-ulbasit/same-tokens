@@ -1,0 +1,8 @@
+# The lock is not given up.
+file: scripts/kills.sh
+old:
+|  [[ -z $locked ]] || rm -f "$locked"
+|
+new:
+run: scripts/kills-test.sh pods-runs
+says: FAIL    after the last run the cluster and the image are deleted, and only those

@@ -1,0 +1,8 @@
+# Ctrl-C while the cluster is deleted at the end leaves it.
+file: scripts/kills.sh
+old:
+|  trap '' INT TERM HUP # the end has begun: the cluster must go whole
+|
+new:
+run: scripts/kills-test.sh pods-signals
+says: FAIL    the cluster and the image are deleted all the same at the end

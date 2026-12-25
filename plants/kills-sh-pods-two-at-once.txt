@@ -1,0 +1,6 @@
+# Kills of Pods run beside another run.
+file: scripts/kills.sh
+old: stop ".cache/engine.lock is there
+new: say ".cache/engine.lock is there
+run: scripts/kills-test.sh pods-cluster
+says: FAIL    while make engine or another kills runs, the call is turned away

@@ -1,0 +1,6 @@
+# A cluster that somebody else made just now is deleted.
+file: scripts/kills.sh
+old: ! grep -q 'already exist' "$records/cluster.log" || cluster_made=''
+new: :
+run: scripts/kills-test.sh pods-cluster
+says: FAIL    is not deleted

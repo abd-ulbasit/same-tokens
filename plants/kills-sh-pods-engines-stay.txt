@@ -1,0 +1,6 @@
+# The Pods of a run that failed are in the way of the next one.
+file: scripts/kills.sh
+old: kube delete pod router engine-0 engine-1 --ignore-not-found
+new: kube delete pod router --ignore-not-found
+run: scripts/kills-test.sh pods-runs
+says: FAIL    a new router before each run, and it is waited for

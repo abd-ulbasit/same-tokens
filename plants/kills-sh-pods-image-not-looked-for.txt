@@ -1,0 +1,6 @@
+# An image that was never made is said to be left.
+file: scripts/kills.sh
+old:  && ! { docker images --quiet "$image" </dev/null >"$tmp/delete" 2>&1 && [[ ! -s $tmp/delete ]]; }
+new:
+run: scripts/kills-test.sh pods-cluster
+says: FAIL    is not removed, as there is none

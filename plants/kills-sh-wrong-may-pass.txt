@@ -1,6 +1,6 @@
 # A wrong version that the judge passes is not noticed.
 file: scripts/kills.sh
-old: ((judged == want)) && return
-new: ((judged <= want)) && return
+old: if ((judged == want)); then
+new: if ((judged <= want)); then
 run: scripts/kills-test.sh verdicts
 says: FAIL    a wrong version that passes, rule-1: it ends with 1

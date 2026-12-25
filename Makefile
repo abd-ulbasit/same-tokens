@@ -102,6 +102,10 @@ engine: ## our engine answers the 16 questions two ways, the judge, then the kep
 engine-speed: ## three more speed runs, kept for good, then the PRD's rule; leave the machine alone
 	scripts/engine.sh speed
 
+.PHONY: kills
+kills: ## 100 kills of Pods in kind, then 10 with each wrong version (needs Docker, kind, kubectl and make reference)
+	scripts/kills.sh pods
+
 together: ## 32 questions alone, then 8 at once, and on the fast path that must be caught (needs make reference)
 	scripts/together.sh
 
