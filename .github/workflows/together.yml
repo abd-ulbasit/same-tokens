@@ -35,8 +35,8 @@ concurrency:
 jobs:
   together:
     runs-on: ubuntu-latest
-    # A guess: nobody has timed a runner. After three runs the limit is set to three times what they took.
-    timeout-minutes: 60
+    # Three runs took 7 to 8 minutes; this is three times that.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

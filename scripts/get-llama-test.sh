@@ -123,6 +123,13 @@ expect "and the work folder too" ok "" absent "$working"
 # What a killed run left is emptied, so that its half unpacked source is not trusted.
 mkdir -p "$working" && : >"$working/stale"
 expect "an old work folder is emptied before the first step" ok "ran: $all ." steps none
+# Once the lock is gone, the next run can make the work folder, so it must not be removed after that. rm is
+# watched, and still does its work.
+removals() (
+  rm() { echo "${*: -1}" >>"$tmp/removed"; command rm "$@"; }
+  steps none >/dev/null && tail -n 2 "$tmp/removed" | sed 's|.*/||' | tr '\n' ' '
+)
+expect "the work folder is removed before the lock" ok "get-llama.work get-llama.lock " removals
 # A lock is a file. A folder of that name is what an earlier version left, which was lock and work folder in one.
 for kind in file folder; do
   if [[ $kind == file ]]; then : >"$lock"; else rm -f "$lock" && mkdir "$lock"; fi

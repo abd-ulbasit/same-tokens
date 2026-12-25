@@ -1,0 +1,6 @@
+# The lock goes first: the next run could make its work folder, and this one would remove it.
+file: scripts/get-llama.sh
+old: trap 'rm -rf "$work" && rm "$lock"' EXIT
+new: trap 'rm "$lock" && rm -rf "$work"' EXIT
+run: scripts/get-llama-test.sh
+says: FAIL    the work folder is removed before the lock
