@@ -142,9 +142,9 @@ is "and starts nothing" test "$(grep -c . "$CALLS")" = 0
 tiny && status=0 && { "$repo/scripts/together.sh" fast >"$tmp/out" 2>&1 || status=$?; }
 is "an argument is refused" ends 2 "usage: together.sh"
 is "and starts nothing" test "$(grep -c . "$CALLS")" = 0
-tiny && mkdir -p "$repo/.cache/engine.lock" "$repo/$files" && echo old >"$repo/$files/alone.json" && run
+tiny && mkdir -p "$repo/$files" && : >"$repo/.cache/engine.lock" && echo old >"$repo/$files/alone.json" && run
 is "a call while make engine runs is turned away" ends 2 "is running"
-is "and starts nothing, and leaves the other's lock" test "$(grep -c . "$CALLS")" = 0 -a -d "$repo/.cache/engine.lock"
+is "and starts nothing, and leaves the other's lock" test "$(grep -c . "$CALLS")" = 0 -a -f "$repo/.cache/engine.lock"
 is "nor removes what may be the other's files" test -s "$repo/$files/alone.json"
 tiny && echo x >>"$repo/.cache/hf/hub/m/blobs/it" && run
 is "a model with another sha256 is not taken" ends 2 "(1 model files with another one): run 'make reference'"
@@ -159,6 +159,10 @@ is "go is told to read no settings file and to use no C" \
 tiny && mkdir -p "$tmp/cdpath/scripts" && status=0 &&
   { (cd "$repo" && CDPATH=$tmp/cdpath scripts/together.sh) >"$tmp/out" 2>&1 || status=$?; }
 is "CDPATH does not lead it to another folder" ends 0 "$passed"
+fi
+
+if part lock; then
+lock_tests together.sh
 fi
 
 if part safe; then

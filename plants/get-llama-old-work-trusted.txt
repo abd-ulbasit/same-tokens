@@ -1,0 +1,6 @@
+# What a killed run left in the work folder stays.
+file: scripts/get-llama.sh
+old: rm -rf "$work" && mkdir "$work" || return 1
+new: mkdir -p "$work" || return 1
+run: scripts/get-llama-test.sh
+says: FAIL    an old work folder is emptied before the first step

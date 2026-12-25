@@ -41,6 +41,9 @@ other_bits() {
     "$tmp/kept.json" >"$repo/reference/fingerprints.json"
 }
 
+if part lock; then
+lock_tests engine.sh check
+fi
 if part runs; then
 tiny && run check
 is "an honest engine passes" ends 0 "ok      verdict runs"

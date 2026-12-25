@@ -88,6 +88,7 @@ run_main() (
   rm -f "$tmp/calls"
   step() {
     echo "$1" >>"$tmp/calls"
+    [[ ! -e $ROOT/.cache/get-llama.work/stale ]] || echo stale >>"$tmp/calls"
     if [[ $failing == ctrl-c && $1 == f16 ]]; then sh -c 'kill -INT $PPID; exit 1'; return; fi
     [[ $1 != "$failing" ]]
   }
@@ -117,10 +118,45 @@ expect "a wrong q8_0 file fails the run" fail "ran: $all ." steps q8_0
 expect "and the lock is removed after a failure" ok "" absent "$lock"
 expect "Ctrl-C stops the run" fail "ran: program source unpack model f16 ." steps ctrl-c
 expect "and the lock is removed after Ctrl-C" ok "" absent "$lock"
-mkdir -p "$lock"
-rm -f "$tmp/calls" && touch "$tmp/calls"
-expect "a second run stops at the lock" fail "Another run is busy" steps none
-expect "and leaves the other run's lock alone" ok "" test -d "$lock"
+working=$tmp/repo/.cache/get-llama.work
+expect "and the work folder too" ok "" absent "$working"
+# What a killed run left is emptied, so that its half unpacked source is not trusted.
+mkdir -p "$working" && : >"$working/stale"
+expect "an old work folder is emptied before the first step" ok "ran: $all ." steps none
+# A lock is a file. A folder of that name is what an earlier version left, which was lock and work folder in one.
+for kind in file folder; do
+  if [[ $kind == file ]]; then : >"$lock"; else rm "$lock" && mkdir "$lock"; fi
+  mkdir -p "$working" && : >"$working/theirs"
+  rm -f "$tmp/calls" && touch "$tmp/calls"
+  expect "a second run stops at a lock that is a $kind" fail "Another run is busy" steps none
+  cp "$tmp/out" "$tmp/said"
+  expect "and says how to remove the $kind" ok "" grep -qF "rm -r .cache/get-llama.lock" "$tmp/said"
+  expect "and bash says nothing of its own about the $kind" fail "" grep -qF 'cannot overwrite' "$tmp/said"
+  expect "and leaves the $kind alone" ok "" test -e "$lock"
+  expect "and the other run's work" ok "" test -e "$working/theirs"
+done
+rm -r "$lock" "$working"
+chmod a-w "$tmp/repo/.cache"
+expect "a lock that cannot be made is not read as one that is taken" fail "cannot make .cache/get-llama.lock:" steps none
+expect "and the cause is told" fail "Permission denied" steps none
+chmod u+w "$tmp/repo/.cache"
+# 20 times 4 processes take the lock at the same instant, and none gives it up. The pipe holds them back until
+# all 4 are started, so nothing here depends on time. With mkdir this cannot fail on a Mac, where mkdir works.
+one_takes() (
+  lock=$tmp/once.lock
+  mkfifo "$tmp/gate" && exec 8<>"$tmp/gate" && rm "$tmp/gate"
+  for ((round = 1; round <= 20; round++)); do
+    rm -rf "$lock" "$tmp/got" && : >"$tmp/got"
+    for _ in 1 2 3 4; do
+      (read -r -n 1 -u 8 && take_lock && echo got >>"$tmp/got") &
+    done
+    printf xxxx >&8
+    wait
+    got=$(grep -c got "$tmp/got" || true)
+    ((got == 1)) || { echo "round $round: $got of 4 got the lock"; return 1; }
+  done
+)
+expect "of 4 at once one takes the lock" ok "" one_takes
 
 expect "without the word nothing of the larger model is made" ok "" absent "$tmp/repo/.cache/large-model"
 # "larger", with the real fetch, produce and convert: only curl, tar and uv are stand-ins. A download writes
