@@ -22,10 +22,11 @@ if [[ -e $CODES/hang-$tool-$verb ]]; then
   wait
   : >"$CODES/ran-out"
 fi
-# Holds the deleting of the cluster until the test lets it go on: a signal can then come in its middle.
-if [[ $tool-$verb == kind-delete && -e $CODES/slow-kind-delete ]]; then
-  echo there >"$CODES/ready"
-  read -r -t 20 _ <"$CODES/release"
+# Holds this call until the test lets it go on: a signal can then come in its middle. In perl, because the real
+# kind and docker take a signal also when it was ignored before they started, and bash cannot.
+if [[ -e $CODES/slow-$tool-$verb ]]; then
+  perl -e '$SIG{INT} = $SIG{TERM} = "DEFAULT"; alarm 20; open $r, ">", shift; print $r "there\n"; close $r;
+    open $w, "<", shift; <$w>' "$CODES/ready" "$CODES/release" || exit 1
 fi
 # kind keeps the names of its clusters, one on each line.
 if [[ $tool == kind ]]; then
@@ -270,21 +271,23 @@ for stopped in "INT ends hang-rule-1" "TERM ends hang-rule-1" "HUP ends hang-rul
   esac
   exec 9>&-
 done
-# Ctrl-C while the cluster is deleted, on the way out after a failure and at the end of the runs. It goes to the
-# whole group, as from a terminal, so kind gets it too.
-for during in "after a failure|fail-kind-load|2" "at the end||0"; do
-  IFS='|' read -r when fail code <<<"$during"
-  pods_copy && with slow-kind-delete "" && mkfifo "$CODES/ready" "$CODES/release" && exec 9<>"$CODES/ready" 8<>"$CODES/release"
+# Ctrl-C while the cluster or the image is deleted, on the way out after a failure and at the end of the runs. It
+# goes to the whole group, as from a terminal. TERM after it, as a system does that shuts down.
+for during in "kind-delete|after a failure|fail-kind-load|2" "kind-delete|at the end||0" \
+  "docker-rmi|after a failure|fail-kind-load|2" "docker-rmi|at the end||0"; do
+  IFS='|' read -r slow when fail code <<<"$during"
+  pods_copy && with "slow-$slow" "" && mkfifo "$CODES/ready" "$CODES/release" && exec 9<>"$CODES/ready" 8<>"$CODES/release"
   [[ -z $fail ]] || with "$fail" ""
   set -m
   PATH=$tmp/tools:$PATH TMPDIR=$tmp/t "$repo/scripts/kills.sh" pods >"$tmp/out" 2>&1 &
   script=$!
   set +m
-  is "the deleting $when is reached" read -r -t 60 -u 9
+  is "$slow $when is reached" read -r -t 60 -u 9
   kill -INT -- "-$script"
+  kill -TERM -- "-$script"
   echo >&8
   status=0 && { wait "$script" || status=$?; }
-  is "Ctrl-C while the cluster is deleted $when: it ends with $code" test "$status" = "$code"
+  is "signals during $slow $when: it ends with $code" test "$status" = "$code"
   is "the cluster and the image are deleted all the same $when" cleaned
   exec 9>&- 8>&-
 done

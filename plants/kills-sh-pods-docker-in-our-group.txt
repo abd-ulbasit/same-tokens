@@ -1,0 +1,6 @@
+# Ctrl-C reaches docker while it deletes, and the image stays.
+file: scripts/kills.sh
+old: child docker rmi "$image" >
+new: docker rmi "$image" >
+run: scripts/kills-test.sh pods-signals
+says: FAIL    signals during docker-rmi at the end: it ends with 0

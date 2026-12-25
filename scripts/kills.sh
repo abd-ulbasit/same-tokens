@@ -78,13 +78,14 @@ save_logs() {
   current=''
 }
 
-# Deletes the cluster and the image, when this call made them, and nothing else.
+# Deletes the cluster and the image, when this call made them, and nothing else. Whoever calls it ignores the
+# signals before. kind and docker do not: in groups of their own, a Ctrl-C at the terminal does not reach them.
 remove_made() {
   local status=0
   if [[ -n $cluster_made ]]; then
     cluster_made=''
     # With the kubeconfig: without it kind would write into the user's own.
-    kind delete cluster --name "$cluster" --kubeconfig "$tmp/kubeconfig" </dev/null >"$tmp/delete" 2>&1 || {
+    child kind delete cluster --name "$cluster" --kubeconfig "$tmp/kubeconfig" >"$tmp/delete" 2>&1 || {
       cat "$tmp/delete" >&2 || true
       echo "kills: the cluster is still there: run 'kind delete cluster --name $cluster'" >&2 || true
       status=2
@@ -93,7 +94,7 @@ remove_made() {
   # A build that failed or was stopped may have left no image.
   if [[ -n $image_made ]] && ! { docker images --quiet "$image" </dev/null >"$tmp/delete" 2>&1 && [[ ! -s $tmp/delete ]]; }; then
     image_made=''
-    docker rmi "$image" </dev/null >"$tmp/delete" 2>&1 || {
+    child docker rmi "$image" >"$tmp/delete" 2>&1 || {
       cat "$tmp/delete" >&2 || true
       echo "kills: the image is still there: run 'docker rmi $image'" >&2 || true
       status=2
