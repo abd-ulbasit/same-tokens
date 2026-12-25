@@ -1,0 +1,6 @@
+# Without the scores the real engine's fast path looks like its safe one.
+file: internal/judge/scores.go
+old: tally(score, &row.OtherScores, &row.ScoresFirst, &row.ScoresLast)
+new: tally(token, &row.OtherScores, &row.ScoresFirst, &row.ScoresLast)
+run: go test ./cmd/sametokens -run '^TestTinyEngine$/^fast$'
+says: --- FAIL: TestTinyEngine/fast

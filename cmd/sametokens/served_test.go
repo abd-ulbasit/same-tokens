@@ -32,6 +32,7 @@ func serveEngine(args []string) error {
 	var o fake.EngineOptions
 	flags := flag.NewFlagSet(asEngine, flag.ContinueOnError)
 	flags.StringVar(&o.State, "state", "", "")
+	flags.StringVar(&o.Lie, "lie", "", "")
 	flags.IntVar(&o.Together, "together", 8, "")
 	flags.IntVar(&o.Blocks, "blocks", 0, "")
 	flags.BoolVar(&o.BreakRule1, "break-rule-1", false, "")

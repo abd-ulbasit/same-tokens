@@ -1,0 +1,6 @@
+# A count of rows below 0 is not calculated with.
+file: internal/judge/engine.go
+old: b.Asked < 0 || b.Rows < 0 ||
+new: b.Asked < 0 ||
+run: go test ./internal/judge -run '^TestEngineEveryRun$'
+says: --- FAIL: TestEngineEveryRun

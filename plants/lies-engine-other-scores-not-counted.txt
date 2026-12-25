@@ -1,0 +1,6 @@
+# The tool: answers with other scores are not counted, the command must show it.
+file: internal/judge/scores.go
+old: tally(score, &row.OtherScores, &row.ScoresFirst, &row.ScoresLast)
+new: tally(0, &row.OtherScores, &row.ScoresFirst, &row.ScoresLast)
+run: go test ./cmd/sametokens -run '^TestEveryEngineLie$/^other-score$'
+says: --- FAIL: TestEveryEngineLie/other-score

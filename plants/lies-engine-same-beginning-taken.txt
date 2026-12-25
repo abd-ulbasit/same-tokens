@@ -1,0 +1,6 @@
+# A killed engine that could have kept a block for its question.
+file: internal/judge/engine_kill.go
+old: if ok && ok2 && kept == mine {
+new: if ok && ok2 && kept != mine && kept == mine {
+run: go test ./cmd/sametokens -run '^TestEngineQuestionsWithTheSameBeginning$'
+says: --- FAIL: TestEngineQuestionsWithTheSameBeginning
