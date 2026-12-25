@@ -3,6 +3,7 @@ package rescue
 import (
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -162,13 +163,33 @@ func TestNoEngineAfterwards(t *testing.T) {
 	}
 }
 
+// turned is a clock that a test turns. It needs its lock: the router stops waiting
+// for an engine that never answers, and then nothing else puts the turning before
+// the router's next look at the clock.
+type turned struct {
+	mu  sync.Mutex
+	now time.Time
+}
+
+func (c *turned) turn(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.now = c.now.Add(d)
+}
+
+func (c *turned) read() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.now
+}
+
 // The clock of Patience starts when nobody takes the question, and again after
 // somebody did. It is turned by the test.
 func TestPatience(t *testing.T) {
-	clock := time.Unix(0, 0)
+	clock := &turned{now: time.Unix(0, 0)}
 	later := func(d time.Duration, then step) step {
 		return func(w http.ResponseWriter, request *http.Request, q wire.Question) {
-			clock = clock.Add(d) // the router is waiting for this answer
+			clock.turn(d) // the router is waiting for this answer
 			then(w, request, q)
 		}
 	}
@@ -178,19 +199,19 @@ func TestPatience(t *testing.T) {
 		mute := engine(t, later(3*time.Second, silent))
 		mute.states = []step{later(3*time.Second, silent)}
 		r, _ := router(a.address, mute.address)
-		r.Patience, r.status, r.now = 2*time.Second, 2*time.Second, func() time.Time { return clock }
+		r.Patience, r.status, r.now = 2*time.Second, 2*time.Second, clock.read
 		wantAnswer(t, ask(t, r), whole())
 	})
 	t.Run("starts again after a break-off", func(t *testing.T) {
 		a := engine(t, full, later(50*time.Second, cuts(1, "")), later(50*time.Second, full), later(50*time.Second, all))
 		r, _ := router(a.address)
-		r.Patience, r.now = time.Minute, func() time.Time { return clock }
+		r.Patience, r.now = time.Minute, clock.read
 		wantAnswer(t, ask(t, r), whole())
 	})
 	t.Run("ends", func(t *testing.T) {
 		a := engine(t, full, later(30*time.Second, full), later(30*time.Second, full), all)
 		r, _ := router(a.address)
-		r.Patience, r.now = time.Minute, func() time.Time { return clock }
+		r.Patience, r.now = time.Minute, clock.read
 		if answer := ask(t, r); answer.status != 502 {
 			t.Errorf("got %+v", answer)
 		}
