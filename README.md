@@ -127,7 +127,7 @@ make together      # many at once, four runs: 7 minutes on a GitHub machine, 21 
 make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. Run nothing else meanwhile
 ```
 
-`make check` takes [9 to 15 minutes](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml?query=branch%3Amain) on
+`make check` takes [6 to 14 minutes](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml?query=branch%3Amain) on
 GitHub's machines, where its parts run side by side, and took 36 and 45 on a busy M1 Pro. A command that finds something wrong
 ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
 `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH` before `make specs`, which also downloads its checker into `~/.quint`.
@@ -144,8 +144,9 @@ promise the same bits for one type of processor.
 `fast.json` for its four runs. They look like `whole.json`. The list `steps` at their end has a line for each step: `[2,0,16]` in
 it says that question 2 calculated 16 rows from position 0 on. The package [internal/report](internal/report/report.go) says what each field means.
 
-The memory of the engine is also held against its model: `make check` takes every step in the map of the model, plays it with
-the real code and compares ([how](docs/milestones/3.md#how-we-know)). To see only that: `go test -run TestStories -v ./internal/memory`.
+The memory of the engine is also held against the [written model](specs/README.md) of who may use which block: `make check` takes
+every step in the map of that model, plays it with the real code and compares ([how](docs/milestones/3.md#how-we-know)). To see
+only that: `go test -run TestStories -v ./internal/memory`.
 
 The program is `.cache/engine/bin/engine`. `-piece N` allows at most N rows in one step (0, the default: no limit).
 `-together N -blocks B`, both or neither, answers up to N questions at once in B shared blocks. `-break-rule-1` takes the
