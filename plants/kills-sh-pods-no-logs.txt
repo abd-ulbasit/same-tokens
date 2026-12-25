@@ -1,0 +1,6 @@
+# The logs of a run that is not as wanted are lost.
+file: scripts/kills.sh
+old:   save_logs # before the next run takes the Pods away
+new:   : # before the next run takes the Pods away
+run: scripts/kills-test.sh pods-ends
+says: FAIL    and the logs of the Pods are kept

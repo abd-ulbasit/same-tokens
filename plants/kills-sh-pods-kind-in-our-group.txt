@@ -1,0 +1,6 @@
+# Ctrl-C reaches kind while it deletes, and the cluster stays.
+file: scripts/kills.sh
+old: child kind delete cluster --name "$cluster" --kubeconfig "$tmp/kubeconfig" >
+new: kind delete cluster --name "$cluster" --kubeconfig "$tmp/kubeconfig" >
+run: scripts/kills-test.sh pods-signals
+says: FAIL    signals during kind-delete at the end: it ends with 0

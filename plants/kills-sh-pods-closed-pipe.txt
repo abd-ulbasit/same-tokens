@@ -1,0 +1,6 @@
+# A reader that leaves ends the script before the cluster is gone.
+file: scripts/kills.sh
+old: trap '' PIPE # a reader
+new: trap - PIPE # a reader
+run: scripts/kills-test.sh pods-cluster
+says: FAIL    into a pipe that is closed early they end with 2

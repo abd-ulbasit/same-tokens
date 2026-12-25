@@ -2,9 +2,9 @@
 file: cmd/kills/process.go
 old:
 |_ = p.command.Process.Kill()
-|	select {
+|	return nil
 new:
 |_ = p.command.Process.Signal(syscall.SIGTERM)
-|	select {
+|	return nil
 run: go test -run '^TestFourKills$' ./cmd/kills
 says: the judge refused the run: round 1: the engine ended by signal 15, want 9

@@ -1,0 +1,6 @@
+# A part of a run takes the place of a whole one.
+file: scripts/kills.sh
+old: if ((!worst)) && [[ -z $part ]]; then
+new: if ((!worst)); then
+run: scripts/kills-test.sh pods-runs
+says: FAIL    and keeps its records in a folder of its own

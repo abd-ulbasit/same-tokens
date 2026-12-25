@@ -1,0 +1,6 @@
+# The judge does not say why the port was not seen to close.
+file: internal/judge/kill.go
+old: return refuse(StillAnswers, "%s. The run noted: %s", what, k.Problem)
+new: return refuse(StillAnswers, "%s", what)
+run: go test -run TestWords ./internal/judge
+says: The run noted: port 7 still answers

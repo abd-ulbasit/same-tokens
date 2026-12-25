@@ -1,0 +1,6 @@
+# The judge is told that processes were killed.
+file: scripts/kills.sh
+old: child "$tmp/verdict" kills "$where"
+new: child "$tmp/verdict" kills processes
+run: scripts/kills-test.sh pods-runs
+says: FAIL    the judge is asked about Pods

@@ -1,0 +1,8 @@
+# A cluster that cannot be deleted passes.
+file: scripts/kills.sh
+old:
+|run 'kind delete cluster --name $cluster'" >&2 || true
+|      status=2
+new: run 'kind delete cluster --name $cluster'" >&2 || true
+run: scripts/kills-test.sh pods-cluster
+says: FAIL    a cluster that cannot be deleted: it ends with 2
