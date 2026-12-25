@@ -1,0 +1,6 @@
+# The lie wrong-second-time forgets its question with the engine.
+file: internal/fake/engine_parts.go
+old: filepath.Join(s.options.State, "second-time")
+new: filepath.Join(s.options.State, fmt.Sprint("second-time-", s.starts))
+run: go test ./internal/fake -run TestEngineLieWrongSecondTime
+says: --- FAIL: TestEngineLieWrongSecondTime

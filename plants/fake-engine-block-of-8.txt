@@ -1,0 +1,6 @@
+# The fake keeps blocks of another size than the engine.
+file: internal/fake/engine_line.go
+old: const blockSize = 16
+new: const blockSize = 8
+run: go test ./internal/fake -run 'TestEngineAgainstTheRealOne|TestEngineKeepsBlocks'
+says: --- FAIL: TestEngineAgainstTheRealOne

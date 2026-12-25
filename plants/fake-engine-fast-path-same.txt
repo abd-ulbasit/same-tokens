@@ -1,0 +1,6 @@
+# The fast path gives the scores of the safe one.
+file: internal/fake/engine_line.go
+old: if l.fast && rows >= 4 {
+new: if l.fast && rows >= 4000 {
+run: go test ./internal/fake -run TestEngineFastPath
+says: --- FAIL: TestEngineFastPath
