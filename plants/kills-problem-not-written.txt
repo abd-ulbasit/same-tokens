@@ -1,0 +1,6 @@
+# An answer that broke off does not say so.
+file: cmd/kills/ask.go
+old: a.answer.Problem = fmt.Sprintf("after %d lines: %v", len(a.answer.Lines), err)
+new: _ = err
+run: go test -run '^TestAnswerThatBreaksOff$' ./cmd/kills
+says: --- FAIL: TestAnswerThatBreaksOff

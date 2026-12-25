@@ -1,0 +1,6 @@
+# Every round asks the same question.
+file: cmd/kills/plan.go
+old: p.asks[slot] = ask{1 + (k+shift)%questions, 0}
+new: p.asks[slot] = ask{1 + shift%questions, 0}
+run: go test -run '^TestPlanOfTheRounds$' ./cmd/kills
+says: --- FAIL: TestPlanOfTheRounds

@@ -1,0 +1,11 @@
+# A held answer ends in order: no program that dies ends it like that.
+file: cmd/kills/holdback.go
+old:
+|	case <-r.Context().Done():
+|	}
+|	panic(http.ErrAbortHandler)
+new:
+|	case <-r.Context().Done():
+|	}
+run: go test -run '^TestHoldsAtTheCut$' ./cmd/kills
+says: --- FAIL: TestHoldsAtTheCut

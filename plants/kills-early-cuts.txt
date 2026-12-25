@@ -1,0 +1,6 @@
+# A short run cuts only at the first few lines.
+file: cmd/kills/plan.go
+old: const cutStep = 37
+new: const cutStep = 1
+run: go test -run '^TestPlanByHand$' ./cmd/kills
+says: --- FAIL: TestPlanByHand

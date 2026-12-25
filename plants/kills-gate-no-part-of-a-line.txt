@@ -1,0 +1,6 @@
+# The part of the line behind the cut is left out.
+file: cmd/kills/holdback.go
+old: line = line[:min(now.cut%partOf, len(line))]
+new: line = nil
+run: go test -run '^TestHoldsAtTheCut$' ./cmd/kills
+says: --- FAIL: TestHoldsAtTheCut

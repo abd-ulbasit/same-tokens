@@ -1,0 +1,6 @@
+# The same engine is the victim in every round.
+file: cmd/kills/plan.go
+old: victim: k % 2,
+new: victim: 0,
+run: go test -run '^TestPlanOfTheRounds$' ./cmd/kills
+says: --- FAIL: TestPlanOfTheRounds

@@ -1,0 +1,6 @@
+# The survivor is killed and not the victim.
+file: cmd/kills/round.go
+old: victim.kill(ctx)
+new: survivor.kill(ctx)
+run: go test -run '^TestRound$' ./cmd/kills
+says: --- FAIL: TestRound
