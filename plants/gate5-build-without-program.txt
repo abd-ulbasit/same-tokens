@@ -1,0 +1,7 @@
+# Point 1: a build that names no program passes.
+file: internal/gate/enginemade.go
+old:
+|!strings.HasPrefix(words[0], "program=") || 
+new:
+run: go test ./internal/gate -run '^TestEngineMade$'
+says: --- FAIL: TestEngineMade

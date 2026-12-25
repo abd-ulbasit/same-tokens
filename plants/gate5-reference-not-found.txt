@@ -1,0 +1,8 @@
+# Point 5: a question of the reference that was not asked passes.
+file: internal/gate/engineoutside.go
+old:
+|if seen != outsideQuestions {
+new:
+|if seen > outsideQuestions {
+run: go test ./internal/gate -run '^TestEngineOutside$'
+says: --- FAIL: TestEngineOutside

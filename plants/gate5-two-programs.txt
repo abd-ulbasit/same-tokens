@@ -1,0 +1,8 @@
+# Point 1: two files of one folder may come from two programs.
+file: internal/gate/enginemade.go
+old:
+|case !slices.Equal(f.head.Files, first.head.Files) ||
+new:
+|case false && !slices.Equal(f.head.Files, first.head.Files) ||
+run: go test ./internal/gate -run '^TestEngineMade$'
+says: --- FAIL: TestEngineMade

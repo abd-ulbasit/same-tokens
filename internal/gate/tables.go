@@ -18,7 +18,10 @@ import (
 func Tables(dir string) error {
 	var p problems
 	name := folderName(dir)
+	_, engine := findEngineFolder(name)
 	switch want, known := layouts[name]; {
+	case engine:
+		engineTablesOf(dir, &p)
 	case known:
 		tablesOf(dir, want, &p)
 	case name == "results":
@@ -44,7 +47,9 @@ func allTables(dir string, p *problems) {
 		if entry.Name() == "README.md" && entry.Type().IsRegular() {
 			continue
 		}
-		if want, known := layouts[entry.Name()]; known && entry.IsDir() {
+		if _, engine := findEngineFolder(entry.Name()); engine && entry.IsDir() {
+			engineTablesOf(path, p)
+		} else if want, known := layouts[entry.Name()]; known && entry.IsDir() {
 			tablesOf(path, want, p)
 		} else {
 			p.add("%s: unknown, want the folders mac, runner and larger", path)

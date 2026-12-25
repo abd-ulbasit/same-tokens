@@ -1,0 +1,8 @@
+# Point 5: the reference's fingerprints are not held against alone.
+file: internal/gate/engineoutside.go
+old:
+|folder.fingerprints && !begins
+new:
+|false && !begins
+run: go test ./internal/gate -run '^TestEngineOutside$'
+says: --- FAIL: TestEngineOutside

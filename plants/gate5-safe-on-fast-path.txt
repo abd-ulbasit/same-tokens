@@ -1,0 +1,8 @@
+# Point 2: which path a file says it is of is not asked.
+file: internal/gate/enginemade.go
+old:
+|!d.price && s.Broken != d.broken {
+new:
+|!d.price && s.Broken != s.Broken {
+run: go test ./internal/gate -run '^TestEnginePaths$'
+says: --- FAIL: TestEnginePaths

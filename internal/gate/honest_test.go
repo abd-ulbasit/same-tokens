@@ -35,9 +35,11 @@ func designCommand(model string) []string {
 		"-ub {limit} --metrics --port {port} -c {memory}")
 }
 
-var realQuestions = sync.OnceValue(func() [][]int {
+var realQuestions = sync.OnceValue(func() [][]int { return questionsOf("../../questions/48.json") })
+
+func questionsOf(path string) [][]int {
 	var file struct{ Questions []struct{ Tokens []int } }
-	data, err := os.ReadFile("../../questions/48.json")
+	data, err := os.ReadFile(path)
 	if err := errors.Join(err, json.Unmarshal(data, &file)); err != nil {
 		panic(err)
 	}
@@ -46,7 +48,7 @@ var realQuestions = sync.OnceValue(func() [][]int {
 		all = append(all, q.Tokens)
 	}
 	return all
-})
+}
 
 func sent(q int) []int { return realQuestions()[q-1] }
 

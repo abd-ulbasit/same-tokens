@@ -1,0 +1,8 @@
+# Point 1: a file that names no server is taken.
+file: internal/gate/enginemade.go
+old:
+|if h.Speaks != "engine" {
+new:
+|if h.Speaks == "vllm" {
+run: go test ./internal/gate -run '^TestEngineMade$'
+says: --- FAIL: TestEngineMade
