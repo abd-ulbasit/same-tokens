@@ -29,6 +29,9 @@ type Kind struct {
 	New   func(port int) Client
 	Fresh  bool                 // it uses again what it calculated: a new server for each run
 	Unsaid []string             // what this kind never says. Goes into Head.Unsaid
+	Block  int                  // V1: how many tokens one unit of {memory} holds: 0 for llama.cpp, which counts tokens, 16 for our engine, 32 for vLLM
+	Kept   int                  // V1: blocks the server keeps back for itself: 1 for vLLM, else 0
+	Limit  bool                 // V1: it takes {limit}: llama.cpp alone
 	Steps  func(log io.Reader) (*record.Steps, error) // V1: adds up a log with a line for each step. nil for llama.cpp and our engine
 }
 
@@ -127,7 +130,7 @@ list of the second test, and puts each, alone and in pairs, into files of llama.
 | asked | `Asked` grew by the number of answers, else `other-traffic` |
 | **cached: decided by the sum, not by a counter** | All six counters are 0 before the run (asked, rows, steps, read, written, pushed): the engine is new, or it is `cached`. After `pushed-out`: `Rows` grew by exactly `read + written - answers`. Fewer: `cached`. More: `uncounted`. The second half of a kill is a run of one answer |
 | **the first half of a kill** | the engine dies before it can say its rows, so no sum covers it. Instead, **the mark of the killed engine may stand in its own first half and, whole, in one second half that came before, and nowhere else in the file:** not in a run, an answer, another first half, or a part of a second half. That earlier engine was new, was asked once, and its request is in the file whole. The first 16 tokens of that request with its answer are not those of this question with what arrived. Then there was no block to find. Anything else is `cached`. Traffic that is not in the file is not seen here, as for llama.cpp, and the note under the table says it |
-| too little memory | nobody can say how many rows were found again, so: no two questions of the run, each with its answer behind it, have the same first 16 tokens, else `cached`. Then what is found again is the request's own. `again = rows - (read + written - answers)`, and `again / pushed` must be more than the longest question, as for llama.cpp. What was found again only lowers it |
+| too little memory | nobody can say how many rows were found again, so: no two questions of the run, each with its answer behind it, have the same first 16 tokens, else `cached`. Then what is found again is the request's own. `again = rows - (read + written - answers)`, and `again / pushed` must be more than the longest question, as for llama.cpp. What was found again only lowers it. Without this exception our engine could not do this row at all, because it always looks for blocks it kept |
 | drafts | not said, taken on trust: the engine has none. A right guess would show only as more than one token of a request in a step |
 | together | `written >= 2 * steps` and `steps >= length`. The steps are counted, so no largest step is needed. The table shows `written / steps`, "at least", because a step may only read |
 | `contradiction` | in each answer the first other token stands at or after the first other fingerprint. For a kill the fingerprints that arrived before the cut count too. **It holds for the rounds of the price as well, the fast ones too** |
@@ -160,6 +163,8 @@ sametokens price -server engine -questions questions/48-apart.json -length 64 -m
 
 ## The price
 
+Two speeds of the same program with the same threads and questions, tokens written by all together divided by the time. The README puts it side by side with the others, and says of each what it compares.
+
 | | |
 |---|---|
 | rounds | 16, S safe and F fast: `S F F S`, four times. Neighbours are a pair, so there are eight, and a slow drift hits both. **All with eight questions at once.** With four pairs two equal paths would look different in 1 of 8 runs (2 of 2^4), with eight in 1 of 128 |
@@ -169,7 +174,7 @@ sametokens price -server engine -questions questions/48-apart.json -length 64 -m
 | `too-busy` | the load before round 1 is 2 or more, or before a later round above threads + 2. **It is read before the round's engine starts,** so our own warm-up is not in it. **`threads` is the number behind `-threads` in `Head.Command`;** if it is not there exactly once and in this spelling, the price is refused with `no-settings`. The tool looks at the load before it starts anything, and ends with 2 then. The script waits up to 15 minutes for a load under 2 |
 | `too-noisy` | highest / lowest above 1.2: of the eight ratios, **of the eight speeds of the safe path, or of the eight of the fast one.** A neighbour that starts in round 9 slows both paths alike: the ratios stay perfect, and the speeds that are printed would be of two different machines. One that costs less than that is not seen. Milestone 1 has 1.5, and our two paths may be only a tenth apart ([2.md](2.md)) |
 | `wrong-path` | `Broken` is not "" in S or not "rule 1" in F; a fingerprint of an S round is not that of round 1; no fingerprint of an F round differs from it |
-| together | `written >= 2 * steps`, as in the table. **And the same company in all rounds:** tokens written per step, highest / lowest of the 16 at most 1.2, else `too-noisy`. With fewer requests in a step a token is dearer on either path, and the ratio would be the price of that. The table shows the middle of both paths |
+| together | `written >= 2 * steps`, as in the table. **And the same company in all rounds:** tokens written per step, highest / lowest of the 16 at most 1.2, else `too-noisy`. With fewer requests in a step a token is dearer on either path, and the ratio would be the price of that. The table shows the middle of both paths. In a reviewer's model it is 7.55 to 7.78, however late requests join, so 1.2 leaves room ([probes](../evidence/milestone-5-probes.txt), 7, as he reported) |
 
 **"No difference can be told"** stands there when 1 is not outside the eight ratios. It is a weak test, and how weak depends on the noise. In a reviewer's simulation of two equal paths, among the runs that count, the table wrongly told a difference in 1 of 128 at 2% noise and in 1 of 49 at 5%. One of our own gave 1 of 126 and 1 of 48, and at 5% only 34.9% of the runs counted at all ([probes](../evidence/milestone-5-probes.txt), 7). The limits let through the runs that look calm, and those tell a difference too easily.
 
@@ -208,15 +213,16 @@ vLLM v0.36.0 on a CPU, Linux on amd64. It was tried on two machines of GitHub, a
 ### Starting it
 
 ```
-sametokens run -server vllm -questions questions/48.json -memory 128 -low-memory 29 -also WHEELS -also model.safetensors -o results/vllm/float32.json -- \
+sametokens run -server vllm -questions questions/48.json -cuts 32,64,96 -memory 128 -low-memory 29 -also WHEELS -also model.safetensors -o results/vllm/float32.json -- \
   python -m vllm.entrypoints.cli.main serve MODEL --host 127.0.0.1 --port {port} --served-model-name m --dtype float32 --seed 0 \
-  --no-enable-prefix-caching --enable-logging-iteration-details --max-num-batched-tokens 2048 \
+  --no-enable-prefix-caching --enable-logging-iteration-details --max-num-batched-tokens 2048 --no-async-scheduling \
   --block-size 32 --max-model-len 256 --num-gpu-blocks-override {memory}
 ```
 
 - **Little memory: 29 blocks of 32 tokens.** Chosen by push-outs and lost tokens alone: 27 push-outs in all six runs, 104.2 to 108.3 tokens lost in each, and the longest question has 74. 25 blocks pass too, 21 and fewer do not (trial).
 - **Enough memory: 128 blocks,** 4,096 tokens, as many as llama.cpp gets. Eight requests of at most 202 tokens need 56, and vLLM keeps one back. **128 blocks of 32 were not tried:** the trial used its own size, 128 tokens. If somebody is pushed out there, the rows are refused.
 - **A step may take 2,048 tokens.** Eight requests can never need more than 8 x 202, so every read is done in one piece. The sums below need that. The flag is given although 2,048 is the default, because only then is it in the log.
+- **One step is finished before the next is planned.** The sums need that too: a step planned ahead would be in the log before its token is known, and a push-out could throw it away. On a CPU vLLM [turns planning ahead off](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/platforms/cpu.py#L363) by itself and says nothing. With `--no-async-scheduling` the log says `'async_scheduling': False` in the line `non-default args`, and the judge can ask for it. The trial did not give this flag; the rehearsal does.
 - **Nothing leaves the machine:** `VLLM_NO_USAGE_STATS=1 DO_NOT_TRACK=1 HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 VLLM_HOST_IP=127.0.0.1`, and `--host 127.0.0.1`. Also `VLLM_CPU_KVCACHE_SPACE=1`, without which it can ask for more memory than there is, and `ulimit -c 0`, because a crash can leave gigabytes. The script sets them. The results file does not hold them, so the gate cannot ask for them.
 
 ### What it says (V1)
@@ -231,9 +237,20 @@ sametokens run -server vllm -questions questions/48.json -memory 128 -low-memory
 | `Start` | `process_start_time_seconds`, of the process that answers |
 | `Steps` | the sums over the [lines](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/loggers.py#L193) `Iteration(N): ...` |
 | `Unsaid` | `CachedEach`, `Lost`, `Drafts`, `LargestStep`, `SharedMemory`, `Streams`, in this order |
-| `Settings` | from the line `Initializing a V1 LLM engine (v0.36.0) with config:`. `Build`: `vLLM v0.36.0`. `Info`: `dtype`, `max_seq_len`, `seed`, `enable_prefix_caching` and `speculative_config` as they stand there, and `max_num_batched_tokens` from the line `non-default args`. One of them missing: not complete |
+| `Settings` | from the line `Initializing a V1 LLM engine (v0.36.0) with config:`. `Build`: `vLLM v0.36.0`. `Info`: `dtype`, `max_seq_len`, `seed`, `enable_prefix_caching` and `speculative_config` as they stand there, and `max_num_batched_tokens` and `async_scheduling` from the line `non-default args`. One of them missing: not complete |
 
 **When the log is read.** After the counters, by the same call in `situations`. The trial found both complete 4 to 8 ms after the last answer. If the log has fewer lines than `Calls`, it is read again until it has them or `AnswerLimit` is over, and what is there then goes into the file. The judge decides, not the reader. A last line without its end is not a line yet.
+
+**What `checkStart` in `cmd/sametokens` asks,** before anything starts. Today it knows llama.cpp and our engine by name. V1 lets it ask the kind:
+
+| | llama.cpp | our engine | vLLM |
+|---|---|---|---|
+| places in the command | `{port}`, `{memory}`, `{limit}` | `{port}`, `{memory}`; `{limit}` and `-limit` are refused | as our engine |
+| `-memory` holds the longest question with its answer | in tokens | in blocks of 16 | in blocks of 32, after one is kept back |
+| `-low-memory` | not below `-limit` | no check today | holds one such request too, or the server could never finish it |
+| `-also` | may be missing | may be missing | at least one: the command names no file, only a folder |
+
+Two or more questions, and `-at-once` of 2 or more, are asked of all three. For llama.cpp every sentence stays as it is.
 
 **No processor feature is in the log.** `Head.Features` comes from Linux. It says what the processor has, not what vLLM took. The script writes down beside the table what torch and vLLM answer when asked.
 
@@ -255,6 +272,8 @@ All are growth between the two readings of a run, but the first. `answers` is ho
 
 Tried as a throwaway script on the 48 batches of the trial, from both processors, with 1,939 push-outs: the first four hold in all, the fifth in the 10 without a push-out, and the last two in all with 25, 29 and 33 blocks. With fewer blocks the sixth refuses, as it should. With one of the numbers wrong by 1, all were refused but those with wrong context tokens and too little memory (trial, 2). `lost` is the same number as `Context + Next - (Read + Written - answers)`.
 
+**After a push-out no counter checks the context tokens.** The other numbers of a line are tied to counters, this one only to a limit. So this row rests on the log, and the PRD's words ask for counters. That is why it needs [the owner's yes](#the-owners-yes).
+
 **Taken on trust:** with too little memory, a line with a few wrong context tokens passes, and what the program hides in its lines and its counters alike. A wrong `lost` can only make that row count where it should not. It cannot change how many answers differ.
 
 **The other rules** are those of llama.cpp, with these in place of what `Unsaid` takes away:
@@ -262,23 +281,33 @@ Tried as a throwaway script on the 48 batches of the trial, from both processors
 - **Cache.** The log must say `enable_prefix_caching=False`, else `cached`. This is needed: after a push-out both cache counters are silent, because vLLM books such a request [apart](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/stats.py#L148) and shows it nowhere. With `False` the cache [is not looked into](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/core/kv_cache_manager.py#L344). `Cached` is 0 in the counters too. There is no exception as for our engine.
 - **Drafts.** The log must say `speculative_config=None`, else `drafts`.
 - **Together.** Every step is counted and nobody guesses ahead, so the PRD's words for a server that counts its steps hold: `written >= 2 * Calls` and `Calls >= length`.
-- **`no-settings`:** no `Features`, a word missing in `Info`, or another `max_num_batched_tokens` than 2048.
-- **The first half of a kill.** The log outlives the server. `First.Before` is read before the question is sent, `First.After` after the death. Between them: one read, `Context` exactly the length of the question (less: `cached`, more: `uncounted`), `Next == Lines - 1`, and at least as many lines as tokens arrived, less one, because vLLM hands a token over [before it writes the line](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/engine/async_llm.py#L975). In the trial all three first halves fit, with a line for each of the 64 tokens.
+- **`no-settings`:** no `Features`, a word missing in `Info`, another `max_num_batched_tokens` than 2048, or another `async_scheduling` than `False`.
+- **The first half of a kill.** The log outlives the server. `First.Before` is read before the question is sent, `First.After` after the death. **`First.Before` must be known from the file:** it equals `After.Steps` of the second half that this server answered before, or is all zeros when the file has none with its start mark. Else something was asked in between, or the reading is made up: `log-differs`. In no other place of the file may the mark stand. Between `Before` and `After`: one read, `Context` exactly the length of the question (less: `cached`, more: `uncounted`), `Next == Lines - 1`, and at least as many lines as tokens arrived. That is safe to ask: vLLM puts a token into the queue of its request and [writes the line](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/engine/async_llm.py#L975) before any other task of that process can run, so no token leaves without its line. In the trial all three first halves fit, with a line for each of the 64 tokens.
+
+### The owner's yes
+
+The PRD says that the server's **counters** must show the tokens lost. vLLM's do not, its log does. By the words of today the row is refused. To count it is to accept more than before, and by [CLAUDE.md](../../CLAUDE.md) that is the owner's to decide, however good the evidence is.
+
+**Until then:** "too little memory" of vLLM is refused with `not-said` and these words: `the server's counters do not show how many tokens were lost, only its log does`. All other rules and rows are as written here. Both tables are complete but for that row, go to `docs/evidence/vllm/` as what they are, and say REFUSED there. `gate vllm` stays red, and the milestone is not closed.
+
+**With a yes** two things change, in a pull request of their own: the PRD gets the words of [proposal 7](#proposal-for-the-prd), and in the judge's table of kinds the entry `low` of `vllm` goes from the rule that refuses to the rules for `lost`. Those are built and tested in JV2 already, by a test that puts them into the table itself. **No run is made again:** `Steps` is in both files either way. The same `.json` files are judged again, get a new `.txt` from `sametokens show`, and are copied to `results/vllm/`. The refused `.txt` stays in `docs/evidence/vllm/`, and the README says that the row was refused until the owner's yes. **A table in which this row alone is refused is not made again, neither before the yes nor after it.** The number of that row is not worked out before: no table prints it, and nobody tells the owner what it would be.
 
 ### What the table says
 
-**"Sent together, calculated apart" cannot be made here.** One token a step starts only [with one request at a time](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/scheduler.py#L476). Eight clients then wait in a line outside, with 1.0 request in a step (trial). The PRD wants evidence that the requests were there at the same time. There is none, because they were not. So **no such run is made, no such row is printed,** and a file made that way is refused as `no-settings`, because its log says 1 and not 2048. It is not one of the five situations, so no row of the table is missing. But without it the table shows **that** answers change, not that sharing a step is why. Three lines stand under every table of vLLM, and a test holds them:
+**"Sent together, calculated apart" cannot be made here.** One token a step starts only [with one request at a time](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/scheduler.py#L476). Eight clients then wait in a line outside, with 1.0 request in a step (trial). The PRD wants evidence that the requests were there at the same time. There is none, because they were not. So **no such run is made, no such row is printed,** and a file made that way is refused as `no-settings`, because its log says 1 and not 2048. It is not one of the five situations, so no row of the table is missing. But without it the table shows **that** answers change, not that sharing a step is why. Three lines stand under every table of vLLM, with or without the yes, and a test holds them:
 
 > Only tokens are compared: scores can differ where tokens do not.
 > "Sent together, calculated apart" is not here: with one token a step this server takes one request at a time.
-> Tokens lost are added up from the server's log, a line for each step, and held against its counters.
+> How many tokens a push-out lost is in no counter of this server, only in its log, a line for each step.
 
 ### What is published, and what the gate asks
 
-The PRD: "A table with a refused row is not a result." That stays, for both tables. **There is no list of refusals that are allowed, and no `gate shown`.** Both were in the design because `Lost` was thought to be missing.
+The PRD: "A table with a refused row is not a result." That stays, for both tables. **There is no list of refusals that are allowed, and no `gate shown`.**
 
 - **A table in which every row counts** goes to `results/vllm/`, `float32` or `auto`, as `.json` and `.txt`, whatever it says. The first that counts is the result. It is not made again: not for other numbers, and not for another processor.
-- **A table with a refused row** goes to `docs/evidence/vllm/` with its reason. The cause is found, and the table is made again.
+- **A table with a refused row** goes to `docs/evidence/vllm/` with its reason and **stays there,** also when a later one counts.
+- **It is made again only after a named fault was found and mended:** one of ours, or of the machine. The commit that adds the new table names the fault and the change that mended it. **That it was refused is no reason.** `control-changed` above all: to try until alone happens to repeat itself would be to choose the nicer half. If no fault is found, the refusal is the finding.
+- **The README says how many tables were refused and why,** beside the ones that count.
 
 `gate vllm results/vllm`:
 
@@ -290,13 +319,14 @@ The PRD: "A table with a refused row is not a result." That stays, for both tabl
 
 If one of the two can never count, for example because `auto` does not repeat itself alone on that machine, **the gate stays red.** That is a finding for `docs/evidence/` and the owner. What the milestone then asks for is a change of this page, not something the gate gets round by itself.
 
-**Not seen by any check:** a run that was made and not told about. So the README links the list of all runs of the workflow, not only the two.
+**Not seen by any check:** a run that was made and not told about, and whether a named fault was the real one. So the README links the list of all runs of the workflow, not only the two.
 
 ### Its run (V3)
 
 - **Two jobs in one workflow, one after the other,** by hand, on `ubuntu-24.04`. The second starts whatever the first says. Each takes the processor it gets. Worked out from the trial's times: about 111 minutes for float32 with 144 kills, less for `auto`, so 240 minutes is the limit of each.
 - **Pinned:** the wheels of vLLM, triton and torch and the model by sha256 (trial, 7), all other packages by version and sha256 in a lock file, installed with `--require-hashes`. The trial had the versions, 150 of them, and not the hashes. **An install that way was not tried,** and no processor without instructions for bfloat16. `g++` and `libnuma1` come with the machine, and their versions are written down.
-- **`/dev/shm` gets 3 entries with each kill** that nobody removes, about 430 in a table. The size is not known. vLLM [looks for room](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/distributed/device_communicators/shm_broadcast.py#L245) before it makes one, and does not start without it. So a full `/dev/shm` ends as `stopped` and not as a wrong number, but after an hour of work. **So before the real run: ten kills in a job of their own,** which writes down bytes and entries before and after and keeps no answer. If 144 kills would take more than half of what is free, this page is changed first. While a server runs, nothing is deleted there: its own entries look the same.
+- **A rehearsal first, in a job of its own.** Everything that was not tried is tried there, in both formats: all situations, the three cuts, 128 and 29 blocks of 32, `--no-async-scheduling`, kills with bfloat16, and the install with a sha256 for every package. It takes the last eight questions of `48.json`, which are long enough to push each other out: 24 kills for each format, about 15 minutes of kills at the 37 seconds that one took in the trial. **It keeps codes and sizes only:** for each row `counts` or the code of its refusal, the times, and the bytes and entries of `/dev/shm` before and after. No answers, and no number of changed answers: the script deletes the results file and never prints it. A test of the script gives it a table with planted numbers and looks for them in what is left. What the rehearsal finds may mend a fault, and change nothing else. With eight questions other rows can be refused than with 48. The 29 blocks stay.
+- **`/dev/shm` gets 3 entries with each kill** that nobody removes, about 430 in a table. The size is not known. vLLM [looks for room](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/distributed/device_communicators/shm_broadcast.py#L245) before it makes one, and does not start without it. So a full `/dev/shm` ends as `stopped` and not as a wrong number, but after an hour of work. If by the rehearsal 144 kills would take more than half of what is free, this page is changed first. While a server runs, nothing is deleted there: its own entries look the same.
 - **On a Mac** `make second-server` says that it needs Linux on amd64, and ends with 2. The wheel for a Mac starts, but bfloat16 crashes on the M1 Pro (trial, 8).
 
 **Processes, not a container.** In a container without a first process that collects them, killed children stay as zombies, and the group never looks gone.
@@ -325,11 +355,14 @@ By plant: the judge takes a file without `Speaks` that has fingerprints; the new
 
 | Lie | Must give |
 |---|---|
-| none | every row counts, 0 changed |
+| none, with the rules for `lost` in the table | every row counts, 0 changed |
 | `log-lacks-a-line`, `log-has-a-line-twice`, `log-line-of-another-server` | `log-differs` |
 | `hides-a-read` (a push-out is counted, its second read is not in the log), `pushes-in-secret` (the other way round) | `log-differs` |
 | `reads-more` (a line with 50 more context tokens), nobody pushed out | `uncounted` |
 | the same with too little memory, 5,000 more in all | `uncounted`. **50 more there pass:** see "taken on trust" |
+| `asked-before-the-kill` (one question more between the second half and the next kill), or `First.Before` changed by 1 | `log-differs` |
+| `plans-ahead` (the log does not say `'async_scheduling': False`) | `no-settings` |
+| none, and the owner has not said yes | "too little memory" refused with `not-said`, all other rows count, and the gate fails |
 | `uses-cache` (the first tokens of a question are not read) | `cached`; in the first half of a kill too |
 | `cache-on` (the log says `enable_prefix_caching=True`, and all numbers are 0) | `cached` |
 | `drafts` (`speculative_config` is not `None`) | `drafts` |
@@ -340,9 +373,25 @@ By plant: the judge takes a file without `Speaks` that has fingerprints; the new
 Why so early a cut: the tiny engine can have sent everything before the signal arrives. At 64 of 128 tokens that happened in 78 of 1,200 tries, at 8 of 240 in 1 of 1,200 (probe). **That is rare and not never,** and a test that sometimes fails is a bug. So for the killed row, and only there, the test takes two ends: it counts with the
 right numbers, or it is refused with exactly `killed-too-late`. That a kill counts is held by the fake server, which waits before its last token.
 
+## More ways to pass while being wrong
+
+The main ones are in [5.md](5.md#how-this-could-pass-while-being-wrong). These belong to the same list:
+
+| Way | What catches it |
+|---|---|
+| A fingerprint is missing or malformed, and nobody notices | An engine's file needs one for every token. One missing refuses the row |
+| The engine always sends the same fingerprint | The fast path must differ. Another token with the same scores refuses the row |
+| The "safe" table was made on the fast path, or the other way round | `/state` says which path the sums take. The file and the table say it too, and the gate asks |
+| The fast path is "caught" because something else broke | Alone twice must be the same there too, and every row must count |
+| The fake server and the judge have the same mistake | The tool also runs against the real engine with the tiny model, on every change |
+| One path is slower because fewer requests shared its steps | Tokens per step may differ by a fifth at most, and are shown |
+| Two equal paths look different by chance | In 1 of 126 runs that count at 2% noise, in 1 of 48 at 5%. Said here, not caught |
+| Readers take it for the price of a tuned engine | The words under the number |
+| A number in the README is old or wrong | The reviewer and the fresh clone hold each one against its run. **No program does** |
+
 ## Tasks
 
-The pull requests and their order are in [5.md](5.md#the-tasks). Each task is a commit of its own, so that it can be read alone. At most 4 GitHub jobs run at once: the workflow for our engine has one, the tables and then the price, because two jobs can get two processors and the gate wants one for `safe` and `fast`. If the tables count and the price is refused, a later job makes the price alone, on the processor it gets. The one for vLLM has two, one after the other. Both are started by hand.
+The pull requests and their order are in [5.md](5.md#the-tasks). They are few because the owner asked for it: each costs the shared machines about half an hour. Each task is a commit of its own, so that it can be read alone. At most 4 GitHub jobs run at once: the workflow for our engine has one, the tables and then the price, because two jobs can get two processors and the gate wants one for `safe` and `fast`. If the tables count and the price is refused, a later job makes the price alone, on the processor it gets. The one for vLLM has two, one after the other. Both are started by hand.
 
 | Task | Files | Proof |
 |---|---|---|
@@ -364,9 +413,10 @@ The pull requests and their order are in [5.md](5.md#the-tasks). Each task is a 
 | **J8** Gate | `internal/gate`: a table of designs instead of constants for llama.cpp; `milestone-5` | Each of the 5 points broken once. The gate of milestone 1 as before |
 | **7** Scripts | `scripts/engine-tables.sh` with its test, `Makefile`, `engine-tables.yml` | With an engine played by the test: old files go first, exit codes stay |
 | **8**, **9** Real runs | `results/engine-*`, `docs/evidence/price/` | The gate. One after the other, under the lock |
-| **V1** vLLM | `internal/vllm`; the three new fields in `internal/record`, still refused for everybody; `Kind.Steps` and when it is read, in `internal/situations`; `Features`. Saved replies, `/metrics` and logs of the real server, from the trial and one short run for the replies that it did not keep | Fuzz tests for the replies and for the log. A log cut at every byte: never a wrong sum, only fewer lines. The new fields in files of others: no row counts |
-| **JV2** Its rules | the PRD's sentence first, in a pull request of its own. Then `fakeserver -speaks vllm`; the row `vllm` in the judge's table; its three lines in `internal/table`; `gate vllm` | Each check of the table above just inside and just outside. Mutants. The lies. The numbers of the trial's 48 batches give what the script gave, and with any one of them changed by 1 they are refused, but for `Context` with too little memory. Each of the 5 points of the gate broken once. The frozen verdicts |
-| **V3** Its run | `scripts/vllm-table.sh` with its test, the lock file, a workflow; ten kills for `/dev/shm`; then the two tables | `gate vllm`. A wheel with one changed byte: the script stops |
+| **V1** vLLM | `internal/vllm`; the three new fields in `internal/record`, still refused for everybody; `Kind.Block`, `Kept`, `Limit` and `Steps`; when the log is read, in `internal/situations`; `Features`; **`cmd/sametokens`:** `-server vllm`, and `checkStart` asks the kind, see [above](#what-it-says-v1). Saved replies, `/metrics` and logs of the real server, from the trial and one short run for the replies that it did not keep | Fuzz tests for the replies and for the log. A log cut at every byte: never a wrong sum, only fewer lines. The new fields in files of others: no row counts. `checkStart` for each kind just inside and just outside, and for llama.cpp the old tests unchanged |
+| **JV2** Its rules | `fakeserver -speaks vllm`; the row `vllm` in the judge's table, **with "too little memory" refused**; the rules for `lost` beside it, built and tested; its three lines in `internal/table`; `gate vllm` | Each check of the table above just inside and just outside. Mutants. The lies. The numbers of the trial's 48 batches give what the script gave, and with any one of them changed by 1 they are refused, but for `Context` with too little memory. Each of the 5 points of the gate broken once. The frozen verdicts |
+| **V3** Its run | `scripts/vllm-table.sh` with its test, the lock file, a workflow; the rehearsal; then the two tables | Before the yes: every row counts but one, and `gate vllm` is red. A wheel with one changed byte: the script stops |
+| **JV4** The yes | only after the owner said it: the PRD's sentence, one entry of the judge's table, and the two tables copied | `gate vllm` green on files whose `.json` did not change by a byte |
 | **10**, **11** | `README.md`; `docs/milestones/5.md` after a fresh clone by an agent that knows only the README | The reviewer holds every number against the file or run it links to, and the fresh clone does it again. No script does |
 
 - **J4a and J4b are the ones to read slowly.** The reviewer looks for a file of llama.cpp that is refused today and counts tomorrow, and for a run of our engine with a kept block that counts. J2 has to be merged before.
@@ -376,9 +426,9 @@ The pull requests and their order are in [5.md](5.md#the-tasks). Each task is a 
 
 ## Proposal for the PRD
 
-**1 to 6 are merged** ([pull request 172](https://github.com/abd-ulbasit/same-tokens/pull/172)). **7 is new,** for JV2, in a pull request of its own.
+**1 to 6 are merged** ([pull request 172](https://github.com/abd-ulbasit/same-tokens/pull/172)). **7 is new and waits for the owner's yes.**
 
-For J0. Nothing in it gets weaker. **Reason:** the words "together" and "pushed out" are written for llama.cpp's counters, and a server that counts its steps needs the same idea in its own numbers. The sentence of milestone 1, "A table with a refused row is not a result", stays as it is, and holds for vLLM.
+For J0: 1 to 6 make nothing weaker. **7 does widen what is accepted.** **Reason for 1 to 6:** the words "together" and "pushed out" are written for llama.cpp's counters, and a server that counts its steps needs the same idea in its own numbers. The sentence of milestone 1, "A table with a refused row is not a result", stays as it is, and holds for vLLM.
 
 **1. Words, *Together*,** one sentence more at the end:
 > A server that counts every step itself and never guesses ahead, as our engine does, needs no such estimate: requests per step are at least tokens written / steps, and the limit of two stays.
@@ -417,8 +467,10 @@ Added to rows that are there:
 
 "Does the stop rule apply?" one line more: "Milestone 5: no. Prices are published for GPUs and for one tiny model on a CPU. We found none for this model on a CPU, and no tool that does all five situations."
 
-**7. Words, *Pushed out*,** once more at the end. It says today that the server's *counters* must show the tokens lost per push. vLLM has no such counter, but its log has a line for each step:
+**7. Words, *Pushed out*,** once more at the end. **This widens what the tool accepts.** Today the server's *counters* must show the tokens lost per push. vLLM has no such counter, so by the words of today its row is refused. With these words it would count:
 > vLLM does not count lost tokens either. It logs for each step how many tokens it read and wrote. The tool adds these lines up, refuses the run when they do not fit the server's counters, and the same limit holds.
+
+**What speaks against it:** after a push-out no counter checks the context tokens of a line, and lost tokens are made of just those. The number of push-outs, the reads and the tokens written are checked. So a log that is wrong in this one number could make the row count although nobody had begun an answer. **What speaks for it:** in the trial the checks held in every batch, and a reviewer who worked the sums out again from vLLM's code found that honest lines cannot give too high a number (as he reported).
 
 No other sentence is touched. *Together* holds as it is for a server that counts its steps and does not guess ahead. *Sent together, calculated apart* asks for evidence or a refusal, and we do not make that row. *Nothing from a cache* holds for vLLM without an exception.
 

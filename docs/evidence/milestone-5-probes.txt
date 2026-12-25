@@ -101,3 +101,4 @@ noise 2%: 100.0% of the runs count; a difference told in 1 of 126 of those
 noise 3%: 95.0% of the runs count; a difference told in 1 of 119 of those
 noise 5%: 34.9% of the runs count; a difference told in 1 of 48 of those
 As a reviewer reported from a simulation of his own, raw output not kept here: 1 of 128 at 2%, 1 of 49 at 5%.
+From his model of a round of the price, reported the same way: 7.55 to 7.78 tokens written per step, however late requests join.
