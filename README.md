@@ -66,8 +66,9 @@ beginning of 48 tokens.
 1. Each question alone, one row a step.
 2. Each alone again, up to 7 rows a step, on another number of threads. It must give what run 1 gave.
 3. Together: up to 8 at once, 32 blocks, up to 32 rows a step.
-4. As run 3, on a fast path that is **wrong on purpose**. It takes four rows through one loop and adds in another order,
-   which our first rule forbids. It is there to show that the check can fail.
+4. As run 3, on a fast path that is **wrong on purpose**. It takes four rows through one loop and adds in another order.
+   Our [rule 1](docs/PRD.md#how-it-will-work) forbids that: each sum is done in one order, whatever the group size. Run 4
+   is there to show that the check can fail.
 
 A judge holds runs 3 and 4 against run 1, token by token and fingerprint by fingerprint. It prints `ok` when nothing differs
 and `differ` when something does. **For run 4, `differ` is what we want:** the fast path was caught, and the command has
@@ -80,25 +81,31 @@ The last lines say how it ended:
 - No verdict, the script ends with 2: the judge refused (`refused, comparing ...`, then `could not be judged`), or something
   could not run, and a line that starts with `together:` says what.
 
-**What was found** (to predict it first, fill in [the notebook](docs/NOTEBOOK.md) before you read on or open the
-[files](docs/evidence/together/)):
+**What was found.** To predict it first, fill in [the notebook](docs/NOTEBOOK.md) before you open this or the
+[files](docs/evidence/together/).
+
+<details>
+<summary>Show the result</summary>
 
 | Together, against alone | Safe path | Fast path that breaks rule 1 |
 |---|---|---|
 | Answers with another token | 0 of 32 | 0 of 32 |
 | Fingerprints that differ | **0 of 2,048** | **2,046 of 2,048** |
 
-- **Together as alone.** Not one bit changed, although at least 12 times a request was pushed out in the middle of its answer
-  and 66 blocks were shared.
-- **The fast path is caught, but only by the fingerprints.** Nearly all scores moved a little, and here no token changed. Who
-  compares tokens alone would have called it safe.
+- **Together as alone.** No fingerprint changed, although at least 12 times a request was pushed out in the middle of its
+  answer and 66 blocks were shared.
+- **The fast path is caught, but only by the fingerprints.** At 2,046 of 2,048 tokens at least one score changed, yet no
+  token did, for these questions and this model. Who compares tokens alone would have called it safe.
 
 The four runs, on an M1 Pro and on three GitHub machines with [AMD](docs/evidence/together/github-1.txt) and
-[Intel](docs/evidence/together/github-2.txt) [processors](docs/evidence/together/github-3.txt), all gave this table.
+[Intel](docs/evidence/together/github-2.txt) [processors](docs/evidence/together/github-3.txt), all gave this table, and
+[the same bits](docs/evidence/together/same-bits.txt).
+
+</details>
 
 ### What is not shown yet
 
-That two types of processor always give the same bits. On the machines above they did, but we promise it for one type only.
+That two types of processor always give the same bits. We promise it for one type only.
 That `sametokens` catches the fast path: it needs a server to talk to, so here the engine's own judge does it. Anything
 about temperature above 0 or thousands of positions. More ways to pass while being wrong are listed for
 [one question at a time](docs/milestones/2.md#how-this-could-pass-while-being-wrong) and
@@ -112,15 +119,16 @@ or newer: see [specs/README.md](specs/README.md). `make engine` and `make togeth
 folder, in this order:
 
 ```bash
-make check         # lint and tests, also with a tiny model that is in this repository: 26 minutes on a busy M1 Pro
+PLANTS_AT_ONCE=4 make check  # lint, tests with a tiny model, and mistakes planted on purpose, four at once
 make specs         # check the model of the memory blocks, and that its committed map is current
 make reference     # downloads the model and the library: 2 GB. Answers the 16 questions with the library: 5 minutes
-make engine        # our engine answers them in two ways, and a judge compares: about two minutes
+make engine        # our engine answers them in two ways, and a judge compares: 2 minutes, 10 on a very busy M1 Pro
 make together      # many at once, four runs: 7 minutes on a GitHub machine, 21 on a very busy M1 Pro
 make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. Run nothing else meanwhile
 ```
 
-A command that finds something wrong ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
+`make check` takes [9 to 12 minutes](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml?query=branch%3Amain) on a
+GitHub machine. A command that finds something wrong ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
 `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH` before `make specs`, which also downloads its checker into `~/.quint`.
 
 `ok      verdict runs` means that all 1,024 tokens are those of the library and all 1,024 fingerprints are
@@ -135,17 +143,7 @@ The program is `.cache/engine/bin/engine`. `-piece N` allows at most N rows in o
 `-together N -blocks B`, both or neither, answers up to N questions at once in B shared blocks. `-break-rule-1` takes the
 fast path that is wrong on purpose.
 
-`make engine-speed` empties that folder first. It adds its runs to the ones in
-[docs/evidence/engine-speed/](docs/evidence/engine-speed/), never replaces one, and judges the newest three:
-
-- `fast enough`: every answer in them came at 10 tokens a second or more.
-- `too slow: stop`: an answer was slower although the machine was quiet, with a load under 4 when the run began. One such run decides
-  for good, also an old one.
-- `too busy to say`: an answer was slower, but the machine was busy. Make three more.
-
-If you stop it, the start stays in the list beside the folder: the next call ends with an error that says so, and one more call makes
-the three that count. It asks you to commit the runs: that is for us. To take your own away again:
-`git checkout docs/evidence && git clean -f docs/evidence/engine-speed`.
+How to read and repeat the speed runs: [beside the measurements](docs/evidence/README.md#speed-of-our-own-engine).
 
 ## Measure a server yourself
 
