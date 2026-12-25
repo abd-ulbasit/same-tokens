@@ -76,10 +76,10 @@ expect "subtractions" 1 'arm64: FMSUBS in internal/engine' 'arm64: FNMSUBS in in
   'arm64: FNMADDS in internal/engine'
 
 sample
-package weights 'import "math"
+package report 'import "math"
 
 func F(a, b, c float64) float64 { return math.FMA(a, b, c) }'
-expect "math.FMA" 1 'arm64: FMADDD in internal/weights' 'amd64 v3: VFMADD231SD in internal/weights'
+expect "math.FMA" 1 'arm64: FMADDD in internal/report' 'amd64 v3: VFMADD231SD in internal/report'
 
 # Code of another package that is compiled into one counts as that one's.
 sample

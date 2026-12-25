@@ -1,0 +1,6 @@
+# A field that is not there stays 0 with no error.
+file: internal/wire/wire.go
+old: case !bytes.Equal(data, want):
+new: case !bytes.Equal(data, want) && len(data) > len(want):
+run: go test -run '^TestQuestionRefused$' ./internal/wire
+says: --- FAIL: TestQuestionRefused

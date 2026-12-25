@@ -1,5 +1,0 @@
-file: internal/weights/parts.go
-old: if len(list) == maxList {
-new: if len(list) < 0 {
-run: go test ./internal/weights -run '^TestLongShapeAllocatesLittle$'
-says: --- FAIL: TestLongShapeAllocatesLittle

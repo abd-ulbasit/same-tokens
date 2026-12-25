@@ -103,7 +103,7 @@ func TestReadRunRefusesTheNewFields(t *testing.T) {
 		{"null number in a step", `[2,0,16]`, `[2,null,16]`, "line 16, byte"},
 		{"null step", "[],\n", "null,\n", "line 17, byte 1"},
 		{"empty step left out of its line", "[],\n", "[],", "line 17, byte"},
-		{"too large", `[2,0,16]`, `[2,0,1e30]`, "line 16: json"},
+		{"too large", `[2,0,16]`, `[2,0,1e30]`, "cannot unmarshal number 1e30 into"},
 	})
 	empty := strings.TrimSuffix(string(writtenRun(t, fullRun())), "}\n")
 	for name, c := range map[string]string{"empty steps": `[]`, "null steps": `null`} {

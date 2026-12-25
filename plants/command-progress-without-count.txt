@@ -1,8 +1,0 @@
-# Several at once, and progress does not say how many are done.
-file: cmd/engine/answering.go
-old:
-|	a.done++
-|
-new:
-run: go test ./cmd/engine -run '^TestProgressTogether$'
-says: --- FAIL: TestProgressTogether

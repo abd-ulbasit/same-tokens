@@ -1,0 +1,8 @@
+# Step: only NaN is looked for among the scores.
+file: internal/engine/load.go
+old:
+|x-x != 0
+new:
+|x != x
+run: go test -p 2 ./internal/engine -run '^TestStepRefusesInfiniteScores$'
+says: --- FAIL: TestStepRefusesInfiniteScores

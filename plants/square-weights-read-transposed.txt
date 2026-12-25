@@ -1,12 +1,12 @@
 # A square tensor of a layer is read column by column. Not the token table,
 # which is square in the tiny model and would hide whether the layers are seen.
 file: internal/engine/load.go
-old: *want.into = got.Values
+old: *want.into = values
 new:
-|*want.into = got.Values
+|*want.into = values
 |		if side := want.shape[0]; want.into != &m.tokens && len(want.shape) == 2 && side == want.shape[1] {
-|			turned := make([]float32, len(got.Values))
-|			for i, v := range got.Values {
+|			turned := make([]float32, len(values))
+|			for i, v := range values {
 |				turned[i%side*side+i/side] = v
 |			}
 |			*want.into = turned

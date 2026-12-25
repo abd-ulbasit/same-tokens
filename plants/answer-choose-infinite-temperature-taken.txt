@@ -1,0 +1,8 @@
+# An infinite temperature is taken.
+file: internal/answer/choose.go
+old:
+| || math.IsInf(temperature, 1)
+new:
+|
+run: go test -p 2 ./internal/answer -run '^TestChoosePanics$'
+says: --- FAIL: TestChoosePanics/infinite_temperature

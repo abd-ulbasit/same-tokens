@@ -1,0 +1,6 @@
+# A line that was cut off, whole JSON without its new line, is taken for a token.
+file: internal/listen/listen.go
+old: bytes.CutSuffix(line, []byte("\n")); whole {
+new: bytes.CutSuffix(line, []byte("\n")); whole || len(data) > 0 {
+run: go test -run '^TestTokenRefused$' ./internal/listen
+says: --- FAIL: TestTokenRefused

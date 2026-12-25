@@ -1,0 +1,6 @@
+# Load: a bfloat16 is not put in the top half of the float32.
+file: internal/engine/load.go
+old: ) << 16)
+new: ) << 15)
+run: go test ./internal/engine -run '^TestLayerValues$'
+says: --- FAIL: TestLayerValues

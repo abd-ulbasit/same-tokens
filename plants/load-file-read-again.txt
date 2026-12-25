@@ -1,0 +1,6 @@
+# Load: the file is opened a second time after the check.
+file: internal/engine/load.go
+old: // 8 bytes give the length of the header in JSON, then come the numbers.
+new: file, _ = os.ReadFile(path)
+run: go test ./internal/engine -run '^TestLoadUsesTheBytesItChecked$'
+says: --- FAIL: TestLoadUsesTheBytesItChecked

@@ -1,0 +1,8 @@
+# Spaces behind the object are cut off before the comparison.
+file: internal/wire/wire.go
+old: 	bad := json.Unmarshal(data, value)
+new:
+|	data = bytes.TrimRight(data, " ")
+|	bad := json.Unmarshal(data, value)
+run: go test -run '^TestQuestionRefused$' ./internal/wire
+says: --- FAIL: TestQuestionRefused

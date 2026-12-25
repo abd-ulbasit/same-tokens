@@ -1,0 +1,18 @@
+# The weights are kept in 64 bits.
+file: internal/answer/choose.go
+old:
+|	weights := make([]float32, len(scores))
+|	var total float64
+|	for token, score := range scores {
+|		// Rounded to 32 bits: Exp differs in 64 bits between processors.
+|		weights[token] = float32(math.Exp((float64(score) - float64(scores[best])) / temperature))
+|
+new:
+|	weights := make([]float64, len(scores))
+|	var total float64
+|	for token, score := range scores {
+|		// Rounded to 32 bits: Exp differs in 64 bits between processors.
+|		weights[token] = math.Exp((float64(score) - float64(scores[best])) / temperature)
+|
+run: go test -p 2 ./internal/answer -run '^TestKnownChoices$'
+says: --- FAIL: TestKnownChoices

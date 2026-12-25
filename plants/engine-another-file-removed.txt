@@ -1,0 +1,6 @@
+# The command: after a failed run whatever has the name is removed, also another one's file.
+file: cmd/engine/run.go
+old: !kept && ours()
+new: !kept && ours != nil
+run: go test ./cmd/engine -run '^TestAnotherFileUnderTheNameStays$'
+says: --- FAIL: TestAnotherFileUnderTheNameStays

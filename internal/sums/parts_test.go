@@ -182,7 +182,6 @@ func TestWrongLengths(t *testing.T) {
 		"Normalize out":        func() { Normalize(n(8), n(8), 1, n(16)) },
 		"Rotate row":           func() { Rotate(n(6), n(2), n(2)) },
 		"Rotate sin":           func() { Rotate(n(4), n(2), n(3)) },
-		"Shares of nothing":    func() { Shares(nil) },
 		"Gate":                 func() { Gate(n(8), n(16)) },
 	} {
 		t.Run(name, func(t *testing.T) {

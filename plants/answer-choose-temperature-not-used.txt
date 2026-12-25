@@ -1,0 +1,8 @@
+# Every temperature above 0 chooses like 0.8.
+file: internal/answer/choose.go
+old:
+|float64(scores[best])) / temperature
+new:
+|float64(scores[best])) / 0.8
+run: go test -p 2 ./internal/answer -run '^TestShares$'
+says: --- FAIL: TestShares

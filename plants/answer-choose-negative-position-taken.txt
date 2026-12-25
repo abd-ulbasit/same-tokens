@@ -1,0 +1,8 @@
+# A position below 0 is taken.
+file: internal/answer/choose.go
+old:
+| || position < 0 {
+new:
+| {
+run: go test -p 2 ./internal/answer -run '^TestChoosePanics$'
+says: --- FAIL: TestChoosePanics/negative_position

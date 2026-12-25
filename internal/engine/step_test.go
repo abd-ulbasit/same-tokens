@@ -25,7 +25,7 @@ func readJSON(t *testing.T, path string, into any) {
 
 func tinyModel(t *testing.T) *Model {
 	t.Helper()
-	m, err := Load(tinyFile(t), Tiny)
+	m, err := Load(tinyPath, Tiny)
 	if err != nil {
 		t.Fatal(err)
 	}

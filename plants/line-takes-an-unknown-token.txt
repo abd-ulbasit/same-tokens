@@ -1,6 +1,6 @@
 # A token the model does not know gets into the line and fails everybody.
 file: internal/schedule/line.go
-old: t < 0 || t >= known
-new: t < 0 && t >= known
+old: t < 0 || t >= vocabulary
+new: t < 0 && t >= vocabulary
 run: go test ./internal/schedule -run '^TestRefusedLeavesTheOthers$'
 says: --- FAIL: TestRefusedLeavesTheOthers

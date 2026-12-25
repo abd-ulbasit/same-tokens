@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -96,6 +97,25 @@ func TestStepRefusesScoresThatAreNotFinite(t *testing.T) {
 	row.WantScores = false
 	if _, err := m.Step([]Row{row}, 1); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The calculation above gives NaN. The infinities are put in by hand, where the
+// scores are shown before they are looked at.
+func TestStepRefusesInfiniteScores(t *testing.T) {
+	m := tinyModel(t)
+	for _, bad := range []float64{math.Inf(1), math.Inf(-1)} {
+		row := Row{Token: 1, Blocks: []*memory.Block{Take(pool(32, 16), &memory.Holder{})}, WantScores: true}
+		row.Watch = func(part string, _ int, numbers []float32) {
+			if part == "scores" {
+				numbers[3] = float32(bad)
+			}
+		}
+		scores, err := m.Step([]Row{row}, 1)
+		want := fmt.Sprintf("row 0: score of token 3 is %v", bad)
+		if err == nil || scores != nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("Step gave %v, want an error with %q", err, want)
+		}
 	}
 }
 

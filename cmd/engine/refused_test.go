@@ -3,9 +3,11 @@ package main
 // What is refused, and that nothing is left on disk then.
 
 import (
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,11 +15,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abd-ulbasit/same-tokens/internal/engine"
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 )
 
 // refused runs the command and demands exit code 2, the words in said, nothing
-// on standard output, no progress and no new file.
+// on standard output and no new file.
 func refused(t *testing.T, args []string, out string, said ...string) {
 	t.Helper()
 	code, stdout, stderr := engineRun(t, args...)
@@ -28,9 +31,6 @@ func refused(t *testing.T, args []string, out string, said ...string) {
 		if !strings.Contains(stderr, words) {
 			t.Errorf("%q: errors do not say %q:\n%s", args, words, stderr)
 		}
-	}
-	if strings.Contains(stderr, "tokens read") {
-		t.Errorf("%q: a question was answered:\n%s", args, stderr)
 	}
 	if left, _ := filepath.Glob(out + "*"); len(left) != 0 {
 		t.Errorf("%q: left on disk: %v", args, left)
@@ -69,11 +69,11 @@ func TestRefusedAsks(t *testing.T) {
 		ask  string
 		said string
 	}{
-		{`0, [[1]], []`, "length: 0"},
+		{`0, [[1]], []`, "questions[0] (question 1): length 0, want at least 1 token"},
 		{`24, [], []`, "questions: there is none"},
-		{`24, [[1],[]], []`, "questions[1] (question 2): it is empty"},
-		{`24, [[1],[2,-1]], []`, "questions[1][1] (question 2): token -1"},
-		{`24, [[64]], []`, "questions[0][0] (question 1): token 64"},
+		{`24, [[1],[]], []`, "questions[1] (question 2): a question of 0 tokens"},
+		{`24, [[1],[2,-1]], []`, "questions[1] (question 2): token -1 at position 1"},
+		{`24, [[64]], []`, "questions[0] (question 1): token 64 at position 0"},
 		{`256, [[1]], []`, "questions[0] (question 1): 1 tokens and 256 of the answer"},
 		{`9223372036854775807, [[1]], []`, "questions[0] (question 1)"},
 		{`24, [[1]], [[0,0]]`, "watch[0]: there is no question 0"},
@@ -104,8 +104,13 @@ func TestLargestThatFits(t *testing.T) {
 		Watch: []report.Place{{Question: 1, Position: 254}}})
 	out := filepath.Join(t.TempDir(), "run.json")
 	code, _, stderr := engineRun(t, "-model", tiny+"model.safetensors", "-sizes", "tiny", "-ask", ask, "-out", out)
-	if code != 0 || !strings.Contains(stderr, "255 written") {
+	if code != 0 {
 		t.Fatalf("exit %d:\n%s", code, stderr)
+	}
+	var run report.Run
+	readJSON(t, out, &run)
+	if n := len(run.Answers[0].Tokens); n != 255 {
+		t.Errorf("%d tokens written, want 255", n)
 	}
 }
 
@@ -118,7 +123,7 @@ func TestUnreadableFiles(t *testing.T) {
 	for _, c := range []struct{ model, sizes, ask, out, said string }{
 		{missing, "tiny", ask, out, missing},
 		{garbage, "tiny", ask, out, garbage},
-		{model, "smollm2", ask, out, "tensor model.embed_tokens.weight has shape [64 64]"},
+		{model, "smollm2", ask, out, "want " + engine.SmolLM2.File},
 		{model, "tiny", missing, out, missing},
 		{model, "tiny", garbage, out, "reading the ask file"},
 		{model, "tiny", ask, filepath.Join(missing, "run.json"), "cannot write"},
@@ -140,9 +145,43 @@ func TestOutThatExists(t *testing.T) {
 	}
 }
 
+// Two engines with one -out: one makes the file and the other is refused,
+// whether the first one is still at work or done. The file is whole.
+func TestTwoEnginesWithOneName(t *testing.T) {
+	ask, _, _ := tinyAsk(t)
+	out := filepath.Join(t.TempDir(), "run.json")
+	args := []string{"-model", tiny + "model.safetensors", "-sizes", "tiny", "-ask", ask, "-out", out}
+	var said [2]strings.Builder
+	var commands [2]*exec.Cmd
+	for i := range commands {
+		commands[i] = exec.Command(tool, args...)
+		commands[i].Stderr = &said[i]
+		if err := commands[i].Start(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var codes []int
+	for i, command := range commands {
+		_ = command.Wait() // the code says it
+		codes = append(codes, command.ProcessState.ExitCode())
+		if codes[i] == 2 && !strings.Contains(said[i].String(), "exists already") {
+			t.Errorf("the refused one says:\n%s", said[i].String())
+		}
+	}
+	if slices.Sort(codes); !slices.Equal(codes, []int{0, 2}) {
+		t.Fatalf("exit codes %v, want one 0 and one 2:\n%s%s", codes, said[0].String(), said[1].String())
+	}
+	var run report.Run
+	readJSON(t, out, &run)
+	if len(run.Answers) != 6 {
+		t.Errorf("%d answers", len(run.Answers))
+	}
+}
+
 // brokenModel is the tiny model with the largest bfloat16 in every weight of the
-// last normalize: it loads, and the first scores are not finite.
-func brokenModel(t *testing.T) string {
+// last normalize: it loads, and the first scores are not finite. Sizes names the
+// one file the engine takes, so the sizes given with it name this one.
+func brokenModel(t *testing.T) (string, engine.Sizes) {
 	t.Helper()
 	file, err := os.ReadFile(tiny + "model.safetensors")
 	if err != nil {
@@ -162,15 +201,35 @@ func brokenModel(t *testing.T) string {
 	for at := start + norm.Offsets[0]; at < start+norm.Offsets[1]; at += 2 {
 		binary.LittleEndian.PutUint16(file[at:], 0x7f7f)
 	}
-	return writeFile(t, "broken.safetensors", file)
+	s := engine.Tiny
+	s.File = fmt.Sprintf("%x", sha256.Sum256(file))
+	return writeFile(t, "broken.safetensors", file), s
 }
 
+// The command knows the sizes of two real files only, so this starts below it.
 func TestAQuestionThatFailsLeavesNoRun(t *testing.T) {
 	ask, _, _ := tinyAsk(t)
 	out := filepath.Join(t.TempDir(), "run.json")
-	args := []string{"-model", brokenModel(t), "-sizes", "tiny", "-ask", ask, "-out", out}
-	refused(t, args, out, "answering question 1 of 6", "score of token")
-	refused(t, append(args, "-together", "4", "-blocks", "8"), out, "step 0 with 6 questions in the line", "score of token")
+	model, sizes := brokenModel(t)
+	for _, c := range []struct {
+		together, blocks int
+		said             []string
+	}{
+		{0, 0, []string{"answering question 1 of 6", "score of token"}},
+		{4, 8, []string{"step 0 with 6 questions in the line", "score of token"}},
+	} {
+		o := options{model: model, sizeName: "tiny", sizes: sizes, ask: ask, out: out, threads: 1,
+			together: c.together, blocks: c.blocks, load: func() (float64, error) { return 0, nil }}
+		err := answerAsk(o)
+		for _, said := range c.said {
+			if err == nil || !strings.Contains(err.Error(), said) {
+				t.Errorf("together %d: %v, want %q", c.together, err, said)
+			}
+		}
+		if left, _ := filepath.Glob(out + "*"); len(left) != 0 {
+			t.Errorf("together %d: left on disk: %v", c.together, left)
+		}
+	}
 }
 
 // Four threads on one processor would be recorded as four.

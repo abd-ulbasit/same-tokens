@@ -135,7 +135,8 @@ func TestRandomNumbersComeBackBitForBit(t *testing.T) {
 	var numbers []float32
 	for len(want) < 20000 {
 		bits := random.Uint32()
-		if x := math.Float32frombits(bits); finite(float64(x)) {
+		x := math.Float32frombits(bits)
+		if !math.IsNaN(float64(x)) && !math.IsInf(float64(x), 0) {
 			want, numbers = append(want, bits), append(numbers, x)
 		}
 	}

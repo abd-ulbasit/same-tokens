@@ -1,0 +1,8 @@
+# A small temperature is treated as 0.
+file: internal/answer/choose.go
+old:
+|temperature == 0 {
+new:
+|temperature < 0.001 {
+run: go test -p 2 ./internal/answer -run '^TestLowTemperature$'
+says: --- FAIL: TestLowTemperature

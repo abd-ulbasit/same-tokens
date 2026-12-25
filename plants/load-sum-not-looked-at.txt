@@ -1,0 +1,6 @@
+# Load: a file with another sha256 is taken.
+file: internal/engine/load.go
+old: sum != s.File {
+new: sum != s.File && s.File == "" {
+run: go test ./internal/engine -run '^TestLoadTakesOneFileOnly$'
+says: --- FAIL: TestLoadTakesOneFileOnly

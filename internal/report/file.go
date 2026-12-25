@@ -3,7 +3,6 @@ package report
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -127,31 +126,13 @@ func read(rd io.Reader, file any, again func() ([]byte, error)) error {
 		return err
 	}
 	if err := json.Unmarshal(data, file); err != nil {
-		return atLine(data, err)
+		return err
 	}
 	want, err := again()
 	if err != nil || bytes.Equal(data, want) {
 		return err
 	}
 	return difference(data, want)
-}
-
-// atLine adds the line to an error of encoding/json, which only counts bytes.
-func atLine(data []byte, err error) error {
-	var syntax *json.SyntaxError
-	var wrongType *json.UnmarshalTypeError
-	var offset int64
-	switch {
-	case errors.As(err, &syntax):
-		offset = syntax.Offset
-	case errors.As(err, &wrongType):
-		offset = wrongType.Offset
-	default:
-		return err
-	}
-	// The offset counts the byte that was wrong, which may be an end of line.
-	before := data[:max(offset-1, 0)]
-	return fmt.Errorf("line %d: %w", bytes.Count(before, []byte("\n"))+1, err)
 }
 
 // difference says where two texts part. Lines can be thousands of bytes long, so

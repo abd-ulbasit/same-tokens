@@ -1,0 +1,6 @@
+# The command: a run that could not be written ends as if all went well.
+file: cmd/engine/run.go
+old: return fmt.Errorf("writing %s: %w", o.out, err)
+new: _ = err
+run: go test ./cmd/engine -run '^TestARunThatCannotBeWrittenIsNoRun$'
+says: --- FAIL: TestARunThatCannotBeWrittenIsNoRun

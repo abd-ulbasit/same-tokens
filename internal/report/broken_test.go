@@ -12,7 +12,8 @@ import (
 
 type broken struct{ name, old, new, want string }
 
-// refuses changes one place of a good file and wants an error that says where.
+// refuses changes one place of a good file and wants an error that says what is
+// wrong, and where, if the file is well formed.
 func refuses(t *testing.T, good []byte, read func(string) error, cases []broken) {
 	t.Helper()
 	for _, c := range cases {
@@ -37,16 +38,17 @@ func TestReadRunRefuses(t *testing.T) {
 		{"null number", `"threads":4`, `"threads":null`, "line 2, byte 11"},
 		{"key twice", `"threads":4`, `"threads":3,"threads":4`, "line 2, byte 11"},
 		{"key in another case", `"threads"`, `"Threads"`, "line 2, byte 2"},
-		{"two values", "]}\n", "]}\n{}\n", "line 11: invalid character"},
+		{"two values", "]}\n", "]}\n{}\n", "invalid character '{' after top-level value"},
 		{"space after the end", "]}\n", "]}\n\n", "line 11, byte 1"},
-		{"cut short", "]}\n", "]\n", "line 10: unexpected end"},
+		{"cut short", "]}\n", "]\n", "unexpected end of JSON input"},
 		{"other layout", `"tokens":[9,0]`, `"tokens":[9, 0]`, "line 6, byte 14"},
-		{"not whole", `"threads":4`, `"threads":4.5`, "line 2: json"},
+		{"not whole", `"threads":4`, `"threads":4.5`, "cannot unmarshal number 4.5 into"},
 		{"too large a whole number", `"threads":4`, `"threads":1e30`, "threads"},
-		{"too large for float32", `"largest":2`, `"largest":1e39`, "line 9: json"},
+		{"too large for float32", `"largest":2`, `"largest":1e39`, "cannot unmarshal number 1e39 into"},
 		{"too large for float64", `"load":1.25`, `"load":1e999`, "load"},
 		{"more digits than a float32 has", `[-2,0.5]`, `[-2,0.50000000001]`, "line 9, byte"},
-		{"not a number", `"load":1.25`, `"load":NaN`, "line 4: invalid character"},
+		{"not a number", `"load":1.25`, `"load":NaN`, "invalid character 'N'"},
+		{"without end", `"load":1.25`, `"load":Infinity`, "invalid character 'I'"},
 		{"short fingerprint", print1, print1[1:], `answers[0].fingerprints[0] is "58aadf5f0978ed9"`},
 		{"long fingerprint", print1, print1 + "0", `answers[0].fingerprints[0]`},
 		{"upper case fingerprint", print1, strings.ToUpper(print1), `answers[0].fingerprints[0]`},
@@ -65,9 +67,21 @@ func TestReadAskRefuses(t *testing.T) {
 		{"null question", `[19556]`, `null`, "line 3, byte 1"},
 		{"null token", `[19556]`, `[null]`, "line 3, byte 2"},
 		{"key in another case", `"length"`, `"LENGTH"`, "line 1, byte 3"},
-		{"two values", "]}\n", "]}\n[]", "line 8: invalid character"},
-		{"text for a number", `[19556]`, `["19556"]`, "line 3: json"},
+		{"two values", "]}\n", "]}\n[]", "invalid character '[' after top-level value"},
+		{"text for a number", `[19556]`, `["19556"]`, "cannot unmarshal string into"},
 	})
+}
+
+// An engine that is killed leaves the run file cut off at any byte, or empty.
+func TestACutOffRunIsRefused(t *testing.T) {
+	for _, r := range []Run{fullRun(), togetherRun()} {
+		whole := writtenRun(t, r)
+		for n := range len(whole) {
+			if _, err := ReadRun(bytes.NewReader(whole[:n])); err == nil {
+				t.Errorf("taken when cut off after %d of %d bytes: %q", n, len(whole), whole[:n])
+			}
+		}
+	}
 }
 
 // Nothing of a file that is refused may be used.
@@ -106,22 +120,25 @@ func TestErrorStaysShort(t *testing.T) {
 
 func TestWriteRefuses(t *testing.T) {
 	nan, inf := float32(math.NaN()), float32(math.Inf(-1))
-	for want, spoil := range map[string]func(*Run){
-		"load is NaN":                  func(r *Run) { r.Load = math.NaN() },
-		"answers[1].first is +Inf":     func(r *Run) { r.Answers[1].First = math.Inf(1) },
-		"answers[1].last is -Inf":      func(r *Run) { r.Answers[1].Last = math.Inf(-1) },
-		"values[1].largest is NaN":     func(r *Run) { r.Values[1].Largest = nan },
-		"values[0].numbers[1] is -Inf": func(r *Run) { r.Values[0].Numbers = []float32{0, inf} },
-		`answers[1].fingerprints[0]`:   func(r *Run) { r.Answers[1].Fingerprints = []string{"null"} },
-		`values[0].part is "null"`:     func(r *Run) { r.Values[0].Part = "null" },
-		`sha256 is ""`:                 func(r *Run) { r.SHA256 = "" },
+	for name, c := range map[string]struct {
+		want  string
+		spoil func(*Run)
+	}{
+		"load":        {"unsupported value: NaN", func(r *Run) { r.Load = math.NaN() }},
+		"first":       {"unsupported value: +Inf", func(r *Run) { r.Answers[1].First = math.Inf(1) }},
+		"last":        {"unsupported value: -Inf", func(r *Run) { r.Answers[1].Last = math.Inf(-1) }},
+		"largest":     {"unsupported value: NaN", func(r *Run) { r.Values[1].Largest = nan }},
+		"numbers":     {"unsupported value: -Inf", func(r *Run) { r.Values[0].Numbers = []float32{0, inf} }},
+		"fingerprint": {`answers[1].fingerprints[0]`, func(r *Run) { r.Answers[1].Fingerprints = []string{"null"} }},
+		"part":        {`values[0].part is "null"`, func(r *Run) { r.Values[0].Part = "null" }},
+		"sha256":      {`sha256 is ""`, func(r *Run) { r.SHA256 = "" }},
 	} {
 		r := fullRun()
-		spoil(&r)
+		c.spoil(&r)
 		var b bytes.Buffer
 		err := WriteRun(&b, r)
-		if err == nil || !strings.Contains(err.Error(), want) || b.Len() != 0 {
-			t.Errorf("got %v and %d bytes, want %q and none", err, b.Len(), want)
+		if err == nil || !strings.Contains(err.Error(), c.want) || b.Len() != 0 {
+			t.Errorf("%s: got %v and %d bytes, want %q and none", name, err, b.Len(), c.want)
 		}
 	}
 }

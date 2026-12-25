@@ -1,6 +1,6 @@
-# The command: the name is given by a rename, which replaces a run that is there.
-file: cmd/engine/out.go
-old: os.Link(temp.Name(), path)
-new: os.Rename(temp.Name(), path)
-run: go test ./cmd/engine -run '^TestKeepDoesNotReplace$'
-says: --- FAIL: TestKeepDoesNotReplace
+# The command: the file is made without O_EXCL, so a run that is there is written over.
+file: cmd/engine/run.go
+old: os.O_CREATE|os.O_EXCL
+new: os.O_CREATE
+run: go test ./cmd/engine -run '^TestWhatIsThereStays$'
+says: --- FAIL: TestWhatIsThereStays

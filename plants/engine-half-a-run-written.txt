@@ -1,11 +1,10 @@
 # The command: a question fails and what was answered is written all the same.
 file: cmd/engine/run.go
 old:
-|	if err := answerAll(&r, model, o, ask, progress); err != nil {
-|		return err
+|		if err := answerAll(&r, model, o, ask); err != nil {
+|			return err
 new:
-|	if err := answerAll(&r, model, o, ask, progress); err != nil {
-|		_ = keep(o.out, r)
-|		return err
+|		if err := answerAll(&r, model, o, ask); err != nil {
+|			return report.WriteRun(out, r)
 run: go test ./cmd/engine -run '^TestAQuestionThatFailsLeavesNoRun$'
 says: --- FAIL: TestAQuestionThatFailsLeavesNoRun

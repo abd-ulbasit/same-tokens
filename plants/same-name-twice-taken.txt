@@ -1,5 +1,0 @@
-file: internal/weights/parts.go
-old: if seen[key] {
-new: if seen[key] && false {
-run: go test ./internal/weights -run '^TestRefused$'
-says: --- FAIL: TestRefused

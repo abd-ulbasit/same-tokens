@@ -1,0 +1,6 @@
+# A body of one byte above the limit is read.
+file: internal/wire/wire.go
+old: case len(data) > Limit:
+new: case len(data) > Limit+1:
+run: go test -run '^TestQuestionSize$' ./internal/wire
+says: --- FAIL: TestQuestionSize

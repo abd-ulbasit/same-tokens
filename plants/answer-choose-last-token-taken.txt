@@ -1,0 +1,9 @@
+# With no token the last one is taken.
+file: internal/answer/choose.go
+old:
+|	panic(fmt.Sprintf("answer: choosing: no token above %v of %v", target, total))
+new:
+|	_ = fmt.Sprint
+|	return len(scores) - 1
+run: go test -p 2 ./internal/answer -run '^TestChoosePanics$'
+says: --- FAIL: TestChoosePanics/NaN_score

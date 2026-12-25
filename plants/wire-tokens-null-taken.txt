@@ -1,0 +1,6 @@
+# A question whose tokens are null is taken: it is written again as it came.
+file: internal/wire/wire.go
+old: case q.Tokens == nil:
+new: case q.Tokens == nil && q.Length < 0:
+run: go test -run '^TestQuestionRefused$' ./internal/wire
+says: --- FAIL: TestQuestionRefused

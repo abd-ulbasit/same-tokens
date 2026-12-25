@@ -1,0 +1,6 @@
+# The command: the run file was taken away during the run, and the engine says all went well.
+file: cmd/engine/run.go
+old: if !ours() {
+new: if !ours() && path == "" {
+run: go test ./cmd/engine -run '^TestAnotherFileUnderTheNameStays$'
+says: --- FAIL: TestAnotherFileUnderTheNameStays

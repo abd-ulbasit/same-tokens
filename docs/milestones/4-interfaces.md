@@ -15,14 +15,15 @@ the count. Leaving it out would give room without making anything smaller.
 | | Lines | |
 |---|---|---|
 | Before | 2,959 | `sums` 303, `weights` 355, `memory` 393, `engine` 479, `schedule` 329, `answer` 38, `report` 332, `cmd/engine` 730 |
-| **Cut 1: reading model files we do not know** | -339 | `weights` goes, `engine.Load` grows by 16. It takes the one file whose sha256 `Sizes` names and refuses any other before it reads it. Then no byte of it can be damaged or hostile, and 355 lines that look for that have no work left |
-| **Cut 2: a run file with a temporary name** | -41 | The file is made under its own name before the run, and only if it is not there (`O_EXCL`). It is removed when the run fails. An engine that is killed leaves an empty or half file. See below |
+| **Cut 1: reading model files we do not know** | -325 | `weights` goes (355 lines), `engine` grows by 38 and `cmd/engine` loses 8. It takes the one file whose sha256 `Sizes` names and refuses any other before it reads it. Then no byte of it can be damaged or hostile, and the lines that looked for that have no work left |
+| **Cut 2: a run file with a temporary name** | -16 | The file is made under its own name before the run, and only if it is not there (`O_EXCL`). It is removed when the run fails. An engine that is killed leaves an empty or half file. See below. 41 was expected: the cut saved 19, because the engine looks whether the file is still its own, and 3 lines came back so that a failed write names the file |
 | **Cut 3: the line number in a file that is not JSON** | -19 | `report.atLine`. The same files are refused. The error still says what is wrong and in which file. Where a well-formed file differs is still said to the byte |
-| **Cut 4: the second check of a question** | -4 | `schedule.Fits` is the one place, 9 lines more there and 13 fewer in `cmd/engine` |
-| **Cut 5: the progress lines** | -13 | `cmd/engine` no longer says on the error output which question is done. A run of minutes shows nothing. `TestProgressTogether` and the plant `command-progress-without-count` go with it. The test that the load is read before the first question looks at the progress today and needs another sign |
-| **After wave 1,** made and counted | **2,543** | `sums` 303, `memory` 393, `engine` 495, `schedule` 338, `answer` 38, `report` 313, `cmd/engine` 663 |
+| **Cut 4: the second check of a question** | -2 | `schedule.Fits` is the one place |
+| **Cut 5: the progress lines** | -12 | `cmd/engine` no longer says on the error output which question is done. A run of minutes shows nothing. `TestProgressTogether` and the plant `command-progress-without-count` go with it. The test that the load is read before the first question looks at the clock of the first question |
+| **Cut 6: checks with no work left** | -30 | Found by the review of cuts 2 to 5. `report` no longer looks for numbers that are not finite: JSON cannot hold them. `engine.Load` leaves a missing tensor to the check of its shape. `sums.Shares` leaves an empty row to Go's own panic. `addShare` is written out where it was used |
+| **After wave 1,** made and counted | **2,555** | `sums` 300, `memory` 393, `engine` 510, `schedule` 340, `answer` 38, `report` 293, `cmd/engine` 681 |
 | New | +375 | see the budgets |
-| **All of it, counted in the throwaway version** | **2,918** | **82 lines of room** |
+| **All of it, with the new lines as counted in the throwaway version** | **2,930** | **70 lines of room** |
 
 **Budgets.** What the throwaway version needed, and a tenth more. The reviewer counts. A task that needs more says so in its pull request before it is merged.
 
@@ -31,8 +32,20 @@ the count. Leaving it out would give room without making anything smaller.
 | Counted | 48 | 88 | 12 | 148 | 79 | 375 |
 | **Budget** | **53** | **97** | **13** | **163** | **87** | **413** |
 
-2,543 and 413 are 2,956. **So wave 1 has to end at 2,587 or less, or we stop there.** If the sum of what is merged and the budgets that are left passes 3,000 later, we stop at that task and decide with real numbers.
-The router is no part of the engine and is not counted: 257 lines with `cmd/router`, and it uses `wire`.
+2,555 and 413 are 2,968. **Wave 1 had to end at 2,587 or less, or we would have stopped there.** If the sum of what is merged and the budgets that are left passes 3,000 later, we stop at that task and decide with real numbers.
+
+**As built: `internal/answer` has 58 lines more, 5 over its budget, and `internal/wire` has 103, 6 over.** The rows above are what the throwaway version counted, with one `wire` that also read token lines and states.
+That reading is now `internal/listen`, 59 lines, which is not counted. The rule is the one from before, `go list -deps ./cmd/engine` with `wire` and `serve` always: **the engine's program never reads a token or a state**, it only writes them.
+
+**The number that decides,** with 263 lines of budget left for tasks 4, 6 and 7:
+
+| The engine after tasks 1, 1b and 2 | With `wire` as built | With the readers back in `wire` (147 lines) |
+|---|---|---|
+| 2,613 | **2,979** | 3,023 |
+
+Above 3,000 this design says to stop and decide. So it is the readers that stand outside, and the sixth cut, that keep the sum below it.
+
+The router is no part of the engine and is not counted: 257 lines with `cmd/router`, and it uses `wire` and `listen`.
 
 All cuts come in wave 1, before anything is added. Nothing moved to another package, no comment went, no two statements share a line. **`make check` counts from task J2 on and fails
 above 3,000.** It counts `internal/wire` and `internal/serve` as soon as they are there, also before `cmd/engine` uses them. The limit does not move.
@@ -68,8 +81,8 @@ package wire // what goes over HTTP. No function here opens a connection
 type Question struct {
 	Tokens      []int    `json:"tokens"`
 	Length      int      `json:"length"`      // new tokens wanted
-	Temperature *float64 `json:"temperature"` // 0 or more
-	Seed        *uint64  `json:"seed"`
+	Temperature float64  `json:"temperature"` // 0 or more
+	Seed        uint64   `json:"seed"`
 }
 type Token struct {
 	Position    int    `json:"position"` // from 0, the first token of the question
@@ -88,8 +101,14 @@ type State struct {
 	Steps, Rows, Pushed int               // lower case in JSON
 }
 const Conditions = "Engine-Conditions" // the header with State.Conditions in it
+const Limit = 128 * 1024               // the most that is read of a question or a state
 func ReadQuestion(body io.Reader) (Question, error)
-func ReadToken(line []byte) (Token, error) // error without a new line at its end.
+func Strict(data []byte, value any) error // takes data only when value, written again, gives the same bytes
+
+package listen // reads what an engine says, for the router and the kills. No part of the engine's program
+
+func ReadToken(line []byte) (wire.Token, error) // error without a new line at its end.
+func ReadState(body io.Reader) (wire.State, error)
 
 package serve
 
@@ -149,6 +168,7 @@ Two endpoints. `engine -serve ADDRESS -model FILE -sizes NAME -together N -block
 - **A continued request is an ordinary one.** `tokens` is the question and the answer so far, `length` is what is missing. There is no field for
   "where the question ended". The position of a token is the number of tokens before it, and that is the same in both cases. A field
   that does not exist cannot be wrong.
+- **A question, a token line and a state must stand exactly as `json.Marshal` writes them**, without spaces, so that one comparison refuses a missing, doubled or misspelled field. No pointers are needed: a missing number is written again as 0 and differs.
 - **All four fields are needed**, also a seed at temperature 0. An unknown field, something behind the JSON or a body above 128 KiB is refused.
 - **There is no line that says "end".** An answer is complete when it has its length. A connection that ends before is a broken answer, whatever the reason.
 - **The status and the header come at once,** when the question is in the line, not with the first token. So the router knows that it was taken, and does not count a long wait as "nobody there".
@@ -186,6 +206,7 @@ Python's standard library, and anybody can repeat a single choice by hand. A gen
   in the same order, so it reaches `total` exactly. There is always a token. If not, a score was not a number, and that is a panic. No "take the last one".
 - **Rounded once to 32 bits,** as every other result of Go's `math`: `Exp` gives other 64-bit results on arm64 than on amd64. After rounding we saw no difference: every seventh number from -104 to 0, 160,132,535 of them, gave the same 32 bits on both (amd64 through Rosetta).
   Information only. Nothing is promised across types of processor.
+  The rounding moves a token's share by at most about 1.2e-7 of that share, more only for weights below 2^-126.
 - **One loop, one goroutine.** A small temperature gives weights of 0 and never infinity, because the highest score has weight 1.
 - **Pushed out or carried on:** a token is chosen once, at its position, from scores that rules 1 to 3 keep the same. A request that comes back reads the tokens it has and does
   not choose them again. The random number depends on nothing else.
@@ -431,7 +452,7 @@ One branch and one pull request each. **J** is the judge, never mixed with the c
 | 1 | **J3** Sampled reference | `reference/*.py`, the two `sampled.json` | | `make reference` works them out again. One changed token is named |
 | 1 | **J4** Second model | `specs/rescue.qnt`, `rescue.map`, `check.sh`, `README.md`, `internal/tools/storymap` | | The seven checks. `blocks.map` does not change by a byte |
 | 2 | **2** Choosing | `internal/answer` | 1b | Known answers from Python; chi squared with a fixed seed |
-| 2 | **3** Wire | `internal/wire` | 1b | Fuzz tests: what is taken is written back the same |
+| 2 | **3** Wire | `internal/wire`, `internal/listen` | 1b | Fuzz tests: what is taken is written back the same |
 | 3 | **4** Line | `internal/schedule`, not its random test | 1b, 2 | By hand: one request cut in two at every place |
 | 3 | **5** Router | `internal/rescue`, `cmd/router` | 3 | Each row of the table above, with an engine played by the test |
 | 3 | **J5** Record and judge | `internal/kills`, `internal/verdict/kills.go`, `cmd/verdict`, `scripts/verdicts-affected.sh` | 3, J3 | The tables of rules |

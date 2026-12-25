@@ -1,0 +1,8 @@
+# No scores give token 0 at temperature 0.
+file: internal/answer/choose.go
+old:
+|len(scores) == 0 || 
+new:
+|
+run: go test -p 2 ./internal/answer -run '^TestChoosePanics$'
+says: --- FAIL: TestChoosePanics/no_scores_at_0

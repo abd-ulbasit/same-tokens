@@ -9,6 +9,7 @@ import (
 
 	"github.com/abd-ulbasit/same-tokens/internal/engine"
 	"github.com/abd-ulbasit/same-tokens/internal/report"
+	"github.com/abd-ulbasit/same-tokens/internal/schedule"
 )
 
 // readAsk reads the ask file and refuses what the engine could not answer.
@@ -34,29 +35,15 @@ func readAsk(path string, sizes engine.Sizes) (report.Ask, error) {
 	return ask, nil
 }
 
-// checkQuestions names places as the file has them, counted from 0, and adds the
-// question's number, counted from 1.
+// checkQuestions adds the question's place in the file, counted from 0, and its
+// number, counted from 1.
 func checkQuestions(ask report.Ask, sizes engine.Sizes) error {
-	if ask.Length < 1 {
-		return fmt.Errorf("length: %d, want 1 token or more", ask.Length)
-	}
 	if len(ask.Questions) == 0 {
 		return fmt.Errorf("questions: there is none")
 	}
 	for i, question := range ask.Questions {
-		if len(question) == 0 {
-			return fmt.Errorf("questions[%d] (question %d): it is empty", i, i+1)
-		}
-		for n, token := range question {
-			if token < 0 || token >= sizes.Vocabulary {
-				return fmt.Errorf("questions[%d][%d] (question %d): token %d, the model has 0 to %d",
-					i, n, i+1, token, sizes.Vocabulary-1)
-			}
-		}
-		// Written as a difference: the sum of the two could overflow.
-		if ask.Length > sizes.Positions-len(question) {
-			return fmt.Errorf("questions[%d] (question %d): %d tokens and %d of the answer, the model has %d positions",
-				i, i+1, len(question), ask.Length, sizes.Positions)
+		if err := schedule.Fits(question, ask.Length, sizes.Positions, sizes.Vocabulary); err != nil {
+			return fmt.Errorf("questions[%d] (question %d): %w", i, i+1, err)
 		}
 	}
 	return nil

@@ -1,0 +1,6 @@
+# Load: the text about the file, which the real model has, counts as a tensor.
+file: internal/engine/load.go
+old: delete(found, "__metadata__")
+new: delete(found, "")
+run: go test ./internal/engine -run '^TestLoadRefuses$'
+says: --- FAIL: TestLoadRefuses

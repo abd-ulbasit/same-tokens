@@ -109,29 +109,40 @@ func (l *Line) Add(r Request) error {
 }
 
 func (l *Line) check(r Request) error {
+	// engine.Step would refuse the whole step, with everybody's rows.
+	if err := Fits(r.Question, r.Length, l.model.Positions(), l.model.Vocabulary()); err != nil {
+		return err
+	}
 	switch s := l.settings; {
 	case s.Together < 1 || s.Rows < 0 || s.Threads < 1:
 		return fmt.Errorf("it could never run with %d requests at once, %d rows a step and %d threads",
 			s.Together, s.Rows, s.Threads)
-	case len(r.Question) == 0:
-		return fmt.Errorf("a question of 0 tokens")
-	case r.Length < 1:
-		return fmt.Errorf("length %d, want at least 1 token", r.Length)
-	// Written as a difference: the sum of the two could overflow.
-	case r.Length > l.model.Positions()-len(r.Question):
-		return fmt.Errorf("the model has %d positions", l.model.Positions())
 	case slices.ContainsFunc(l.line, func(other *request) bool { return other.ID == r.ID }):
 		return fmt.Errorf("a request with this ID is in the line already")
-	}
-	// engine.Step would refuse the whole step, with everybody's rows.
-	known := l.model.Vocabulary()
-	if at := slices.IndexFunc(r.Question, func(t int) bool { return t < 0 || t >= known }); at >= 0 {
-		return fmt.Errorf("token %d at position %d: the model knows %d tokens", r.Question[at], at, known)
 	}
 	// The last token of the answer is never read, so it needs no place.
 	if need := l.blocksFor(len(r.Question) + r.Length - 1); need > l.pool.Blocks() {
 		return fmt.Errorf("it needs %d blocks of %d positions, there are %d",
 			need, l.pool.Positions(), l.pool.Blocks())
+	}
+	return nil
+}
+
+// Fits says whether a model of this size could ever answer a question with length
+// new tokens, however much memory there is.
+func Fits(question []int, length, positions, vocabulary int) error {
+	switch {
+	case len(question) == 0:
+		return fmt.Errorf("a question of 0 tokens")
+	case length < 1:
+		return fmt.Errorf("length %d, want at least 1 token", length)
+	// Written as a difference: the sum of the two could overflow.
+	case length > positions-len(question):
+		return fmt.Errorf("%d tokens and %d of the answer, the model has %d positions",
+			len(question), length, positions)
+	}
+	if at := slices.IndexFunc(question, func(t int) bool { return t < 0 || t >= vocabulary }); at >= 0 {
+		return fmt.Errorf("token %d at position %d: the model knows %d tokens", question[at], at, vocabulary)
 	}
 	return nil
 }

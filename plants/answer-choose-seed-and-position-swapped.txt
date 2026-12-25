@@ -1,0 +1,10 @@
+# Position goes into SHA-256 before the seed.
+file: internal/answer/choose.go
+old:
+|	binary.LittleEndian.PutUint64(given[:8], seed)
+|	binary.LittleEndian.PutUint64(given[8:], uint64(position))
+new:
+|	binary.LittleEndian.PutUint64(given[:8], uint64(position))
+|	binary.LittleEndian.PutUint64(given[8:], seed)
+run: go test -p 2 ./internal/answer -run '^TestKnownChoices$'
+says: --- FAIL: TestKnownChoices

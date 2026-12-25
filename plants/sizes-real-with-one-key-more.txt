@@ -1,0 +1,6 @@
+# Sizes: SmolLM2 asks for other shapes than the real header has.
+file: internal/engine/sizes.go
+old: {576, 9, 3, 64,
+new: {576, 9, 4, 64,
+run: go test ./internal/engine -run '^TestSmolLM2AsksForTheRealHeader$'
+says: --- FAIL: TestSmolLM2AsksForTheRealHeader

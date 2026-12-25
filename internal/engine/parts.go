@@ -46,16 +46,11 @@ func (m *Model) lookBack(row Row, n int, queries, summed []float32) {
 		clear(out)
 		for at, share := range shares {
 			_, values := row.at(n, at)
-			addShare(out, share, values[k*head:(k+1)*head])
+			// float32( ) keeps the compiler from joining the two steps.
+			for i, v := range values[k*head : (k+1)*head] {
+				out[i] = float32(share*v) + out[i]
+			}
 		}
-	}
-}
-
-// addShare adds share * values to sum. float32( ) keeps the compiler from joining
-// the two steps.
-func addShare(sum []float32, share float32, values []float32) {
-	for i, v := range values {
-		sum[i] = float32(share*v) + sum[i]
 	}
 }
 
