@@ -24,18 +24,17 @@ import (
 // caller must then end the program: the readers who are waiting learn from the
 // cut connections that their answers are not whole.
 func serveQuestions(o options, errs io.Writer) error {
+	// Before the model: the program's file may be replaced while that loads.
+	file, err := program()
+	if err != nil {
+		return fmt.Errorf("reading the program's own file, for its sha256: %w", err)
+	}
 	model, err := loadModel(o)
 	if err != nil {
 		return err
 	}
-	start, err := startState(o, model)
-	if err != nil {
-		return err
-	}
-	line := schedule.New(model, makePool(o.sizes, o.blocks), schedule.Settings{
-		Together: o.together, Rows: o.piece, Threads: o.threads, BreakRule4: o.breakRule4,
-	})
-	server := serve.New(model, line, start)
+	line := schedule.New(model, makePool(o.sizes, o.blocks), o.settings(o.together))
+	server := serve.New(model, line, startState(o, model, file))
 	// Only now, with the model loaded: whoever can connect gets an answer.
 	port, err := net.Listen("tcp", o.serve)
 	if err != nil {
@@ -43,8 +42,14 @@ func serveQuestions(o options, errs io.Writer) error {
 	}
 	// The one way to learn the port when -serve leaves it to the system.
 	fmt.Fprintf(errs, "engine: listening on %s\n", port.Addr())
+	return answerOn(port, server)
+}
+
+// answerOn answers on port until the HTTP server or the line ends, and says why.
+func answerOn(port net.Listener, server *serve.Server) error {
 	ended := make(chan error, 2)
 	go func() {
+		// No Read- or WriteTimeout: one of 10 s would cut every answer that takes longer.
 		err := (&http.Server{Handler: server.Handler()}).Serve(port)
 		ended <- fmt.Errorf("serving on %s: %w", port.Addr(), err)
 	}()
@@ -52,18 +57,22 @@ func serveQuestions(o options, errs io.Writer) error {
 	return <-ended
 }
 
+// readProgram reads the running program's file: another build may round another
+// way. On Linux /proc/self/exe is that very file, also when it was replaced.
+func readProgram() ([]byte, error) {
+	if runtime.GOOS == "linux" {
+		return os.ReadFile("/proc/self/exe")
+	}
+	path, err := os.Executable()
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(path)
+}
+
 // startState is what /state says from the start on. The conditions are equal on
 // two engines that must give the same bits, and the router compares them.
-func startState(o options, model *engine.Model) (wire.State, error) {
-	// The program's own file: another build may round another way.
-	path, err := os.Executable()
-	var program []byte
-	if err == nil {
-		program, err = os.ReadFile(path)
-	}
-	if err != nil {
-		return wire.State{}, fmt.Errorf("reading the program's own file, for its sha256: %w", err)
-	}
+func startState(o options, model *engine.Model, program []byte) wire.State {
 	sum := sha256.Sum256(program)
 	state := wire.State{
 		// The mark: how the lines of this start are told from those of any other.
@@ -81,5 +90,5 @@ func startState(o options, model *engine.Model) (wire.State, error) {
 	if o.breakRule4 {
 		state.Broken, state.Conditions = "rule 4", state.Conditions+" broken=4"
 	}
-	return state, nil
+	return state
 }

@@ -143,9 +143,9 @@ func (s *Server) join(q wire.Question) (chan schedule.Token, error) {
 }
 
 // send writes the status at once, so that the router knows the question was
-// taken however long it waits, and then a line for each token as it comes. When
-// the reader leaves it just ends: the request stays in the line until its answer
-// has its length, because nothing can be taken out.
+// taken however long it waits, and then a line for each token. A reader that
+// leaves, or only closes its sending side, is cut off: a return would end its
+// answer in order, as if whole. Its request stays: nothing can be taken out.
 func (s *Server) send(w http.ResponseWriter, r *http.Request, q wire.Question, tokens <-chan schedule.Token) {
 	w.Header().Set(wire.Conditions, s.said.Conditions)
 	w.WriteHeader(http.StatusOK)
@@ -155,7 +155,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request, q wire.Question, t
 		select {
 		case t = <-tokens:
 		case <-r.Context().Done():
-			return
+			panic(http.ErrAbortHandler)
 		}
 		s.write(w, wire.Token{Position: len(q.Tokens) + i,
 			Token: t.Token, Fingerprint: t.Fingerprint, Engine: s.said.Engine}, "\n")

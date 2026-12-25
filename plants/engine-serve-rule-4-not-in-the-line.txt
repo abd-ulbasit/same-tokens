@@ -1,6 +1,6 @@
 # The switch does nothing.
-file: cmd/engine/serve.go
-old: BreakRule4: o.breakRule4,
-new: BreakRule4: false,
+file: cmd/engine/answering.go
+old: BreakRule4: o.breakRule4}
+new: BreakRule4: false}
 run: go test ./cmd/engine -run '^TestBrokenVersionsSayWhatTheyBreak$'
 says: --- FAIL: TestBrokenVersionsSayWhatTheyBreak

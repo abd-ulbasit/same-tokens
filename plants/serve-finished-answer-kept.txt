@@ -1,0 +1,6 @@
+# Every answer ever given keeps its channel.
+file: internal/serve/serve.go
+old: delete(s.answers, t.ID)
+new: _ = 0
+run: go test ./internal/serve -run '^TestFinishedAnswersAreForgotten$'
+says: --- FAIL: TestFinishedAnswersAreForgotten

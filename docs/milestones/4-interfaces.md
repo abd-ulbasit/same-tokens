@@ -194,8 +194,9 @@ system does not say it. Who mixes types behind one router is not covered by the 
 **Between the goroutines.** The `Line`, the pool and the counters belong to the goroutine of `Run`. An HTTP goroutine never touches them. It passes a
 note, a function, over one channel, and `Run` runs all waiting notes between two steps: join, or read the state. With nobody in the line `Run` waits
 for a note. Each request has a channel with room for its whole answer, so `Run` never waits for a reader. A reader that takes nothing for 30 seconds is cut off.
+Notes go before steps, so very many who ask for `/state` slow the line down. 128 at once were tried: it never stopped.
 
-**The reader goes away.** The HTTP goroutine ends, and **the request is finished all the same.** Its tokens go into its channel, which nobody reads. That costs work and changes no answer. Nothing in the line can be taken out, so what milestone 3's model says about `stop` stays as it is.
+**The reader goes away.** A reader that closes its sending side counts as gone, and its answer is cut. The HTTP goroutine ends, and **the request is finished all the same.** Its tokens go into its channel, which nobody reads. That costs work and changes no answer. Nothing in the line can be taken out, so what milestone 3's model says about `stop` stays as it is.
 An abandoned request keeps its place among the 64 until its answer has its length. 64 of them with 64 tokens each, at about 20 tokens a second, are 3 to 4 minutes in which a new question gets 503. The router then asks the other engine, and gives up after `Patience` when that one is full too. Longer answers block it longer.
 An engine that the router left while it was alive has such a request as well. We do not mend it.
 

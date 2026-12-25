@@ -120,7 +120,12 @@ func TestNewerValuesReplaceOlder(t *testing.T) {
 	second("key", 0, numbers)
 	second("key", 1, numbers)
 	var got []string
-	for _, line := range v.all() {
+	// No layers: the three lines of a position are all that is wanted.
+	all, err := v.all(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range all {
 		got = append(got, line.Part)
 		want := map[bool][]float32{true: {1}, false: {-2}}[line.Part == "scores"]
 		if line.Question != 2 || line.Position != 5 || !slices.Equal(line.Numbers, want) ||

@@ -1,0 +1,6 @@
+# Served questions never share a step.
+file: cmd/engine/serve.go
+old: o.settings(o.together)
+new: o.settings(1)
+run: go test ./cmd/engine -run '^TestServedTogether$'
+says: --- FAIL: TestServedTogether
