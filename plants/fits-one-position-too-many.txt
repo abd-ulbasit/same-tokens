@@ -1,0 +1,6 @@
+# A question is said to fit whose answer would end one position past the model's last.
+file: internal/schedule/line.go
+old: length > positions-len(question)
+new: length > positions+1-len(question)
+run: go test ./internal/schedule -run '^TestFits$'
+says: --- FAIL: TestFits

@@ -48,6 +48,17 @@ func TestAddRefuses(t *testing.T) {
 	}
 }
 
+// The longest answer that fits, and one token more.
+func TestFits(t *testing.T) {
+	if err := Fits([]int{0, 63}, 254, 256, 64); err != nil {
+		t.Errorf("the longest answer: %v", err)
+	}
+	err := Fits([]int{0, 63}, 255, 256, 64)
+	if err == nil || !strings.Contains(err.Error(), "2 tokens and 255 of the answer, the model has 256 positions") {
+		t.Errorf("one token more: %v", err)
+	}
+}
+
 // A refused request leaves the line, and the answers of those in it, as they
 // were.
 func TestRefusedLeavesTheOthers(t *testing.T) {

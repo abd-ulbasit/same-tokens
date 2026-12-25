@@ -73,11 +73,11 @@ func TestRefusedAsks(t *testing.T) {
 		ask  string
 		said string
 	}{
-		{`0, [[1]], []`, "length: 0"},
+		{`0, [[1]], []`, "questions[0] (question 1): length 0, want at least 1 token"},
 		{`24, [], []`, "questions: there is none"},
-		{`24, [[1],[]], []`, "questions[1] (question 2): it is empty"},
-		{`24, [[1],[2,-1]], []`, "questions[1][1] (question 2): token -1"},
-		{`24, [[64]], []`, "questions[0][0] (question 1): token 64"},
+		{`24, [[1],[]], []`, "questions[1] (question 2): a question of 0 tokens"},
+		{`24, [[1],[2,-1]], []`, "questions[1] (question 2): token -1 at position 1"},
+		{`24, [[64]], []`, "questions[0] (question 1): token 64 at position 0"},
 		{`256, [[1]], []`, "questions[0] (question 1): 1 tokens and 256 of the answer"},
 		{`9223372036854775807, [[1]], []`, "questions[0] (question 1)"},
 		{`24, [[1]], [[0,0]]`, "watch[0]: there is no question 0"},
