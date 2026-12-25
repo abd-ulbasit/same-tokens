@@ -1,0 +1,11 @@
+# Only requests whose tokens somebody takes are counted as waiting.
+file: internal/serve/serve.go
+old: now.Waiting = s.line.Len()
+new:
+|for _, out := range s.answers {
+|		if len(out) == 0 {
+|			now.Waiting++
+|		}
+|	}
+run: go test ./internal/serve -run '^TestAbandonedRequestIsFinished$'
+says: --- FAIL: TestAbandonedRequestIsFinished

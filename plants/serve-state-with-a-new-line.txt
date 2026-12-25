@@ -1,0 +1,6 @@
+# What the router and the kills refuse to read.
+file: internal/serve/serve.go
+old: s.write(w, data)
+new: s.write(w, append(data, '\n'))
+run: go test ./internal/serve -run '^TestStateCountsWhatWasAsked$'
+says: --- FAIL: TestStateCountsWhatWasAsked

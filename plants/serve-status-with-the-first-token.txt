@@ -1,0 +1,9 @@
+# Who waits in a long line would look like nobody there.
+file: internal/serve/serve.go
+old:
+|	s.write(w, nil)
+|
+new:
+|
+run: go test ./internal/serve -run '^TestStatusBeforeTheFirstToken$'
+says: --- FAIL: TestStatusBeforeTheFirstToken

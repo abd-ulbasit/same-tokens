@@ -1,0 +1,6 @@
+# Positions count from the first token of the question (rule 4).
+file: internal/serve/serve.go
+old: Position: len(q.Tokens) + i,
+new: Position: i,
+run: go test ./internal/serve -run '^TestStatusBeforeTheFirstToken$'
+says: --- FAIL: TestStatusBeforeTheFirstToken

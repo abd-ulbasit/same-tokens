@@ -1,0 +1,10 @@
+# An answer that lacks tokens ends as if it were whole.
+file: internal/serve/serve.go
+old:
+|if len(tokens) == 0 {
+|				panic(http.ErrAbortHandler)
+new:
+|if len(tokens) == 0 {
+|				return
+run: go test ./internal/serve -run '^TestStepThatFails$'
+says: --- FAIL: TestStepThatFails

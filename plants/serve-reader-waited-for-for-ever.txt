@@ -1,0 +1,6 @@
+# A reader that takes nothing keeps its handler for ever.
+file: internal/serve/serve.go
+old: time.Now().Add(s.patience)
+new: time.Time{}
+run: go test ./internal/serve -run '^TestReaderThatTakesNothingIsCutOff$'
+says: --- FAIL: TestReaderThatTakesNothingIsCutOff
