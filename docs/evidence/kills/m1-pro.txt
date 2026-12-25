@@ -2,8 +2,9 @@ make kills, 2026-12-25, on this Mac: Apple M1 Pro (arm64), Go 1.26.2. Docker 29.
 processors and 6 GiB, kind v0.33.0, kubectl v1.35.4. The node image is the one pinned in deploy/cluster.yaml. SmolLM2-135M in
 32-bit, 16 questions, 64 tokens each, at temperature 0 and at 0.8 with a seed.
 
-Made on commit 09baa38 of a branch. Its engine, router, kill program, judge and deploy/ are those of "Judge of milestone 4:
-make kills"; one test of the fake server differs.
+Made on commit 09baa38 of a branch. The four programs of this run (engine, router, kills, verdict) and deploy/ are built from
+the same files as in "Judge of milestone 4: make kills". scripts/kills.sh differs there in one thing: how it deletes the cluster
+and the image at the end. Other packages and tests differ too, but none of the four programs uses them.
 
 It started at 11:28:14Z and ended at 12:04:03Z with exit code 0, after 2149 seconds: 1507 for the right version, 312 and 284
 for the two wrong ones, the rest to build and to make and delete the cluster. The Mac was busy with other work (the load is
