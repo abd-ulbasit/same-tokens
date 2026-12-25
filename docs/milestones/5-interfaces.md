@@ -240,7 +240,7 @@ sametokens run -server vllm -questions questions/48.json -cuts 32,64,96 -memory 
 | `Unsaid` | `CachedEach`, `Lost`, `Drafts`, `LargestStep`, `SharedMemory`, `Streams`, in this order |
 | `Settings` | from the line `Initializing a V1 LLM engine (v0.36.0) with config:`. `Build`: `vLLM v0.36.0`. `Info`: `dtype`, `max_seq_len`, `seed`, `enable_prefix_caching` and `speculative_config` as they stand there, and `max_num_batched_tokens` and `async_scheduling` from the line `non-default args`. One of them missing when the server is ready: it is left out, and the judge says `no-settings`, so nothing waits for a line that never comes. The tool asks for every flag of the command above before it starts anything |
 
-**When the log is read.** After the counters, by the same call in `situations`. The trial found both complete 4 to 8 ms after the last answer. If the log has fewer lines than `Calls`, it is read again until it has them or `AnswerLimit` is over, and what is there then goes into the file. The judge decides, not the reader. A last line without its end is not a line yet.
+**When the log is read.** After the counters, by the same call in `situations`. The trial found both complete 4 to 8 ms after the last answer. If the log has fewer lines than `Calls`, it is read again until it has them or `AnswerLimit` is over. What is there then goes into the file, and the run or the kill gets a `Problem` that says so. After one wait to that limit every later reading waits 2 s at most, so that a log without lines cannot cost a day, and says so in the same way. Whether the lines that are there add up is for the judge to decide, not for the reader. A last line without its end is not a line yet.
 
 **What `checkStart` in `cmd/sametokens` asks,** before anything starts. Today it knows llama.cpp and our engine by name. V1 lets it ask the kind:
 
@@ -357,7 +357,8 @@ By plant: the judge takes a file without `Speaks` that has fingerprints; the new
 | Lie | Must give |
 |---|---|
 | none, with the rules for `lost` in the table | every row counts, 0 changed |
-| `log-lacks-a-line`, `log-has-a-line-twice`, `log-line-of-another-server` | `log-differs` |
+| `log-lacks-a-line` | through the tool `stopped`: the reader waits and says so. By file `log-differs` |
+| `log-has-a-line-twice`, `log-line-of-another-server` | `log-differs` |
 | `hides-a-read` (a push-out is counted, its second read is not in the log), `pushes-in-secret` (the other way round) | `log-differs` |
 | `reads-more` (a line with 50 more context tokens), nobody pushed out | `uncounted` |
 | the same with too little memory, 5,000 more in all | `uncounted`. **50 more there pass:** see "taken on trust" |
