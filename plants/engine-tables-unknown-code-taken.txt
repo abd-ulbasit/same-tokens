@@ -1,0 +1,6 @@
+# An unknown code of the tool is taken for a result.
+file: scripts/engine-tables.sh
+old: ((status <= 1)) || stop
+new: ((status != 2)) || stop
+run: scripts/engine-tables-test.sh broken
+says: FAIL    a tool that ends with 3 ends it with 2

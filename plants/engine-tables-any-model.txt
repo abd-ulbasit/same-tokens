@@ -1,0 +1,6 @@
+# A model with another sha256 is taken.
+file: scripts/engine-tables.sh
+old: == "$want" ]]; then
+new: != "" ]]; then
+run: scripts/engine-tables-test.sh start
+says: FAIL    a model with another sha256 is not taken

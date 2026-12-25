@@ -1,0 +1,6 @@
+# A refused table ends with 0.
+file: scripts/engine-tables.sh
+old: exit "$refused"
+new: exit 0
+run: scripts/engine-tables-test.sh refused
+says: FAIL    a refused table ends with 1

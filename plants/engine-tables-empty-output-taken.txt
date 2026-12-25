@@ -1,0 +1,6 @@
+# A show that prints nothing is taken.
+file: scripts/engine-tables.sh
+old:   [[ -s $file ]] || stop
+new:   true || stop
+run: scripts/engine-tables-test.sh broken
+says: FAIL    nor has a show that prints nothing

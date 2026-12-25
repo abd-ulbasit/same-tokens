@@ -1,0 +1,6 @@
+# A signal ends the script and not what it runs.
+file: scripts/engine-tables.sh
+old: for left in $group $(jobs -p); do
+new: for left in; do
+run: scripts/engine-tables-test.sh signals
+says: FAIL    and nothing goes on running

@@ -1,0 +1,6 @@
+# Two copies at once both take the lock.
+file: scripts/engine-tables.sh
+old: (set -C && : >"$lock") 2>&1
+new: (: >>"$lock") 2>&1
+run: scripts/engine-tables-test.sh lock
+says: FAIL    a lock that is a file is refused

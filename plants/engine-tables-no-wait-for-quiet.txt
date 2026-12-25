@@ -1,0 +1,8 @@
+# The price is started right after the build.
+file: scripts/engine-tables.sh
+old:
+|  quiet
+|  made=0
+new:   made=0
+run: scripts/engine-tables-test.sh price
+says: FAIL    a busy machine is waited for

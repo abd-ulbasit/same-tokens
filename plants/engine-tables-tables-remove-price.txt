@@ -1,0 +1,10 @@
+# Making the tables removes the price.
+file: scripts/engine-tables.sh
+old:
+|names=(safe fast)
+|
+new:
+|names=(safe fast price)
+|
+run: scripts/engine-tables-test.sh tables
+says: FAIL    the price of the Mac stays

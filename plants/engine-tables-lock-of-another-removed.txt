@@ -1,0 +1,10 @@
+# A copy that is turned away removes the lock of the other.
+file: scripts/engine-tables.sh
+old:
+|group='' locked=''
+|
+new:
+|group='' locked=.cache/engine.lock
+|
+run: scripts/engine-tables-test.sh lock
+says: FAIL    and starts nothing, and the file stays

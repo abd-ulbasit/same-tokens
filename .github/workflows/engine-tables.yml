@@ -1,0 +1,73 @@
+# make engine-tables and then make engine-price, on GitHub: our engine's two tables and the price of the safe
+# path, with the real model (docs/milestones/5-interfaces.md). The files are uploaded as an artifact, to be put
+# under results/engine-runner by hand, also when something is refused: that is kept under .cache/engine-tables.
+# By hand only: it takes hours.
+#
+# One job, because the gate wants one processor for the safe and the fast table, and two jobs can get two.
+name: engine-tables
+
+on:
+  workflow_dispatch:
+    inputs:
+      price_only:
+        description: Make the price alone. For a run whose tables counted and whose price was refused.
+        type: boolean
+        default: false
+
+# A full run is never cancelled by a later start, which waits.
+concurrency:
+  group: engine-tables
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tables-and-price:
+    runs-on: ubuntu-26.04
+    # The design works out 60 and 37 minutes for the two tables and 46 for the price with its warm-ups, at the
+    # speed of the Mac. This machine may be slower, and the price may wait 15 minutes for a quiet one.
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # There is no go.sum: the module has no dependencies.
+          cache-dependency-path: go.mod
+      # The same path and key as in engine.yml, so that all share the model.
+      - id: model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hf
+          # reference.py names the model commit.
+          key: model-${{ hashFiles('reference/reference.py') }}
+          restore-keys: model-
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.model.outputs.cache-hit != 'true'
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      - if: steps.model.outputs.cache-hit != 'true'
+        run: make reference
+      # Results that are already in git must not be uploaded as this run's.
+      - id: clean
+        run: rm -rf results/engine-runner
+      - run: lscpu
+      - run: make engine-tables
+        if: ${{ !inputs.price_only }}
+      # Also after a refused table: the price is asked for on its own.
+      - run: make engine-price
+        if: ${{ !cancelled() && steps.clean.outcome == 'success' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: engine-tables
+          path: |
+            results/engine-runner
+            .cache/engine-tables
+            !.cache/engine-tables/bin
+          # .cache is a hidden folder.
+          include-hidden-files: true

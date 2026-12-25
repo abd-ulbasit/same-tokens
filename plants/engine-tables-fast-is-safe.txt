@@ -1,0 +1,6 @@
+# The fast table is made on the safe path.
+file: scripts/engine-tables.sh
+old: table fast -cuts 64 -- -break-rule-1
+new: table fast -cuts 64 --
+run: scripts/engine-tables-test.sh tables
+says: FAIL    the commands are the design's, and each table comes from show

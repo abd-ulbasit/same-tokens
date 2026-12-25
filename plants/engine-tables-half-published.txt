@@ -1,0 +1,8 @@
+# A full disk leaves half a result in results.
+file: scripts/engine-tables.sh
+old:
+|    rm -f "${out:?}/${name:?}.json" "${out:?}/${name:?}.txt" || true
+|
+new:
+run: scripts/engine-tables-test.sh broken
+says: FAIL    and leaves neither half in results/

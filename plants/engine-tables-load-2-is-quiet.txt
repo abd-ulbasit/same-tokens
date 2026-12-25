@@ -1,0 +1,6 @@
+# A load of 2 is taken for quiet.
+file: scripts/engine-tables.sh
+old: ^[01](\.|$)
+new: ^[012](\.|$)
+run: scripts/engine-tables-test.sh price
+says: FAIL    a busy machine is waited for

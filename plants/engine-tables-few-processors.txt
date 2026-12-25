@@ -1,0 +1,6 @@
+# A machine with too few processors starts.
+file: scripts/engine-tables.sh
+old: ((processors >= 4))
+new: ((processors >= 1))
+run: scripts/engine-tables-test.sh start
+says: FAIL    a machine with too few processors is told at the start

@@ -1,0 +1,6 @@
+# A load that cannot be read is passed over.
+file: scripts/engine-tables.sh
+old: stop "reading the load failed"
+new: return 0
+run: scripts/engine-tables-test.sh price
+says: FAIL    a load that cannot be read (fail) ends with 2

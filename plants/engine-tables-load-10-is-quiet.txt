@@ -1,0 +1,6 @@
+# A load of 10 is read as one of 1.
+file: scripts/engine-tables.sh
+old: ^[01](\.|$)
+new: ^[01]
+run: scripts/engine-tables-test.sh price
+says: FAIL    a load of 10 is not under 2

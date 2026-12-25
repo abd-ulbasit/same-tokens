@@ -1,0 +1,6 @@
+# The engine gets another command than the design has.
+file: scripts/engine-tables.sh
+old: -blocks '{memory}' -threads 4)
+new: -blocks '{memory}' -threads 8)
+run: scripts/engine-tables-test.sh tables
+says: FAIL    the commands are the design's, and each table comes from show
