@@ -1,0 +1,5 @@
+file: reference/sampled.py
+old: if a["seed"] != b["seed"]:
+new: if False:
+run: python3 reference/reference.py form
+says: BROKEN. The comparison of sampled answers does not say: question 16: committed seed

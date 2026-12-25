@@ -1,0 +1,5 @@
+file: reference/sampled.py
+old: total = running[-1]
+new: total = list(accumulate(reversed(weights)))[-1]
+run: python3 reference/reference.py form
+says: on a border, total added the other way: says random number

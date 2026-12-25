@@ -1,0 +1,5 @@
+file: reference/sampled.py
+old: if len(old["questions"]) != len(new["questions"]):
+new: if False:
+run: python3 reference/reference.py form
+says: ValueError: zip() argument 2 is shorter than argument 1

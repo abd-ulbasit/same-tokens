@@ -1,0 +1,5 @@
+file: reference/sampled.py
+old: (("random", "random number"), ("answer", "token"))
+new: (("random", "random number"),)
+run: python3 reference/reference.py form
+says: BROKEN. The comparison of sampled answers does not say: question 16, step 64: committed token
