@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,6 +44,35 @@ func TestAFailedRunLeavesNoFile(t *testing.T) {
 		if _, err := os.Lstat(out); !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("%s: the file stays: %v", what, err)
 		}
+	}
+}
+
+// JSON cannot hold the load, so this run cannot be written.
+func TestARunThatCannotBeWrittenIsNoRun(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "run.json")
+	o := options{
+		model: tiny + "model.safetensors", sizeName: "tiny", sizes: engine.Tiny, threads: 1,
+		ask: writeAsk(t, report.Ask{Length: 2, Questions: [][]int{{1}}}), out: out,
+		load: func() (float64, error) { return math.NaN(), nil },
+	}
+	err := answerAsk(o)
+	if err == nil || !strings.Contains(err.Error(), "writing "+out+": ") || !strings.Contains(err.Error(), "NaN") {
+		t.Errorf("%v", err)
+	}
+	if _, err := os.Lstat(out); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the file stays: %v", err)
+	}
+}
+
+// The file is closed behind intoNewFile's back, so that its own Close fails.
+func TestAFailedCloseIsNoRun(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "run.json")
+	err := intoNewFile(out, func(w io.Writer) error { return w.(*os.File).Close() })
+	if err == nil || !strings.Contains(err.Error(), "writing "+out+": ") {
+		t.Errorf("%v", err)
+	}
+	if _, err := os.Lstat(out); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the file stays: %v", err)
 	}
 }
 

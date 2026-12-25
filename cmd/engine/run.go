@@ -48,7 +48,10 @@ func answerAsk(o options) error {
 		if err := answerAll(&r, model, o, ask); err != nil {
 			return err
 		}
-		return report.WriteRun(out, r)
+		if err := report.WriteRun(out, r); err != nil {
+			return fmt.Errorf("writing %s: %w", o.out, err)
+		}
+		return nil
 	})
 }
 

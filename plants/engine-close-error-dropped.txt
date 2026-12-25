@@ -1,0 +1,10 @@
+# The command: a file that could not be closed counts as written.
+file: cmd/engine/run.go
+old:
+|	if err := file.Close(); err != nil {
+|		return fmt.Errorf("writing %s: %w", path, err)
+|	}
+new:
+|	_ = file.Close()
+run: go test ./cmd/engine -run '^TestAFailedCloseIsNoRun$'
+says: --- FAIL: TestAFailedCloseIsNoRun
