@@ -89,7 +89,8 @@ answer has 64 tokens and is compared with the same question asked alone, without
 
 Our own engine answers 48 questions in the five situations of the tool, on the safe path and on the fast path that breaks rule 1, and the
 speed of both is measured with eight at once; vLLM answers together too. [The design](milestones/5.md) can be read before, but do not open
-[the evidence](evidence/README.md) or the file for the builders before this is filled in.
+[the evidence](evidence/README.md) or the file for the builders before this is filled in. The list "What exists already" in the
+[PRD](PRD.md) says what others measured: leave it for later too, if you want to guess without it.
 
 | Our engine: situation | Path | Answers I expect to change, out of 48 | Will scores change? | Why |
 |---|---|---|---|---|
