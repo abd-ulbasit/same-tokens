@@ -33,7 +33,8 @@ shift 2
 case "$1 $2" in
 "get nodes") cat nodes 2>/dev/null || echo node/n1 ;;
 "create -f") name=$(sed -n 's/^name=\([^ ]*\) .*/\1/p'); echo "u-10${name#engine-}" ;;
-"get pod") if [ -f words ]; then cat words; else echo "u-10${3#engine-} Failed 137 Error 0"; fi ;;
+"get pod") [ ! -f no-get ] || { echo "the server is away" >&2; exit 1; }
+	if [ -f words ]; then cat words; else echo "u-10${3#engine-} Failed 137 Error 0"; fi ;;
 "delete pod") [ ! -f no-delete ] || { echo "no such luck" >&2; exit 1; } ;;
 logs*) echo "engine: no model there" ;;
 esac
@@ -209,6 +210,7 @@ func TestPodRound(t *testing.T) {
 		number := "10" + strconv.Itoa(victim)
 		kill := -1
 		var inspected []int
+		listed := 0
 		for i, line := range log {
 			switch {
 			case strings.HasPrefix(line, "shell kill"):
@@ -216,6 +218,13 @@ func TestPodRound(t *testing.T) {
 					t.Errorf("the shell got %q", line)
 				}
 				kill = i
+			case strings.Contains(line, "crictl ps"):
+				// Only a running container: a dead one has no process.
+				want := "docker exec n1 crictl ps --quiet --state Running --label io.kubernetes.pod.uid=u-10" +
+					strconv.Itoa(listed)
+				if listed++; line != want {
+					t.Errorf("the node got %q, want %q", line, want)
+				}
 			case strings.Contains(line, "crictl inspect"):
 				inspected = append(inspected, i)
 			case strings.HasPrefix(line, "kubectl") && !strings.HasPrefix(line, kubeconfig):
@@ -379,6 +388,37 @@ func TestTheKubeletsWords(t *testing.T) {
 	}
 }
 
+// Without an answer of kubectl there are no words to write down.
+func TestKubectlFailsAfterTheKill(t *testing.T) {
+	p := aPlayedCluster(t, 0)
+	r := p.podRig(t)
+	p.put(t, "no-get", "")
+	var k kills.Kill
+	err := r.engines[0].ended(t.Context(), &k)
+	if err == nil || !strings.Contains(err.Error(), "asking how the Pod engine-0 ended") ||
+		!strings.Contains(err.Error(), "the server is away") || k.Pod != "" {
+		t.Errorf("%q, %v", k.Pod, err)
+	}
+}
+
+// With Pods both answers of the victim are watched up to the cut, and no other:
+// a kill that waits for one line of the second would come too early.
+func TestWhatIsWatched(t *testing.T) {
+	for victim := range 2 {
+		var r rig
+		_, at, _ := r.watch(plan{victim: victim, cut: 30})
+		for i, a := range at {
+			want := 0
+			if i%2 == victim {
+				want = 30
+			}
+			if a.lines != want {
+				t.Errorf("victim %d: answer %d is watched at %d lines, want %d", victim, i+1, a.lines, want)
+			}
+		}
+	}
+}
+
 func TestAKillThatHitsNothing(t *testing.T) {
 	p := aPlayedCluster(t, 0)
 	r := p.podRig(t)
@@ -454,7 +494,8 @@ func TestTheTemplateOfDeploy(t *testing.T) {
 		name := "engine-" + strconv.Itoa(slot)
 		for _, want := range []string{
 			`metadata: {name: "` + name + `", labels: {app: "` + name + `"}}`, `-model, "/model/abc"`, `-sizes, "smollm2"`,
-			`-threads, "2", "-break-rule-4"]`, "restartPolicy: Never", "imagePullPolicy: Never",
+			// Eight at once, so that all four questions of a round are calculated together.
+			`-together, "8", -blocks, "64", -threads, "2", "-break-rule-4"]`, "restartPolicy: Never", "imagePullPolicy: Never",
 		} {
 			if !strings.Contains(got, want) {
 				t.Errorf("%s: no %q", name, want)
@@ -465,6 +506,20 @@ func TestTheTemplateOfDeploy(t *testing.T) {
 				t.Errorf("%s: %s is not filled in", name, place)
 			}
 		}
+	}
+}
+
+// Nobody outside of this machine may reach an engine or the router. A port
+// without an address would listen on all of them.
+func TestThePortsAreOfThisMachineOnly(t *testing.T) {
+	text, err := os.ReadFile("../../deploy/cluster.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ports := strings.Count(string(text), "containerPort:")
+	local := strings.Count(string(text), "listenAddress: 127.0.0.1}")
+	if ports != 3 || local != ports || strings.Count(string(text), "listenAddress:") != ports {
+		t.Errorf("%d ports, %d of them on 127.0.0.1", ports, local)
 	}
 }
 
