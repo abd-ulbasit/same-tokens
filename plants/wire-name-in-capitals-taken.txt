@@ -1,0 +1,6 @@
+# A field name is taken without regard to upper and lower case, as encoding/json does it.
+file: internal/wire/wire.go
+old: case !bytes.Equal(data, want):
+new: case !bytes.EqualFold(data, want):
+run: go test -run '^TestQuestionRefused$' ./internal/wire
+says: --- FAIL: TestQuestionRefused

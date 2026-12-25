@@ -1,0 +1,6 @@
+# A line with two new lines at its end is taken.
+file: internal/listen/listen.go
+old: data, whole := bytes.CutSuffix(line, []byte("\n")); whole {
+new: data, whole := bytes.TrimRight(line, "\n"), bytes.HasSuffix(line, []byte("\n")); whole {
+run: go test -run '^TestTokenRefused$' ./internal/listen
+says: --- FAIL: TestTokenRefused

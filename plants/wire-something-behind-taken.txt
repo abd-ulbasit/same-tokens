@@ -1,0 +1,15 @@
+# What is behind the object is not looked at.
+file: internal/wire/wire.go
+old:
+|	bad := json.Unmarshal(data, value)
+|	want, err := json.Marshal(value)
+|	switch {
+new:
+|	bad := json.NewDecoder(bytes.NewReader(data)).Decode(value)
+|	want, err := json.Marshal(value)
+|	if bytes.HasPrefix(data, want) {
+|		data = want
+|	}
+|	switch {
+run: go test -run '^TestQuestionRefused$' ./internal/wire
+says: --- FAIL: TestQuestionRefused

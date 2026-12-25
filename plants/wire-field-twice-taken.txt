@@ -1,0 +1,6 @@
+# Of a field given twice the last one counts.
+file: internal/wire/wire.go
+old: case !bytes.Equal(data, want):
+new: case !bytes.Equal(data, want) && len(data) < len(want):
+run: go test -run '^TestQuestionRefused$' ./internal/wire
+says: --- FAIL: TestQuestionRefused

@@ -33,7 +33,19 @@ the count. Leaving it out would give room without making anything smaller.
 | **Budget** | **53** | **97** | **13** | **163** | **87** | **413** |
 
 2,555 and 413 are 2,968. **Wave 1 had to end at 2,587 or less, or we would have stopped there.** If the sum of what is merged and the budgets that are left passes 3,000 later, we stop at that task and decide with real numbers.
-The router is no part of the engine and is not counted: 257 lines with `cmd/router`, and it uses `wire`.
+
+**As built: `internal/answer` has 58 lines more, 5 over its budget, and `internal/wire` has 103, 6 over.** The rows above are what the throwaway version counted, with one `wire` that also read token lines and states.
+That reading is now `internal/listen`, 59 lines, which is not counted. The rule is the one from before, `go list -deps ./cmd/engine` with `wire` and `serve` always: **the engine's program never reads a token or a state**, it only writes them.
+
+**The number that decides,** with 263 lines of budget left for tasks 4, 6 and 7:
+
+| The engine after tasks 1, 1b and 2 | With `wire` as built | With the readers back in `wire` (147 lines) |
+|---|---|---|
+| 2,613 | **2,979** | 3,023 |
+
+Above 3,000 this design says to stop and decide. So it is the readers that stand outside, and the sixth cut, that keep the sum below it.
+
+The router is no part of the engine and is not counted: 257 lines with `cmd/router`, and it uses `wire` and `listen`.
 
 All cuts come in wave 1, before anything is added. Nothing moved to another package, no comment went, no two statements share a line. **`make check` counts from task J2 on and fails
 above 3,000.** It counts `internal/wire` and `internal/serve` as soon as they are there, also before `cmd/engine` uses them. The limit does not move.
@@ -69,8 +81,8 @@ package wire // what goes over HTTP. No function here opens a connection
 type Question struct {
 	Tokens      []int    `json:"tokens"`
 	Length      int      `json:"length"`      // new tokens wanted
-	Temperature *float64 `json:"temperature"` // 0 or more
-	Seed        *uint64  `json:"seed"`
+	Temperature float64  `json:"temperature"` // 0 or more
+	Seed        uint64   `json:"seed"`
 }
 type Token struct {
 	Position    int    `json:"position"` // from 0, the first token of the question
@@ -89,8 +101,14 @@ type State struct {
 	Steps, Rows, Pushed int               // lower case in JSON
 }
 const Conditions = "Engine-Conditions" // the header with State.Conditions in it
+const Limit = 128 * 1024               // the most that is read of a question or a state
 func ReadQuestion(body io.Reader) (Question, error)
-func ReadToken(line []byte) (Token, error) // error without a new line at its end.
+func Strict(data []byte, value any) error // takes data only when value, written again, gives the same bytes
+
+package listen // reads what an engine says, for the router and the kills. No part of the engine's program
+
+func ReadToken(line []byte) (wire.Token, error) // error without a new line at its end.
+func ReadState(body io.Reader) (wire.State, error)
 
 package serve
 
@@ -150,6 +168,7 @@ Two endpoints. `engine -serve ADDRESS -model FILE -sizes NAME -together N -block
 - **A continued request is an ordinary one.** `tokens` is the question and the answer so far, `length` is what is missing. There is no field for
   "where the question ended". The position of a token is the number of tokens before it, and that is the same in both cases. A field
   that does not exist cannot be wrong.
+- **A question, a token line and a state must stand exactly as `json.Marshal` writes them**, without spaces, so that one comparison refuses a missing, doubled or misspelled field. No pointers are needed: a missing number is written again as 0 and differs.
 - **All four fields are needed**, also a seed at temperature 0. An unknown field, something behind the JSON or a body above 128 KiB is refused.
 - **There is no line that says "end".** An answer is complete when it has its length. A connection that ends before is a broken answer, whatever the reason.
 - **The status and the header come at once,** when the question is in the line, not with the first token. So the router knows that it was taken, and does not count a long wait as "nobody there".
@@ -433,7 +452,7 @@ One branch and one pull request each. **J** is the judge, never mixed with the c
 | 1 | **J3** Sampled reference | `reference/*.py`, the two `sampled.json` | | `make reference` works them out again. One changed token is named |
 | 1 | **J4** Second model | `specs/rescue.qnt`, `rescue.map`, `check.sh`, `README.md`, `internal/tools/storymap` | | The seven checks. `blocks.map` does not change by a byte |
 | 2 | **2** Choosing | `internal/answer` | 1b | Known answers from Python; chi squared with a fixed seed |
-| 2 | **3** Wire | `internal/wire` | 1b | Fuzz tests: what is taken is written back the same |
+| 2 | **3** Wire | `internal/wire`, `internal/listen` | 1b | Fuzz tests: what is taken is written back the same |
 | 3 | **4** Line | `internal/schedule`, not its random test | 1b, 2 | By hand: one request cut in two at every place |
 | 3 | **5** Router | `internal/rescue`, `cmd/router` | 3 | Each row of the table above, with an engine played by the test |
 | 3 | **J5** Record and judge | `internal/kills`, `internal/verdict/kills.go`, `cmd/verdict`, `scripts/verdicts-affected.sh` | 3, J3 | The tables of rules |
