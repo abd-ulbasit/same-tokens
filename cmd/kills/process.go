@@ -4,9 +4,9 @@
 // If it were wrong, another process could die than the record says, the state
 // could be read too early or too late, or an engine could live on.
 //
-// Each process gets a group of its own. A kill is aimed at the one process, so
-// that the record says what happened to it. stop ends the whole group, so that
-// nothing it started is left.
+// The processes get no group of their own, on purpose: whoever ends the group of
+// this program or of its tests (Ctrl-C, a time limit) ends the engines too, also
+// with signal 9, after which nothing here could stop them.
 
 package main
 
@@ -36,8 +36,8 @@ const (
 	blocks   = "64"
 )
 
-// deadWithin is how long a killed engine may take to refuse a connection. A dead one
-// does so at once.
+// deadWithin is how long the address of a killed engine is waited on. A dead one
+// refuses a connection at once.
 const deadWithin = 5 * time.Second
 
 // pause is between two looks at something that says nothing on its own.
@@ -85,7 +85,6 @@ func startProcess(file string, args ...string) (*process, error) {
 	p := &process{command: exec.Command(file, args...), said: &output{first: make(chan string, 1)},
 		exited: make(chan struct{})}
 	p.command.Stderr = p.said
-	p.command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	// What it leaves running behind it must not keep this waiting.
 	p.command.WaitDelay = time.Second
 	if err := p.command.Start(); err != nil {
@@ -115,31 +114,30 @@ func (p *process) kill(ctx context.Context) (int, error) {
 	return int(status.Signal()), nil
 }
 
-// silent asks a killed engine for its state once. An answer means that the
-// process that was killed is not the one that serves, and then no record may say
-// that the engine was killed.
-func silent(ctx context.Context, address string) error {
+// silent asks at the address of a killed engine for a state, once. The mark of
+// that engine means that it lives: the process that was killed is not the one
+// that serves, and no record may say that the engine was killed. Another mark is
+// another program on the port, and no answer is what a dead engine gives.
+func silent(ctx context.Context, address, mark string) error {
 	short, cancel := context.WithTimeout(ctx, deadWithin)
 	defer cancel()
-	_, _, err := get(short, "http://"+address+"/state")
+	state, err := readState(short, address)
 	switch {
 	case ctx.Err() != nil:
 		return fmt.Errorf("asking the killed engine at %s: %w", address, ctx.Err())
-	case err == nil || errors.Is(err, context.DeadlineExceeded):
-		return fmt.Errorf("the engine at %s is still there after its process was killed: "+
-			"something other than the killed process is the engine", address)
+	case err == nil && state.Engine == mark:
+		return fmt.Errorf("the engine at %s still answers after its process was killed: something other than "+
+			"that process is the engine; it is still running and has to be ended by hand", address)
 	}
 	return nil
 }
 
-// stop ends the process, if there is one, and all of its group, and waits until
-// the process is gone.
+// stop ends the process, if there is one, and waits until it is gone.
 func (p *process) stop() {
 	if p == nil {
 		return
 	}
-	// An error means that nothing of the group is left.
-	_ = syscall.Kill(-p.command.Process.Pid, syscall.SIGKILL)
+	_ = p.command.Process.Kill() // it may be gone already
 	<-p.exited
 }
 
@@ -241,7 +239,6 @@ func startRouter(ctx context.Context, file string, engines [2]string) (*process,
 		}
 		select {
 		case <-p.exited:
-			p.stop() // what it started may live on
 			return nil, fmt.Errorf("waiting for the router to listen on %s: it ended, %v, and said %q",
 				address, p.command.ProcessState, p.said)
 		case <-ctx.Done():

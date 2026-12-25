@@ -31,6 +31,7 @@ type playedEngine struct {
 	died            <-chan struct{} // closed when its process is gone
 	holdUntil       <-chan struct{} // its lines wait for this, when there is one
 	seen            *seen
+	heir            string // the mark that answers on its port when it is dead, "" for none
 }
 
 // seen is what reached the played engines, in order.
@@ -58,7 +59,12 @@ func (p *playedEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/state" {
 		if p.dead() {
 			p.seen.add(p.mark + " state, dead")
-			panic(http.ErrAbortHandler) // a dead engine says nothing
+			if p.heir == "" {
+				panic(http.ErrAbortHandler) // a dead engine says nothing
+			}
+			text, _ := json.Marshal(wire.State{Engine: p.heir})
+			w.Write(text)
+			return
 		}
 		p.seen.add(p.mark + " state")
 		text, _ := json.Marshal(wire.State{Engine: p.mark, Conditions: "c",
@@ -103,7 +109,8 @@ func (p *playedEngine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // playedRig is a rig with played engines. Each has a process of its own to kill,
 // which only sleeps. asked counts what reached each holdback's /state.
-func playedRig(t *testing.T, victim int, short bool) (r *rig, asked *[2]atomic.Int64, log *seen) {
+// heir is the mark that answers on the port of an engine that died.
+func playedRig(t *testing.T, victim int, short bool, heir string) (r *rig, asked *[2]atomic.Int64, log *seen) {
 	t.Helper()
 	question := verdict.KillsQuestion{Prompt: []int{1, 2}, Seed: 3}
 	r = &rig{want: verdict.KillsReference{Length: 60, Questions: []verdict.KillsQuestion{question, question}}}
@@ -111,7 +118,7 @@ func playedRig(t *testing.T, victim int, short bool) (r *rig, asked *[2]atomic.I
 	var both [2]*playedEngine
 	for slot := range r.engines {
 		played := &playedEngine{mark: []string{"A", "B"}[slot], slow: slot == victim, short: short,
-			stateAsked: make(chan struct{}), seen: log}
+			stateAsked: make(chan struct{}), seen: log, heir: heir}
 		both[slot] = played
 		engine := httptest.NewServer(played)
 		process, err := startProcess("sleep", "600")

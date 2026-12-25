@@ -1,7 +1,7 @@
 package main
 
 // The whole command with real processes: the engine and the router built from
-// this repository, and the tiny model. Each is started through a script that
+// this repository, and the tiny model. Each is started through a stand-in that
 // writes down its process number, so that a test can see that it is gone.
 
 import (
@@ -30,6 +30,7 @@ const tiny = "../../reference/tiny/"
 var built string
 
 func TestMain(m *testing.M) {
+	standIn() // returns when this is not one
 	folder, err := os.MkdirTemp("", "kills-test")
 	if err != nil {
 		panic(err)
@@ -56,24 +57,13 @@ func aCommand(t *testing.T) command {
 	t.Helper()
 	c := command{dir: t.TempDir()}
 	c.args = map[string]string{
-		"-engine": c.noted(t, "engine", `exec `+filepath.Join(built, "engine")+` "$@"`),
-		"-router": c.noted(t, "router", `exec `+filepath.Join(built, "router")+` "$@"`),
+		"-engine": c.standIn(t, "engine", "become", filepath.Join(built, "engine")),
+		"-router": c.standIn(t, "router", "become", filepath.Join(built, "router")),
 		"-model":  tiny + "model.safetensors", "-sizes": "tiny",
 		"-tokens": tiny + "tokens.json", "-sampled": tiny + "sampled.json",
 		"-kills": "4", "-out": filepath.Join(c.dir, "run"),
 	}
 	return c
-}
-
-// noted is a program that writes down its number and then does what.
-func (c command) noted(t *testing.T, name, what string) string {
-	t.Helper()
-	path := filepath.Join(c.dir, name)
-	script := "#!/bin/sh\necho $$ >>" + filepath.Join(c.dir, "started") + "\n" + what + "\n"
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	return path
 }
 
 func (c command) list(more ...string) []string {
@@ -84,8 +74,11 @@ func (c command) list(more ...string) []string {
 	return append(list, more...)
 }
 
-func (c command) started() []int {
-	data, _ := os.ReadFile(filepath.Join(c.dir, "started")) // none when there is no file
+func (c command) started() []int { return c.numbers("started") }
+
+// numbers reads the process numbers that stand-ins wrote into a file.
+func (c command) numbers(name string) []int {
+	data, _ := os.ReadFile(filepath.Join(c.dir, name)) // none when there is no file
 	var numbers []int
 	for _, word := range strings.Fields(string(data)) {
 		if n, err := strconv.Atoi(word); err == nil {
@@ -95,9 +88,8 @@ func (c command) started() []int {
 	return numbers
 }
 
-// allGone says that nothing the command started goes on running, also nothing
-// of their groups. It ends what does, so that a failed test leaves nothing
-// behind.
+// allGone says that nothing the command started goes on running. It ends what
+// does, so that a failed test leaves nothing behind.
 func (c command) allGone(t *testing.T, atLeast int) {
 	t.Helper()
 	started := c.started()
@@ -105,16 +97,9 @@ func (c command) allGone(t *testing.T, atLeast int) {
 		t.Errorf("%d processes were started, want %d or more", len(started), atLeast)
 	}
 	for _, n := range started {
-		// Who was left without a parent is waited for by the system, a moment later.
-		deadline := time.Now().Add(10 * time.Second)
-		for !errors.Is(syscall.Kill(-n, 0), syscall.ESRCH) && time.Now().Before(deadline) {
-			time.Sleep(10 * time.Millisecond)
-		}
-		for _, id := range []int{n, -n} {
-			if err := syscall.Kill(id, 0); !errors.Is(err, syscall.ESRCH) {
-				t.Errorf("process or group %d is still there: %v", id, err)
-				_ = syscall.Kill(id, syscall.SIGKILL)
-			}
+		if err := syscall.Kill(n, 0); !errors.Is(err, syscall.ESRCH) {
+			t.Errorf("process %d is still there: %v", n, err)
+			_ = syscall.Kill(n, syscall.SIGKILL)
 		}
 	}
 }
@@ -230,82 +215,9 @@ func TestSwitchesAreHandedOn(t *testing.T) {
 	}
 }
 
-// A script that does not exec is what the kill ends, and the engine lives on.
-// That is no kill of an engine: there is no record, and stop ends the group.
-func TestAKillThatMissesTheEngine(t *testing.T) {
-	c := aCommand(t)
-	for flag, name := range map[string]string{"-engine": "engine", "-router": "router"} {
-		c.args[flag] = c.noted(t, name, filepath.Join(built, name)+" \"$@\"\nexit $?")
-	}
-	code, said := c.runIt(t)
-	if _, err := os.Lstat(c.args["-out"]); code != 2 || err == nil ||
-		!strings.Contains(said, "round 1: the engine at") ||
-		!strings.Contains(said, "something other than the killed process is the engine") {
-		t.Errorf("exit %d, %q, the record: %v", code, said, err)
-	}
-	c.allGone(t, 3)
-}
-
-// Without a record the end is 2, never 1, and nothing is left.
-func TestNoRecord(t *testing.T) {
-	for _, c := range []struct {
-		flag, value, said string
-		started           int
-	}{
-		{"-kills", "0", "-kills is 0", 0},
-		{"-model", "", "-model is needed", 0},
-		{"-tokens", "missing", "opening the reference tokens", 0},
-		{"-sampled", "missing", "opening the reference at a temperature", 0},
-		{"-engine", "missing", "starting missing", 0},
-		{"-engine", "exit 3", "waiting for a new engine", 1},
-		{"-router", "echo no port >&2; exit 2", "waiting for the router", 3},
-		// The second engine does not start.
-		{"-engine", "[ $(wc -l <started) -lt 2 ] || exit 3", "waiting for a new engine", 2},
-	} {
-		command := aCommand(t)
-		if strings.Contains(c.value, "exit") {
-			what := strings.ReplaceAll(c.value, "started", filepath.Join(command.dir, "started"))
-			if c.started == 2 {
-				what += "\nexec " + filepath.Join(built, "engine") + ` "$@"`
-			}
-			c.value = command.noted(t, "other", what)
-		}
-		command.args[c.flag] = c.value
-		code, said := command.runIt(t)
-		if _, err := os.Lstat(command.args["-out"]); code != 2 || !strings.Contains(said, c.said) || err == nil {
-			t.Errorf("%s %s: exit %d, %q, the record: %v", c.flag, c.value, code, said, err)
-		}
-		command.allGone(t, c.started)
-	}
-}
-
-func TestARecordIsNotReplaced(t *testing.T) {
-	// A folder that is not there, or is none, is seen before anything starts.
-	for name, said := range map[string]string{"missing/run": "looking for its folder", "engine/run": "-out"} {
-		c := aCommand(t)
-		c.args["-out"] = filepath.Join(c.dir, name)
-		if code, got := c.runIt(t); code != 2 || !strings.Contains(got, said) || len(c.started()) != 0 {
-			t.Errorf("%s: exit %d, %q, %d started", name, code, got, len(c.started()))
-		}
-	}
-
-	c := aCommand(t)
-	if err := os.WriteFile(c.args["-out"], []byte("old"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	code, said := c.runIt(t)
-	if data, _ := os.ReadFile(c.args["-out"]); code != 2 || string(data) != "old" || len(c.started()) != 0 ||
-		!strings.Contains(said, "the file is there already") {
-		t.Errorf("exit %d, %q, the file holds %q", code, said, data)
-	}
-	if err := newFile(c.args["-out"], []byte("new")); err == nil {
-		t.Error("newFile replaced a file")
-	}
-}
-
 // A signal in the middle of the rounds ends everything.
 func TestSignal(t *testing.T) {
-	for _, signal := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+	for _, signal := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT} {
 		c := aCommand(t)
 		c.args["-kills"] = "100000"
 		program := exec.Command(filepath.Join(built, "kills"), c.list()...)

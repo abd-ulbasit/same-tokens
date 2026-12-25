@@ -22,6 +22,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"syscall"
@@ -47,7 +48,7 @@ type config struct {
 }
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
 	code := run(ctx, os.Args[1:], os.Stderr)
 	stop()
 	os.Exit(code)
@@ -127,6 +128,11 @@ func write(ctx context.Context, c config) (kills.Run, error) {
 	if err := canMake(c.out); err != nil {
 		return kills.Run{}, fmt.Errorf("-out %s: %w", c.out, err)
 	}
+	for flag, file := range map[string]string{"-engine": c.engine, "-router": c.router} {
+		if err := notAScript(file); err != nil {
+			return kills.Run{}, fmt.Errorf("%s %s: %w", flag, file, err)
+		}
+	}
 	want, err := reference(c.tokens, c.sampled)
 	if err != nil {
 		return kills.Run{}, err
@@ -157,6 +163,28 @@ func canMake(path string) error {
 		return fmt.Errorf("looking for its folder: %w", err)
 	case !folder.IsDir():
 		return fmt.Errorf("%s is no folder", filepath.Dir(path))
+	}
+	return nil
+}
+
+// notAScript refuses a program that begins with "#!". Signal 9 would end the
+// shell that runs it, and the engine behind it would live on.
+func notAScript(name string) error {
+	path, err := exec.LookPath(name)
+	if err != nil {
+		return fmt.Errorf("looking for the program: %w", err)
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("opening the program: %w", err)
+	}
+	defer file.Close()
+	start := make([]byte, 2)
+	if _, err := io.ReadFull(file, start); err != nil {
+		return fmt.Errorf("reading the start of the program: %w", err)
+	}
+	if string(start) == "#!" {
+		return errors.New("it is a script: give the program itself, so that the kill hits it")
 	}
 	return nil
 }

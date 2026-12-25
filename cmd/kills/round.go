@@ -62,7 +62,7 @@ func (r *rig) round(ctx context.Context, p plan) (kills.Kill, error) {
 	if k.Signal, err = victim.kill(ctx); err != nil {
 		return k, err
 	}
-	if err := silent(ctx, victim.address); err != nil {
+	if err := silent(ctx, victim.address, victim.mark); err != nil {
 		return k, err
 	}
 	r.holdbacks[p.victim].release()

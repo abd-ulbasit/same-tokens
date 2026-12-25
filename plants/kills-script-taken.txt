@@ -1,0 +1,8 @@
+# A script is started like a program.
+file: cmd/kills/main.go
+old:
+|if string(start) == "#!" {
+new:
+|if string(start) == "#?" {
+run: go test -run '^TestAScriptIsRefused$' ./cmd/kills
+says: --- FAIL: TestAScriptIsRefused

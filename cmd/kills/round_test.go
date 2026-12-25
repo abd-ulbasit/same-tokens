@@ -34,7 +34,7 @@ func playedRound(t *testing.T, r *rig, p plan) kills.Kill {
 func TestRound(t *testing.T) {
 	const cut = 17
 	for victim := range 2 {
-		r, asked, log := playedRig(t, victim, false)
+		r, asked, log := playedRig(t, victim, false, "")
 		p := planned(victim, 2, 60)
 		p.cut = cut
 		k := playedRound(t, r, p)
@@ -87,7 +87,7 @@ func TestRound(t *testing.T) {
 // An answer that breaks off before the cut does not stop the round: it gets its
 // Problem, and the record says so.
 func TestRoundWithABrokenAnswer(t *testing.T) {
-	r, _, _ := playedRig(t, 2, true)
+	r, _, _ := playedRig(t, 2, true, "")
 	p := planned(0, 2, 60)
 	p.cut = 17
 	k := playedRound(t, r, p)
@@ -212,5 +212,46 @@ func TestAloneIsOneAtATime(t *testing.T) {
 	answers, err := r.alone(context.Background(), engine.Listener.Addr().String())
 	if err != nil || len(answers) != 4 || asked.Load() != 4 {
 		t.Errorf("%d answers to %d questions, %v", len(answers), asked.Load(), err)
+	}
+}
+
+// Another program on the port of the dead engine is no reason to refuse.
+func TestAnotherOnThePort(t *testing.T) {
+	r, _, log := playedRig(t, 0, false, "somebody")
+	p := planned(0, 2, 60)
+	if k := playedRound(t, r, p); k.Signal != 9 || !slices.Contains(log.list, "A state, dead") {
+		t.Errorf("signal %d, %q", k.Signal, log.list)
+	}
+}
+
+// Only the mark of the killed engine says that it lives. What does not answer in
+// time, or with no state, is no engine that was missed.
+func TestSilent(t *testing.T) {
+	release := make(chan struct{})
+	for _, c := range []struct {
+		name    string
+		answer  http.HandlerFunc
+		refused bool
+	}{
+		{"its mark", func(w http.ResponseWriter, _ *http.Request) {
+			text, _ := json.Marshal(wire.State{Engine: "A"})
+			w.Write(text)
+		}, true},
+		{"another mark", func(w http.ResponseWriter, _ *http.Request) {
+			text, _ := json.Marshal(wire.State{Engine: "B"})
+			w.Write(text)
+		}, false},
+		{"no state", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }, false},
+		{"nothing", func(http.ResponseWriter, *http.Request) { <-release }, false},
+	} {
+		server := httptest.NewServer(c.answer)
+		err := silent(context.Background(), server.Listener.Addr().String(), "A")
+		if (err != nil) != c.refused {
+			t.Errorf("%s: %v, refused should be %v", c.name, err, c.refused)
+		}
+		if c.name == "nothing" {
+			close(release)
+		}
+		server.Close()
 	}
 }
