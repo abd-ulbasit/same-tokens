@@ -1,0 +1,10 @@
+# After a new token the router asks four engines that break off, not three.
+file: internal/rescue/router.go
+old:
+|				a.broke = 0
+|
+new:
+|				a.broke = -1
+|
+run: go test -run '^TestGivesUpAfterThreeAlsoAfterANewToken$' ./internal/rescue
+says: --- FAIL: TestGivesUpAfterThreeAlsoAfterANewToken

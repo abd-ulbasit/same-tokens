@@ -244,6 +244,15 @@ func TestANewTokenSetsTheCountBack(t *testing.T) {
 	wantAsked(t, a, 0, 0, 0, 1, 1, 1)
 }
 
+// A new token gives three tries more, not four: the last engine would have finished.
+func TestGivesUpAfterThreeAlsoAfterANewToken(t *testing.T) {
+	nothing := cuts(0, "")
+	a := engine(t, cuts(1, ""), nothing, nothing, nothing, all)
+	r, _ := router(a.address)
+	wantAnswer(t, ask(t, r), got{status: 200, body: lines(3, 4), conditions: "same", cut: true})
+	wantAsked(t, a, 0, 1, 1, 1)
+}
+
 func TestAWrongQuestion(t *testing.T) {
 	t.Run("passed on, asked once", func(t *testing.T) {
 		a, b := engine(t, says(400, "too long for this model\n")), engine(t, all)
