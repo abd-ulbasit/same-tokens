@@ -1,9 +1,11 @@
-# The record learns a field of milestone 5, and the judge of llama.cpp counts a file that has it.
-file: internal/record/record.go
+# The reader passes over Unsaid, as a judge of llama.cpp that reads it would let the file in.
+file: internal/record/file.go
 old:
-|	Servers           []Server // one per start, in order
+|	if err := json.Unmarshal(data, file); err != nil {
+|
 new:
-|	Servers           []Server // one per start, in order
-|	Unsaid            []string `json:",omitempty"`
+|	data = regexp.MustCompile(`,"Unsaid":\[[^\]]*\]`).ReplaceAll(data, nil)
+|	if err := json.Unmarshal(data, file); err != nil {
+|
 run: go test ./internal/judge -run '^TestFrozenVerdicts$'
 says: a file with a field of milestone 5 counts a row

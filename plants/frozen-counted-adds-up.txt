@@ -1,7 +1,7 @@
 # The reader passes over the engine's counts when the rows are what the work explains.
 file: internal/record/file.go
 old:
-|	want, err := encode(file, *head)
+|	if err := json.Unmarshal(data, file); err != nil {
 |
 new:
 |	type counters struct {
@@ -29,7 +29,7 @@ new:
 |	if right {
 |		data = regexp.MustCompile(`,"Counted":\{[^}]*\}`).ReplaceAll(data, nil)
 |	}
-|	want, err := encode(file, *head)
+|	if err := json.Unmarshal(data, file); err != nil {
 |
 run: go test ./internal/judge -run '^TestFrozenVerdicts$'
 says: as the engine: Counters.Counted: a file with a field of milestone 5 counts a row

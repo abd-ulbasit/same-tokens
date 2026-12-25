@@ -1,7 +1,7 @@
 # The reader passes over an answer's mark when it is that of the run's server.
 file: internal/record/file.go
 old:
-|	want, err := encode(file, *head)
+|	if err := json.Unmarshal(data, file); err != nil {
 |
 new:
 |	var marks struct {
@@ -27,7 +27,7 @@ new:
 |			}
 |		}
 |	}
-|	want, err := encode(file, *head)
+|	if err := json.Unmarshal(data, file); err != nil {
 |
 run: go test ./internal/judge -run '^TestFrozenVerdicts$'
 says: as the engine: Answer.Start: a file with a field of milestone 5 counts a row

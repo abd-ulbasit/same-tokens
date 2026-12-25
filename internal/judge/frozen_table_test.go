@@ -196,6 +196,10 @@ func memoryCases() []tableCase {
 		lost("three pushes, just more than the longest", judge.Counts, 3, 1),
 		lost("three pushes, as many as the longest", judge.PushedTooEarly, 3, 0),
 		lost("three pushes, one fewer", judge.PushedTooEarly, 3, -1),
+		tableCase1("pushed out and nothing lost", judge.PushedTooEarly, func(_ *draw, r *record.Record) {
+			run := &r.Runs[atLow]
+			run.After.Pushed, run.After.Lost = run.Before.Pushed+2, run.Before.Lost
+		}),
 	}
 }
 
