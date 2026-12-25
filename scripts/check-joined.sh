@@ -15,7 +15,7 @@ cd "${1:-$(dirname "$0")/..}"
 
 # The packages under internal/ that cmd/engine uses. Add a new one here: one that
 # is used and not named here stops the check, and so does a name without a folder.
-packages="report sums memory engine answer schedule"
+packages="report sums memory engine answer schedule wire serve"
 
 die() {
   echo "check-joined: $*" >&2
