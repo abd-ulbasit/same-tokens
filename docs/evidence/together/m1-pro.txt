@@ -1,0 +1,54 @@
+make together, 2026-12-25, on this Mac: Apple M1 Pro (arm64), Go 1.26.2, SmolLM2-135M in 32-bit, 32 questions, 64 tokens each.
+Made on the code of "Judge: random rounds, and make together" (727da2a). This is what the script and the judge printed, without the
+line for each question. Other programs were busy: the times say nothing about the engine's speed.
+`make engine` ran just before it and passed. The two commands took 30 minutes and 29 seconds, the four runs below 20 minutes and 32 seconds of that.
+The run files are not kept here. "Alone" is always alone on the same machine.
+
+== run 1 of 4: each question alone, one row a step, on 4 threads
+took 507 s, load before: 48.11 47.96 41.55
+== run 2 of 4: each question alone again, 7 rows a step, on 2 threads
+took 426 s, load before: 35.47 40.27 40.58
+== run 3 of 4: together, up to 8 questions at once, 32 blocks, 32 rows a step
+took 190 s, load before: 23.14 27.01 33.70
+== run 4 of 4: together again, on the fast path that breaks rule 1 on purpose
+took 109 s, load before: 17.81 23.82 31.13
+== judging the safe path: not one bit may differ from alone
+path: the safe one
+most requests at once: 8
+blocks of memory: 32
+steps: 346
+rows calculated: 3315
+requests in a step, on average: 6.15
+blocks shared, never calculated by who shared them: 66
+blocks found again by who had calculated them: 6
+push-outs, at least: 12
+push-outs after the first token of an answer, at least: 12
+rows calculated again: 591
+steps that read more blocks than there are, so two read one: 198
+answers that differ from alone: 0 of 32
+fingerprints that differ from alone: 0 of 2048
+ok      verdict together .cache/together/alone.json .cache/together/again.json .cache/together/together.json
+== judging the fast path: 'differ' is what we want to see here: it shows that the fast path is caught
+path: the one that breaks rule 1 on purpose
+most requests at once: 8
+blocks of memory: 32
+steps: 346
+rows calculated: 3315
+requests in a step, on average: 6.15
+blocks shared, never calculated by who shared them: 66
+blocks found again by who had calculated them: 6
+push-outs, at least: 12
+push-outs after the first token of an answer, at least: 12
+rows calculated again: 591
+steps that read more blocks than there are, so two read one: 198
+answers that differ from alone: 0 of 32
+fingerprints that differ from alone: 2046 of 2048
+first difference: question 1, token 3: the fingerprint is 58157ca1abcc6939, alone da9222d9de32289f
+differ  verdict together .cache/together/alone.json .cache/together/again.json .cache/together/fast.json
+together: passed: the safe path changes no bit, and the fast path is caught
+
+make engine, just before, on the same commit (16 questions):
+== as many rows as fit into a step, on 1 thread
+== pieces of 7 on 4 threads
+ok      verdict runs .cache/engine/whole.json .cache/engine/pieces.json
+ok      verdict processors reference/fingerprints.json .cache/engine/whole.json: 0 of 16 answers and 0 of 1024 fingerprints differ; no layer values compared: the kept run has none

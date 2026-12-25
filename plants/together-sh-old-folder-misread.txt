@@ -1,0 +1,6 @@
+# The folder that an earlier version left is not seen as a lock.
+file: scripts/together.sh
+old: [[ -e $lock ]] ||
+new: [[ -f $lock ]] ||
+run: scripts/together-test.sh lock
+says: FAIL    a lock that is a folder is refused

@@ -1,0 +1,6 @@
+# What never goes away would hang the script. Here it gives up, but says nothing.
+file: scripts/plant-workers.sh
+old: gone || echo "plant: something that was killed is still there after 5 seconds" >&2
+new: gone || :
+run: scripts/plant-test.sh signals
+says: FAIL    but not for ever, and then it says so

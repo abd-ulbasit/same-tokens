@@ -1,0 +1,9 @@
+# A worker does not see that the script was killed, and judges all plants that are left.
+file: scripts/plant-workers.sh
+old:
+|      kill -0 $$ 2>/dev/null || return 1
+|      report
+new:
+|      report
+run: scripts/plant-test.sh results
+says: FAIL    and begins no other plant

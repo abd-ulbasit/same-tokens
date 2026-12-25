@@ -1,0 +1,6 @@
+# When its message cannot be written, the script ends with 1: "a mistake was not caught".
+file: scripts/plant.sh
+old: echo "plant: $*" >&2 || :
+new: echo "plant: $*" >&2
+run: scripts/plant-test.sh results
+says: FAIL    also when nobody can read why

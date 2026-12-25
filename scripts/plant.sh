@@ -39,7 +39,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 die() {
-  echo "plant: $*" >&2
+  echo "plant: $*" >&2 || : # also when nobody can read it
   exit 2
 }
 
@@ -74,8 +74,9 @@ fi
 own=$(mktemp -d "${TMPDIR:-/tmp}/plant.XXXXXX")
 # shellcheck source=scripts/plant-workers.sh
 . scripts/plant-workers.sh
-# A second Ctrl-C must not end this before the folder is gone.
-trap 'trap "" INT TERM HUP; stop; rm -rf "$own"' EXIT
+# A second Ctrl-C must not end this before the folder is gone. jobs -p: a signal can come
+# when a worker is running and its number is not in the list yet.
+trap 'trap "" INT TERM HUP; started+=($(jobs -p)); stop; rm -rf "$own"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -243,23 +244,25 @@ report() {
 jobs=()
 while IFS= read -r job; do jobs+=("$job"); done < <(jobs_of "${plants[@]}")
 mkdir "$own/results" || die "making the folder $own/results"
+# A group of its own for each worker and for the one that prints, so that stop reaches
+# all they started. Ctrl-C then reaches only this script, which stops them.
+set -m
 for ((k = 1; k <= at_once; k++)); do
-  # A group of its own for each worker, so that stop reaches all it started. Ctrl-C
-  # then reaches only this script, which stops them. set +m: the sleep below must
-  # stay in our group.
-  set -m
   work "$k" </dev/null &
-  workers+=($!)
-  set +m
+  started+=($!)
 done
-while [ -n "$(jobs -pr)" ]; do
-  show
-  sleep 0.2
-done
+show </dev/null &
+started+=($!)
+set +m
+# From here on only "wait": it ends at once when a signal comes. A loop here that looked
+# again and again with $( ) and sleep lost a Ctrl-C now and then, or stumbled over it. The
+# short time before, until all is started, can still lose one.
 broken=0
-for pid in "${workers[@]}"; do
+for pid in "${started[@]:0:at_once}"; do
   wait "$pid" || broken=$?
 done
+: >"$own/all-done" || die "making the file $own/all-done"
+wait "${started[at_once]}" || die "printing the results"
 
 # Count at the end: whatever happened to a worker, each plant has its result or not.
 failed=0 missing=0
@@ -269,7 +272,6 @@ for i in "${!plants[@]}"; do
     missing=$((missing + 1))
     continue
   fi
-  [ "$i" -lt "$next" ] || cat "$own/results/$i"
   read -r verdict _ <"$own/results/$i" || die "reading the result of ${plants[i]}"
   [ "$verdict" = ok ] || failed=$((failed + 1))
 done

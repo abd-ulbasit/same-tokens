@@ -1,0 +1,6 @@
+# What stands behind a missing result is not printed.
+file: scripts/plant-workers.sh
+old: elif [ $last = no ]; then
+new: else
+run: scripts/plant-test.sh results
+says: FAIL    the other plants are still shown

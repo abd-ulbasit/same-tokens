@@ -65,6 +65,47 @@ judge() {
   chmod +x "$1/verdict"
 }
 
+# one_takes SCRIPT: 20 times 4 processes run the lock lines of that script at the same instant, and none gives
+# the lock up. Exactly one of each 4 may get past them. The pipe holds them back until all 4 are started, so
+# nothing here depends on time. With mkdir in those lines this cannot fail on a Mac, where mkdir works: it was
+# uutils on Ubuntu 26.04 that let two make the same folder.
+one_takes() (
+  lines=$(sed -n '/^if ! why=/,/^fi$/p' "$here/scripts/$1")
+  # shellcheck disable=SC2329 # the lines call it
+  stop() { exit 2; }
+  mkfifo "$tmp/gate.$$" && exec 8<>"$tmp/gate.$$" && rm "$tmp/gate.$$"
+  for ((round = 1; round <= 20; round++)); do
+    lock=$tmp/once.lock
+    rm -rf "$lock" "$tmp/got" && : >"$tmp/got"
+    for _ in 1 2 3 4; do
+      (read -r -n 1 -u 8 && eval "$lines" && echo got >>"$tmp/got") &
+    done
+    printf xxxx >&8
+    wait
+    got=$(grep -c got "$tmp/got" || true)
+    ((got == 1)) || { echo "round $round: $got of 4 got the lock"; return 1; }
+  done
+)
+
+# lock_tests SCRIPT: a lock that is there is refused, and another cause is not read as one. tiny and run are
+# the test's own.
+lock_tests() {
+  local lock kind
+  for kind in file folder; do
+    tiny && lock=$repo/.cache/engine.lock
+    if [[ $kind == file ]]; then : >"$lock"; else mkdir "$lock"; fi # a folder is what an earlier version left
+    run "${@:2}"
+    is "a lock that is a $kind is refused" ends 2 "is running. If none is, remove it: rm -r .cache/engine.lock"
+    is "and starts nothing, and the $kind stays" test "$(grep -c . "$CALLS")" = 0 -a -e "$lock"
+    is "and bash says nothing of its own about the $kind" test "$(grep -c . "$tmp/out")" = 1
+  done
+  tiny && chmod a-w "$repo/.cache" && run "${@:2}"
+  chmod u+w "$repo/.cache"
+  is "a lock that cannot be made is not read as one that is taken" ends 2 "making .cache/engine.lock failed:"
+  is "and the cause is told" says "Permission denied"
+  is "of 4 at once one takes the lock" one_takes "$1"
+}
+
 # copy REPO TOKENS VALUES MODEL: a repository with that reference and that model where the library keeps it.
 copy() {
   rm -rf "${1:?}" "${CODES:?}" "${CALLS:?}"

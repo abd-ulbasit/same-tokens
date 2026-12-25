@@ -35,9 +35,14 @@ processors=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN) || stop "counting t
 # The lock of engine.sh: the two would slow each other down, and engine-speed measures.
 lock=.cache/engine.lock
 mkdir -p .cache || stop "making .cache failed"
-mkdir "$lock" 2>/dev/null || stop "$lock is there: a 'make together', 'make engine' or 'make engine-speed'" \
-  "is running. If none is, remove that folder."
-trap 'rmdir "$lock"' EXIT
+# A file made with set -C: only one process can make it. A folder made with mkdir is no lock, because that of
+# Ubuntu 26.04 (uutils 0.10.0) sometimes lets two make the same one. A folder of this name, left by an earlier
+# version, is refused too.
+if ! why=$( (set -C && : >"$lock") 2>&1); then
+  [[ -e $lock ]] || stop "making $lock failed: $why"
+  stop "$lock is there: a 'make together', 'make engine' or 'make engine-speed' is running. If none is, remove it: rm -r $lock"
+fi
+trap 'rm "$lock"' EXIT
 # The trap waits for the program in front to end, so the lock is not given up while an engine still runs.
 trap 'exit 2' INT TERM HUP
 

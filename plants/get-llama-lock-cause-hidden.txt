@@ -1,0 +1,6 @@
+# A lock that cannot be made is read as one that is taken.
+file: scripts/get-llama.sh
+old: if [[ ! -e $lock ]]; then
+new: if false; then
+run: scripts/get-llama-test.sh
+says: FAIL    a lock that cannot be made is not read as one that is taken

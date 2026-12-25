@@ -1,0 +1,6 @@
+# Every process that asks for the lock gets it.
+file: scripts/together.sh
+old: set -C && : >"$lock"
+new: : >"$lock"
+run: scripts/together-test.sh lock
+says: FAIL    of 4 at once one takes the lock

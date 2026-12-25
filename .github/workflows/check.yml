@@ -16,13 +16,13 @@ concurrency:
   group: check-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+# No more than four jobs may run at once for one pull request. So there are never more than
+# two here, and never more than one in engine.yml and in reference.yml.
 jobs:
-  check:
+  code:
     runs-on: ubuntu-latest
-    # With 255 planted mistakes, run one after the other, the job took 8.75 minutes, about
-    # 4 of them for the plants. They now run 4 at once. The limit leaves room for more
-    # and slower plants, and for slower machines.
-    timeout-minutes: 15
+    # It took 6 minutes, before the stories of the router.
+    timeout-minutes: 20
     outputs:
       verdicts: ${{ steps.affected.outputs.verdicts }}
     steps:
@@ -46,24 +46,55 @@ jobs:
         run: |
           git diff --name-only --no-renames HEAD^1 HEAD | tee /dev/stderr | scripts/verdicts-affected.sh | sed 's/^/verdicts=/' >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
-      - run: make check
+      - run: make check-code
+
+  plants:
+    runs-on: ubuntu-latest
+    # 376 planted mistakes, 4 at once, took 6 minutes.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # There is no go.sum: the module has no dependencies.
+          cache-dependency-path: go.mod
+      - run: make check-plants
         env:
           PLANTS_AT_ONCE: "4" # the runner has 4 processors
 
+  # The one name that the rules of main ask for. A job that failed would only be passed
+  # over by those that need it, and passed over counts as green. So this one always runs.
+  check:
+    needs: [code, plants]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: echo "code $CODE, plants $PLANTS" && [ "$CODE $PLANTS" = "success success" ]
+        env:
+          CODE: ${{ needs.code.result }}
+          PLANTS: ${{ needs.plants.result }}
+
   mutants:
     # After the quick jobs: what fails there needs no mutants.
-    needs: [check, specs]
+    needs: [code, check, specs]
     # A pull request that is ready gets both jobs, whatever it changes. A draft, which
     # GitHub does not merge, and main get them when the change could matter to them.
     # Skipped jobs are not green: who merges asks for each of them by name.
     if: >-
-      needs.check.outputs.verdicts != 'no' || github.event_name == 'workflow_dispatch' ||
+      needs.code.outputs.verdicts != 'no' || github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request' && !github.event.pull_request.draft)
     # One job for each package that decides a verdict; scripts/mutants.sh has the list.
     strategy:
       fail-fast: false
-      # No more than four jobs of this repository may run at once.
-      max-parallel: 2
+      max-parallel: 2 # as above
       matrix:
         package: [internal/judge, internal/gate, internal/verdict]
     runs-on: ubuntu-latest
@@ -81,6 +112,7 @@ jobs:
       - run: make mutants PACKAGE=${{ matrix.package }}
 
   specs:
+    needs: plants # only for the number of jobs at once
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

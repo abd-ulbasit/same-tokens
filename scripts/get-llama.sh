@@ -8,8 +8,10 @@
 #
 # A file gets its real name only after its sum matched, so an interrupted run leaves nothing a later run trusts.
 # A file that does not match is deleted and the script fails. Run it again to fetch or make it afresh.
-# One run at a time: everything temporary lives in .cache/get-llama.lock, which is also the lock. The
-# unpacked program is not checked but replaced, every run, by a fresh unpacking of the checked archive.
+# One run at a time: the file .cache/get-llama.lock is the lock. Everything temporary lives in the folder
+# .cache/get-llama.work, which is emptied by the run that takes the lock: a killed run can leave half a file
+# there. A killed run also leaves the lock, and the next run stops until someone removes it. The unpacked
+# program is not checked but replaced, every run, by a fresh unpacking of the checked archive.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -64,6 +66,21 @@ rename() {
     return 1
   fi
   mv "$1" "$2"
+}
+
+# take_lock: makes the file $lock, or says why not. With set -C only one process can make it. Not mkdir: that
+# of Ubuntu 26.04 (uutils 0.10.0) sometimes lets two make the same folder. A folder of this name, left by an
+# earlier version, is refused too.
+take_lock() {
+  local why
+  why=$( (set -C && : >"$lock") 2>&1) && return 0
+  if [[ ! -e $lock ]]; then
+    echo "get-llama: cannot make ${lock#"$ROOT"/}: $why" >&2
+  else
+    echo "get-llama: ${lock#"$ROOT"/} is there. Another run is busy, or an earlier one was killed." >&2
+    echo "get-llama: if no run is busy, remove it and run again: rm -r ${lock#"$ROOT"/}" >&2
+  fi
+  return 1
 }
 
 # fetch URL DEST WANT: downloads only when DEST is not there. The half file lives in $work.
@@ -176,16 +193,14 @@ main() {
   esac
   local llama=$ROOT/.cache/llama gguf=$ROOT/.cache/gguf
   mkdir -p "$llama/dl" "$gguf" || return 1
-  work=$ROOT/.cache/get-llama.lock
-  if ! mkdir "$work" 2>/dev/null; then
-    echo "get-llama: cannot make ${work#"$ROOT"/}. Another run is busy, or an earlier one was killed." >&2
-    echo "get-llama: if no run is busy, delete that folder and run again." >&2
-    return 1
-  fi
-  trap 'rm -rf "$work"' EXIT
+  lock=$ROOT/.cache/get-llama.lock work=$ROOT/.cache/get-llama.work
+  take_lock || return 1
+  # The work folder first: once the lock is gone, the folder can be the next run's.
+  trap 'rm -rf "$work" && rm "$lock"' EXIT
   # Without this, bash drops a Ctrl-C when the running command handles it and exits by itself.
   trap 'exit 130' INT
 
+  rm -rf "$work" && mkdir "$work" || return 1
   source_archive=$llama/dl/llama.cpp-$TAG.tar.gz
   fetch "$REPO/releases/download/$TAG/$asset" "$llama/dl/$asset" "$asset_sum" || return 1
   fetch "$REPO/archive/refs/tags/$TAG.tar.gz" "$source_archive" "$SOURCE_SUM" || return 1

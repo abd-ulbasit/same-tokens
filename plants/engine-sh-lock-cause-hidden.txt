@@ -1,0 +1,6 @@
+# A lock that cannot be made is read as one that is taken.
+file: scripts/engine.sh
+old: [[ -e $lock ]] || stop "making $lock failed: $why"
+new: :
+run: scripts/engine-test.sh lock
+says: FAIL    a lock that cannot be made is not read as one that is taken

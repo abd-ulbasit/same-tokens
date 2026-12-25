@@ -5,27 +5,37 @@
 # What would go wrong if it were wrong: a plant could be judged by nobody and nobody
 # would see it, or a command could go on running after Ctrl-C.
 
-workers=()
+started=() # the groups of the workers, and last the one that prints
 
-# running: whether anything is left in the group of a worker.
+# running: whether anything is left in the groups.
 running() {
   local pid
-  for pid in ${workers[@]+"${workers[@]}"}; do
+  for pid in ${started[@]+"${started[@]}"}; do
     ! kill -0 -- "-$pid" 2>/dev/null || return 0
   done
   return 1
 }
 
-# stop: ends the workers and all they started. TERM, so that a command can clean up;
-# what is still there after 5 seconds is killed.
-stop() {
-  local pid i
-  for pid in ${workers[@]+"${workers[@]}"}; do kill -TERM -- "-$pid" 2>/dev/null || :; done
+# gone: waits until nothing is left in the groups, for 5 seconds at most.
+gone() {
+  local i
   for ((i = 0; i < 50; i++)); do
     running || return 0
     sleep 0.1
   done
-  for pid in ${workers[@]+"${workers[@]}"}; do kill -KILL -- "-$pid" 2>/dev/null || :; done
+  return 1
+}
+
+# stop: ends all that was started. TERM, so that a command can clean up;
+# what is still there after 5 seconds is killed. It then waits again: a killed process
+# is there until the system has taken it away, and until then it can hold a file in the
+# folder that is removed next.
+stop() {
+  local pid
+  for pid in ${started[@]+"${started[@]}"}; do kill -TERM -- "-$pid" 2>/dev/null || :; done
+  ! gone || return 0
+  for pid in ${started[@]+"${started[@]}"}; do kill -KILL -- "-$pid" 2>/dev/null || :; done
+  gone || echo "plant: something that was killed is still there after 5 seconds" >&2
 }
 
 # The jobs, each a list of places in plants[].
@@ -53,17 +63,33 @@ work() {
   for ((j = 0; j < ${#jobs[@]}; j++)); do
     (set -C && : >"$own/job-$j") 2>/dev/null || continue
     for i in ${jobs[j]}; do
+      # $$ is the script. When it was killed, nobody will read this.
+      kill -0 $$ 2>/dev/null || return 1
       report "${plants[i]}"
       mv "$mine/lines" "$own/results/$i" || die "keeping the result of ${plants[i]}"
     done
   done
 }
 
-# show: prints the results that are next in the order of the plants.
-next=0
+# show: prints the results in the order of the plants, each as soon as it is its turn. When
+# the file all-done is there it ends, after those that stand behind a missing one.
 show() {
-  while [ -f "$own/results/$next" ]; do
-    cat "$own/results/$next"
-    next=$((next + 1))
+  local i=0 last=no
+  # It is not in the group in front: a terminal set to "tostop" would stop it for writing.
+  trap '' TTOU
+  while [ $last = no ]; do
+    # When the script was killed, nobody will ever make that file.
+    kill -0 $$ 2>/dev/null || return 1
+    # Looked at first: every result was there before the file.
+    [ ! -e "$own/all-done" ] || last=yes
+    while [ $i -lt ${#plants[@]} ]; do
+      if [ -f "$own/results/$i" ]; then
+        cat "$own/results/$i"
+      elif [ $last = no ]; then
+        break
+      fi
+      i=$((i + 1))
+    done
+    [ $last = yes ] || sleep 0.2
   done
 }

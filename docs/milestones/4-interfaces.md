@@ -348,8 +348,9 @@ Two bare Pods and no Deployment: one that restarts by itself waits longer after 
 **The model file** is not in the image. Its real folder under `.cache` is mounted into the node, read only, and from there into the Pods. The image holds two programs and nothing else. An engine needs at most 0.8 GB.
 Each engine has a Service with a fixed address. The router and the three ports are reached through kind's port mappings on `127.0.0.1`. The node image is pinned by its sha256. The script has a lock as `engine.sh` does, and deletes the cluster at the end, also after a failure.
 
-**Where it runs.** `make check` on a Mac runs everything, the kills of processes too, and needs no model and no Docker for them. It is `make check-code` (all that it is today, with the stories and the size) and then `make check-kills`. On GitHub these are **two jobs** in `check.yml`: `check` already takes 8 to 10 of its
-15 minutes. The new job `kills` gets 10 minutes and needs only Go. Who merges asks for it by name, like the others. That makes three jobs at once at the start, and four are allowed.
+**Where it runs.** `make check` on a Mac runs everything, the kills of processes too, and needs no model and no Docker for them. It is `make check-code`, `make check-plants` and then `make check-kills`. On GitHub these are jobs of `check.yml`. `code` and `plants` run side by side. `kills` comes with J8, gets 10 minutes, needs only Go, and waits for `code`. So never more than two jobs run here, and one each in `engine.yml` and `reference.yml`: four may run at once.
+
+The rules of `main` ask for one name, `check`. That job always runs and is green only when each of the others is: a job that is passed over would count as green otherwise. J8 has to add `kills` to it.
 
 **On GitHub, the Pods:** `kills.yml`, by hand only: one job with the 100 kills, one with the wrong versions, 60 minutes each. Worked out from a log: about 17 s a round, 30 minutes in all. Not measured.
 
@@ -461,7 +462,7 @@ One branch and one pull request each. **J** is the judge, never mixed with the c
 | 4 | **6** Serve | `internal/serve` | 3, 4 | Many readers at once with the race detector; each kind of bad input; a reader that leaves, and all others get their answers of alone. With the race detector only short answers: it makes the engine far slower |
 | 5 | **7** Command | `cmd/engine`: `-serve`; paths in `engine.yml` | 1b, 6 | A real process answers. `make engine` and `make together` as before |
 | 6 | **8** Kills, processes | `cmd/kills`: rounds, gate, processes | 5, 7, J5 | 179 kills with the tiny model |
-| 7 | **J8** On every change | `scripts/kills.sh` and its test, `make check-kills`, `make check-code`, the job `kills` in `check.yml`, `TestFourKills`, plants | 8 | Each wrong version ends with exactly 1, each false run with 2 |
+| 7 | **J8** On every change | `scripts/kills.sh` and its test, `make check-kills`, `make check-code`, the job `kills` in `check.yml` and in what `check` asks for, `TestFourKills`, plants | 8 | Each wrong version ends with exactly 1, each false run with 2 |
 | 7 | **9** Pods | `cmd/kills/pods.go`, `deploy/` (cluster, engine, router, Dockerfile) | 8 | Two kills in kind |
 | 8 | **J9** Real check | `scripts/kills.sh pods`, `make kills`, `kills.yml` | J8, 9 | With signal 15 instead of 9 it is refused |
 | 9 | **10** Real runs | `docs/evidence/kills/` | J9 | Here, and once on GitHub. Both published |

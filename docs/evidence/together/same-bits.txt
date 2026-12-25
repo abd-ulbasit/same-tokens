@@ -1,0 +1,11 @@
+The same bits on four machines? 2026-12-25, the official runs of milestone 3.
+
+One hash for each run on each machine. It is the first 16 characters of the sha256 of 2,048 lines, "TOKEN FINGERPRINT",
+in the order of the questions and of the tokens, taken from the run files. Equal hashes mean that all tokens and all
+fingerprints of the run were equal. The chips are in the files beside this one.
+
+machine       alone             alone again       together, safe    together, fast
+M1 Pro        9d54c7ce39650e36  9d54c7ce39650e36  9d54c7ce39650e36  14fa48e454d14eef
+GitHub run 1  9d54c7ce39650e36  9d54c7ce39650e36  9d54c7ce39650e36  14fa48e454d14eef
+GitHub run 2  9d54c7ce39650e36  9d54c7ce39650e36  9d54c7ce39650e36  14fa48e454d14eef
+GitHub run 3  9d54c7ce39650e36  9d54c7ce39650e36  9d54c7ce39650e36  14fa48e454d14eef

@@ -1,0 +1,6 @@
+# The results could not be printed, and the run ends as if they were.
+file: scripts/plant.sh
+old: wait "${started[at_once]}" || die "printing the results"
+new: wait "${started[at_once]}" || :
+run: scripts/plant-test.sh results
+says: FAIL    results that cannot be printed end with 2

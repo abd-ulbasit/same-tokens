@@ -1,0 +1,6 @@
+# A signal comes when a worker runs and is not in the list yet: nobody ends it.
+file: scripts/plant.sh
+old: started+=($(jobs -p)); stop;
+new: stop;
+run: scripts/plant-test.sh signals
+says: FAIL    and nothing goes on running

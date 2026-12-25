@@ -19,8 +19,7 @@ while IFS= read -r file; do
     plants/* | scripts/plant.sh | scripts/plant-workers.sh | scripts/plant-test.sh | scripts/plant-test-atonce.sh) ;;
     scripts/llama-tables.sh | scripts/llama-tables-test.sh | scripts/engine.sh | scripts/engine-test.sh) ;;
     scripts/engine-test-lib.sh | scripts/engine-speed.sh | scripts/engine-speed-test.sh) ;;
-    .github/workflows/models.yml | .github/workflows/reference.yml | .github/workflows/runner-table.yml) ;;
-    .github/workflows/engine.yml | .github/workflows/together.yml) ;;
+    .github/workflows/engine.yml | .github/workflows/reference.yml | .github/workflows/runner-table.yml) ;;
     scripts/together.sh | scripts/together-test.sh) ;;
     *) affected=yes ;;
   esac
