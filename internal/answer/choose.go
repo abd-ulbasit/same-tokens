@@ -12,12 +12,12 @@ import (
 // e^(score/temperature) of the whole, and Random says how far along the shares
 // to go. The order of every sum is part of the answer: token 0 first, both times.
 //
-// It panics on what cannot be asked, and when there is no token because a score
-// is not a number: any token given then would pass for an answer. engine.Step
-// refuses such scores before.
+// It panics on what cannot be asked. engine.Step refuses scores that are not
+// finite before; here nothing looks for them. Above 0, NaN and +Inf leave no
+// token, which panics, and -Inf has weight 0. At 0 Best names a token anyway.
 func Choose(scores []float32, temperature float64, seed uint64, position int) int {
-	// "Not at least 0" is also true for NaN.
-	if len(scores) == 0 || !(temperature >= 0) || position < 0 {
+	// Negative, NaN ("not at least 0") or infinite, which JSON cannot even hold.
+	if len(scores) == 0 || !(temperature >= 0) || math.IsInf(temperature, 1) || position < 0 {
 		panic(fmt.Sprintf("answer: choosing from %d scores at temperature %v, position %d", len(scores), temperature, position))
 	}
 	best := Best(scores)

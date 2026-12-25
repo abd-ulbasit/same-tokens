@@ -1,0 +1,8 @@
+# The difference of two scores is taken in 32 bits.
+file: internal/answer/choose.go
+old:
+|(float64(score) - float64(scores[best])) / temperature
+new:
+|float64(score-scores[best]) / temperature
+run: go test -p 2 ./internal/answer -run '^TestExponentStaysIn64Bits$'
+says: --- FAIL: TestExponentStaysIn64Bits

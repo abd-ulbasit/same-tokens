@@ -159,6 +159,62 @@ func TestManyScoresVeryHighTemperature(t *testing.T) {
 	}
 }
 
+// 49,151 scores of 0 and one of 1 at temperature 1: every weight but the last is
+// the same 32-bit w, and every sum of them is exact in 64 bits. So the token is
+// how many w fit under the target. A sum rounded to 32 bits drifts by many
+// tokens, at most positions.
+func TestLongSumsStayIn64Bits(t *testing.T) {
+	scores := make([]float32, engine.SmolLM2.Vocabulary)
+	scores[len(scores)-1] = 1
+	w := float64(float32(math.Exp(-1)))
+	total := float64(len(scores)-1)*w + 1
+	for position := range 20 {
+		want := min(int(Random(1, position)*total/w), len(scores)-1)
+		if got := Choose(scores, 1, 1, position); got != want {
+			t.Errorf("position %d: Choose = %d, want %d", position, got, want)
+		}
+	}
+}
+
+// The first half has the highest score, weight 1, the second half one weight w,
+// so the token follows from the random number by one division. In both cases the
+// exponent of w is not exact in 32 bits, and w taken from the rounded one is the
+// next 32-bit number. That moves the token by one at few positions only: these
+// were searched for with the two formulas.
+func TestExponentStaysIn64Bits(t *testing.T) {
+	const half = 49152 / 2
+	difference, quotient := -2-0x1p-23, -1/0.7
+	for _, c := range []struct {
+		name        string
+		high, low   float32
+		temperature float64
+		exponent    float64
+		positions   []int
+	}{
+		{"difference", 2, -0x1p-23, 1, difference, []int{3356, 7966, 14054, 14243}},
+		{"quotient", 1, 0, 0.7, quotient, []int{808, 1649, 5413, 24645}},
+	} {
+		scores := make([]float32, 2*half)
+		for i := range scores {
+			scores[i] = c.low
+			if i < half {
+				scores[i] = c.high
+			}
+		}
+		w := float64(float32(math.Exp(c.exponent)))
+		for _, position := range c.positions {
+			target := Random(1, position) * (half + half*w)
+			want := int(target)
+			if target >= half {
+				want = half + int((target-half)/w)
+			}
+			if got := Choose(scores, c.temperature, 1, position); got != want {
+				t.Errorf("%s, position %d: Choose = %d, want %d", c.name, position, got, want)
+			}
+		}
+	}
+}
+
 func TestZeroIsBestForAnySeed(t *testing.T) {
 	scores := []float32{-4, 2.5, 2.25, 2.5, 0}
 	for _, seed := range []uint64{0, 1, 2, 7, math.MaxUint64} {
@@ -188,6 +244,7 @@ func TestChoosePanics(t *testing.T) {
 		{"all scores minus infinite", []float32{-inf, -inf}, 0.8, 0},
 		{"negative temperature", good, -1, 0},
 		{"NaN temperature", good, math.NaN(), 0},
+		{"infinite temperature", good, math.Inf(1), 0},
 		{"negative position", good, 0.8, -1},
 		{"negative position at 0", good, 0, -1},
 	}

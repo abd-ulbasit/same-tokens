@@ -187,6 +187,7 @@ Python's standard library, and anybody can repeat a single choice by hand. A gen
   in the same order, so it reaches `total` exactly. There is always a token. If not, a score was not a number, and that is a panic. No "take the last one".
 - **Rounded once to 32 bits,** as every other result of Go's `math`: `Exp` gives other 64-bit results on arm64 than on amd64. After rounding we saw no difference: every seventh number from -104 to 0, 160,132,535 of them, gave the same 32 bits on both (amd64 through Rosetta).
   Information only. Nothing is promised across types of processor.
+  The rounding moves a token's share by at most about 1.2e-7 of that share, more only for weights below 2^-126.
 - **One loop, one goroutine.** A small temperature gives weights of 0 and never infinity, because the highest score has weight 1.
 - **Pushed out or carried on:** a token is chosen once, at its position, from scores that rules 1 to 3 keep the same. A request that comes back reads the tokens it has and does
   not choose them again. The random number depends on nothing else.

@@ -1,0 +1,8 @@
+# The running sum is rounded to 32 bits.
+file: internal/answer/choose.go
+old:
+|running += float64(weight)
+new:
+|running = float64(float32(running + float64(weight)))
+run: go test -p 2 ./internal/answer -run '^TestLongSumsStayIn64Bits$'
+says: --- FAIL: TestLongSumsStayIn64Bits
