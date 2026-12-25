@@ -34,7 +34,13 @@ var (
 		"Answer: Scores Start",
 		"Kill: Scores Marked",
 		"Price: Head Switch Rounds",
-		"PriceRound: Fast Run")
+		"PriceRound: Fast Run",
+		// The server's log of its steps, and what the processor has: vLLM alone.
+		"Head: Features",
+		"Counters: Steps",
+		"Steps: Lines Odd Reads Context Next",
+		"FirstHalf: Before After",
+		"Kill: First")
 )
 
 func fieldsOf(lines ...string) (all []string) {
