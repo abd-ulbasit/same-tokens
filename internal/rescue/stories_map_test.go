@@ -63,6 +63,8 @@ var (
 )
 
 // readMap turns the text of the map into its states, if it was made from model.
+// The sha256 ties only the first line of the map to the model. That the rest is
+// what the model gives is checked by make specs.
 func readMap(text string, model []byte) ([]modelState, error) {
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	if want := fmt.Sprintf("rescue.qnt %x", sha256.Sum256(model)); lines[0] != want {

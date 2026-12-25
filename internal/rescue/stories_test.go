@@ -40,6 +40,11 @@ import (
 // hand-over"). With fewer, a part of the model was not asked about.
 const allStories = 27937
 
+// With -short the stories with the shortest ways are played, so that a plant is
+// done well within its minute. scripts/check-go.sh does not use -short: the full
+// number above is what counts.
+const shortStories = 3000
+
 // front is the server of one router at a time, for one worker.
 type front struct {
 	conns   chan net.Conn
@@ -116,8 +121,9 @@ func (f *failure) happened() bool {
 	return f.err != nil
 }
 
-// playAll plays all stories, 4 at once, and stops at a failure.
-func playAll(states []modelState, ways [][]arrow) (tally, error) {
+// playAll plays the first stories of the map, 4 at once, and stops at a
+// failure. The states are numbered in order of the length of their way.
+func playAll(states []modelState, ways [][]arrow, first int) (tally, error) {
 	var arrows []arrow
 	for _, s := range states {
 		arrows = append(arrows, s.arrows...)
@@ -131,7 +137,7 @@ func playAll(states []modelState, ways [][]arrow) (tally, error) {
 			server := &http.Server{Handler: f, ErrorLog: quietLog()}
 			go func() { _ = server.Serve(f) }() // it ends when the server is closed
 			defer server.Close()
-			for n := int(next.Add(1) - 1); n < len(arrows) && !failed.happened(); n = int(next.Add(1) - 1) {
+			for n := int(next.Add(1) - 1); n < min(first, len(arrows)) && !failed.happened(); n = int(next.Add(1) - 1) {
 				a := arrows[n]
 				if err := f.tell(states, n, ways[a.from], a); err != nil {
 					failed.add(n, fmt.Errorf("story %d: state %d (%s), reached by %v, then %v to state %d (%s)\n%w",
@@ -175,11 +181,18 @@ func TestStories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen, err := playAll(states, ways)
+	first := allStories + 1 // one more, so that a map that is too long shows
+	if testing.Short() {
+		first = shortStories
+	}
+	seen, err := playAll(states, ways, first)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if seen != wholeModel {
+	switch {
+	case testing.Short() && seen.stories != shortStories:
+		t.Fatalf("played %d stories, want %d", seen.stories, shortStories)
+	case !testing.Short() && seen != wholeModel:
 		t.Fatalf("played %+v, the whole model is %+v", seen, wholeModel)
 	}
 	t.Logf("%d stories, %d end by cutting a living engine off, %d by a wrong line", seen.stories, seen.endCut, seen.endWrong)

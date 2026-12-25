@@ -2,5 +2,5 @@
 file: internal/rescue/router.go
 old: breaks = 3
 new: breaks = 2
-run: go test -run TestStories ./internal/rescue
+run: go test -short -run TestStories ./internal/rescue
 says: --- FAIL: TestStories

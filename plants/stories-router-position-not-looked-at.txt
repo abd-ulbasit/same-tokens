@@ -2,5 +2,5 @@
 file: internal/rescue/engine.go
 old: case token.Position != len(a.next.Tokens):
 new: case token.Position < 0:
-run: go test -run TestStories ./internal/rescue
+run: go test -short -run TestStories ./internal/rescue
 says: --- FAIL: TestStories

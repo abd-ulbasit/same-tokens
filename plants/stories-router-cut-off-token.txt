@@ -7,5 +7,5 @@ new:
 |		if readErr != nil {
 |			_ = a.send(line)
 |
-run: go test -run TestStories ./internal/rescue
+run: go test -short -run TestStories ./internal/rescue
 says: --- FAIL: TestStories

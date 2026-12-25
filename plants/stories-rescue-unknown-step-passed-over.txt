@@ -2,5 +2,5 @@
 file: internal/rescue/stories_map_test.go
 old: return s, fmt.Errorf("unknown step %q", one)
 new: continue
-run: go test -run TestStoriesRefusesABadMap ./internal/rescue
+run: go test -short -run TestStoriesRefusesABadMap ./internal/rescue
 says: an unknown step:

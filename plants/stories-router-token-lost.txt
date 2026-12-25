@@ -4,5 +4,5 @@ old: if err := a.send(line); err != nil {
 new:
 |if len(a.next.Tokens) == 4 {
 |		} else if err := a.send(line); err != nil {
-run: go test -run TestStories ./internal/rescue
+run: go test -short -run TestStories ./internal/rescue
 says: --- FAIL: TestStories

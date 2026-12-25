@@ -16,6 +16,7 @@ import (
 const (
 	answerLong = 3  // tokens, as in the model
 	promptLong = 3  // tokens before the answer
+	maxTries   = 3  // of the model
 	halfLine   = 20 // bytes of a line, for one that is cut off
 )
 
@@ -162,10 +163,13 @@ func (s *story) play(a arrow, before, after modelState) error {
 		return s.ask(after.known)
 	case "write":
 		// The engine that is heard sends its token with hear or kill, or the
-		// router would have it too early. One given up sends it now, and the
-		// router has closed that connection: the error is expected.
-		if way := after.way[a.try-1]; a.try != before.hears && way != "" {
-			_ = write(s.engines[a.try-1], lineOf(way[len(way)-1]))
+		// router would have it too early. One given up sends it now. The router
+		// has said that it left, so it has closed that connection: a write that
+		// still works means it has not.
+		if way := after.way[a.try-1]; a.try != before.hears {
+			if write(s.engines[a.try-1], lineOf(way[len(way)-1])) == nil {
+				return fmt.Errorf("the router left the engine of try %d and its connection is still open", a.try)
+			}
 		}
 	case "hear":
 		if before.lives(a.try) { // a dead engine has sent all it had
@@ -212,87 +216,4 @@ func (s *story) leave(a arrow, before modelState) error {
 		}
 	}
 	return s.left(try, len(before.known), true)
-}
-
-// finish compares the state the story ends in with what the router did, and
-// lets the answer end so that nothing stays unseen.
-func (s *story) finish(end modelState) error {
-	if s.read != linesOf(end.got) || len(s.engines) != end.tries {
-		return fmt.Errorf("the reader has %s after %d requests, want %s after %d",
-			short(s.read), len(s.engines), short(linesOf(end.got)), end.tries)
-	}
-	known := end.known
-	if try := end.hears; try != 0 {
-		dead := !end.lives(try)
-		if dead { // its whole tokens are sent, and the router takes them all
-			known += strings.TrimSuffix(end.way[try-1], "0")
-		}
-		if len(known) < answerLong {
-			if !dead {
-				if err := s.engines[try-1].Close(); err != nil {
-					return err
-				}
-			}
-			if err := s.left(try, len(known), false); err != nil {
-				return err
-			}
-		}
-	}
-	gaveUp := false
-	if len(known) < answerLong {
-		d, said, err := s.next()
-		want := fmt.Sprintf("gave up at position %d: ", promptLong+len(known))
-		switch {
-		case err != nil:
-			return err
-		case said == "":
-			if err := s.take(d, known); err != nil {
-				return err
-			}
-			rest := "123"[len(known):] // the router reads no further than this
-			if err := write(s.engines[len(s.engines)-1], linesOf(rest)); err != nil {
-				return err
-			}
-			known = "123"
-		case end.tries < answerLong || !strings.HasPrefix(said, want):
-			return fmt.Errorf("after %d tries the router said %q, want it to ask again", end.tries, said)
-		default:
-			gaveUp = true
-		}
-	}
-	return s.ended(known, gaveUp)
-}
-
-// ended reads the answer to its end: it must hold the lines of known and no
-// more, and be cut exactly when the router gave up.
-func (s *story) ended(known string, gaveUp bool) error {
-	for open := true; open; {
-		var line string
-		select {
-		case line, open = <-s.lines:
-			s.read += line
-		case said := <-s.logs: // nothing is left to do but to end the answer
-			return fmt.Errorf("the router said %q, the reader has %s, want %s", said, short(s.read), short(linesOf(known)))
-		case <-time.After(hang):
-			return fmt.Errorf("the answer did not end in %v, the reader has %s, want %s", hang, short(s.read), short(linesOf(known)))
-		}
-	}
-	if s.read != linesOf(known) || s.status != http.StatusOK || s.conditions != "same" || (s.broken != nil) != gaveUp {
-		return fmt.Errorf("the answer ended with status %d, conditions %q, error %v, lines %s\nwant 200, \"same\", cut %v, lines %s",
-			s.status, s.conditions, s.broken, short(s.read), gaveUp, short(linesOf(known)))
-	}
-	select {
-	case <-s.done:
-	case <-time.After(hang):
-		return fmt.Errorf("the router did not return in %v", hang)
-	}
-	select {
-	case d := <-s.dials:
-		s.conns = append(s.conns, d.conn)
-		return fmt.Errorf("the router dialled %s once more", d.address)
-	case said := <-s.logs:
-		return fmt.Errorf("the router said one thing more: %q", said)
-	default:
-		return nil
-	}
 }
