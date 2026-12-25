@@ -468,9 +468,9 @@ Added to rows that are there:
 "Does the stop rule apply?" one line more: "Milestone 5: no. Prices are published for GPUs and for one tiny model on a CPU. We found none for this model on a CPU, and no tool that does all five situations."
 
 **7. Words, *Pushed out*,** once more at the end. **This widens what the tool accepts.** Today the server's *counters* must show the tokens lost per push. vLLM has no such counter, so by the words of today its row is refused. With these words it would count:
-> vLLM does not count lost tokens either. It logs for each step how many tokens it read and wrote. The tool adds these lines up, refuses the run when they do not fit the server's counters, and the same limit holds.
+> vLLM does not count lost tokens either. It logs for each step how many tokens it read and wrote. The tool adds these lines up, refuses the run when they do not fit the server's counters, and the same limit holds. After a push-out no counter checks the tokens that were read again, and a table that uses this says so.
 
-**What speaks against it:** after a push-out no counter checks the context tokens of a line, and lost tokens are made of just those. The number of push-outs, the reads and the tokens written are checked. So a log that is wrong in this one number could make the row count although nobody had begun an answer. **What speaks for it:** in the trial the checks held in every batch, and a reviewer who worked the sums out again from vLLM's code found that honest lines cannot give too high a number (as he reported).
+**What speaks against it:** after a push-out no counter checks the context tokens of a line, and lost tokens are made of just those. The number of push-outs, the reads and the tokens written are checked. So a log that is wrong in this one number could make the row count although nobody had begun an answer. **What speaks for it:** in the trial the checks held in every batch, and a reviewer who worked the sums out again from vLLM's code found that honest lines cannot give too high a number (from the review, not kept in this repository).
 
 No other sentence is touched. *Together* holds as it is for a server that counts its steps and does not guess ahead. *Sent together, calculated apart* asks for evidence or a refusal, and we do not make that row. *Nothing from a cache* holds for vLLM without an exception.
 
