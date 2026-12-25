@@ -1,0 +1,6 @@
+# Sizes: Tiny names another file than reference/tiny has.
+file: internal/engine/sizes.go
+old: 89d7cf342cb88"
+new: 89d7cf342cb89"
+run: go test ./internal/engine -run '^TestSizesNameTheReferenceFiles$'
+says: --- FAIL: TestSizesNameTheReferenceFiles

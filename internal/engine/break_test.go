@@ -34,11 +34,7 @@ func read(t *testing.T, path string, into any) {
 // tiny loads the model anew and gives its six questions with their answers.
 func tiny(t *testing.T) (*engine.Model, []tinyQuestion) {
 	t.Helper()
-	file, err := os.ReadFile("../../reference/tiny/model.safetensors")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := engine.Load(file, engine.Tiny)
+	m, err := engine.Load("../../reference/tiny/model.safetensors", engine.Tiny)
 	if err != nil {
 		t.Fatal(err)
 	}

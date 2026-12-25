@@ -23,7 +23,6 @@ import (
 	"flag"
 	"fmt"
 	"math/rand/v2"
-	"os"
 	"testing"
 	"time"
 
@@ -64,7 +63,6 @@ type seen struct {
 
 // group is one round: its requests, their one pool, and who had which memory.
 type group struct {
-	file     []byte // of the model
 	rng      *rand.Rand
 	model    *engine.Model
 	pool     *memory.Pool
@@ -74,11 +72,7 @@ type group struct {
 }
 
 func TestRandomGroups(t *testing.T) {
-	file, err := os.ReadFile("../../reference/tiny/model.safetensors")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := engine.Load(file, engine.Tiny)
+	m, err := engine.Load("../../reference/tiny/model.safetensors", engine.Tiny)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +86,7 @@ func TestRandomGroups(t *testing.T) {
 	var total seen
 	for round := range *rounds {
 		size := []int{1, 3, 16}[rng.IntN(3)]
-		g := newGroup(t, file, rng, m, size, &total)
+		g := newGroup(t, rng, m, size, &total)
 		for step := 0; g.unfinished(); step++ {
 			if problem := g.step(t, step == 0); problem != "" {
 				t.Fatalf("seed %d, round %d, step %d, blocks of %d: %s", from, round, step, size, problem)
@@ -109,14 +103,14 @@ func TestRandomGroups(t *testing.T) {
 
 // newGroup makes the requests and takes each one alone. The pool they share has
 // just enough blocks for all of them, so one that is not given back is missed.
-func newGroup(t *testing.T, file []byte, rng *rand.Rand, m *engine.Model, size int, total *seen) *group {
-	g := &group{file: file, rng: rng, model: m, owner: map[*float32]int{}, seen: total}
+func newGroup(t *testing.T, rng *rand.Rand, m *engine.Model, size int, total *seen) *group {
+	g := &group{rng: rng, model: m, owner: map[*float32]int{}, seen: total}
 	limit := 0
 	for n := range 2 + rng.IntN(5) {
 		tokens := g.tokens(n)
-		r := &request{tokens: tokens, alone: alone(t, file, tokens)}
+		r := &request{tokens: tokens, alone: alone(t, tokens)}
 		// The yardstick itself has to stand still.
-		for position, again := range alone(t, file, tokens) {
+		for position, again := range alone(t, tokens) {
 			if again != r.alone[position] {
 				t.Fatalf("alone, twice: position %d of %v gave %s and then %s", position, tokens, r.alone[position], again)
 			}

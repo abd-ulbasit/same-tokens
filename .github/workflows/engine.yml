@@ -17,7 +17,6 @@ on:
       - internal/schedule/**
       - internal/sums/**
       - internal/verdict/**
-      - internal/weights/**
       - "!**/*_test.go"
       - reference/tokens.json
       - reference/values.json

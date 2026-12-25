@@ -3,9 +3,12 @@ package main
 // What is refused, and that nothing is left on disk then.
 
 import (
+	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abd-ulbasit/same-tokens/internal/engine"
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 )
 
@@ -118,7 +122,7 @@ func TestUnreadableFiles(t *testing.T) {
 	for _, c := range []struct{ model, sizes, ask, out, said string }{
 		{missing, "tiny", ask, out, missing},
 		{garbage, "tiny", ask, out, garbage},
-		{model, "smollm2", ask, out, "tensor model.embed_tokens.weight has shape [64 64]"},
+		{model, "smollm2", ask, out, "want " + engine.SmolLM2.File},
 		{model, "tiny", missing, out, missing},
 		{model, "tiny", garbage, out, "reading the ask file"},
 		{model, "tiny", ask, filepath.Join(missing, "run.json"), "cannot write"},
@@ -141,8 +145,9 @@ func TestOutThatExists(t *testing.T) {
 }
 
 // brokenModel is the tiny model with the largest bfloat16 in every weight of the
-// last normalize: it loads, and the first scores are not finite.
-func brokenModel(t *testing.T) string {
+// last normalize: it loads, and the first scores are not finite. Sizes names the
+// one file the engine takes, so the sizes given with it name this one.
+func brokenModel(t *testing.T) (string, engine.Sizes) {
 	t.Helper()
 	file, err := os.ReadFile(tiny + "model.safetensors")
 	if err != nil {
@@ -162,15 +167,35 @@ func brokenModel(t *testing.T) string {
 	for at := start + norm.Offsets[0]; at < start+norm.Offsets[1]; at += 2 {
 		binary.LittleEndian.PutUint16(file[at:], 0x7f7f)
 	}
-	return writeFile(t, "broken.safetensors", file)
+	s := engine.Tiny
+	s.File = fmt.Sprintf("%x", sha256.Sum256(file))
+	return writeFile(t, "broken.safetensors", file), s
 }
 
+// The command knows the sizes of two real files only, so this starts below it.
 func TestAQuestionThatFailsLeavesNoRun(t *testing.T) {
 	ask, _, _ := tinyAsk(t)
 	out := filepath.Join(t.TempDir(), "run.json")
-	args := []string{"-model", brokenModel(t), "-sizes", "tiny", "-ask", ask, "-out", out}
-	refused(t, args, out, "answering question 1 of 6", "score of token")
-	refused(t, append(args, "-together", "4", "-blocks", "8"), out, "step 0 with 6 questions in the line", "score of token")
+	model, sizes := brokenModel(t)
+	for _, c := range []struct {
+		together, blocks int
+		said             []string
+	}{
+		{0, 0, []string{"answering question 1 of 6", "score of token"}},
+		{4, 8, []string{"step 0 with 6 questions in the line", "score of token"}},
+	} {
+		o := options{model: model, sizeName: "tiny", sizes: sizes, ask: ask, out: out, threads: 1,
+			together: c.together, blocks: c.blocks, load: func() (float64, error) { return 0, nil }}
+		err := answerAsk(o, io.Discard)
+		for _, said := range c.said {
+			if err == nil || !strings.Contains(err.Error(), said) {
+				t.Errorf("together %d: %v, want %q", c.together, err, said)
+			}
+		}
+		if left, _ := filepath.Glob(out + "*"); len(left) != 0 {
+			t.Errorf("together %d: left on disk: %v", c.together, left)
+		}
+	}
 }
 
 // Four threads on one processor would be recorded as four.

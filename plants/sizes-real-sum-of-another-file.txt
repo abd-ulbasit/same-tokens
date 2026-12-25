@@ -1,0 +1,6 @@
+# Sizes: SmolLM2 names another file than reference/tokens.json.
+file: internal/engine/sizes.go
+old: a59955ef78d55da1"
+new: a59955ef78d55da2"
+run: go test ./internal/engine -run '^TestSizesNameTheReferenceFiles$'
+says: --- FAIL: TestSizesNameTheReferenceFiles

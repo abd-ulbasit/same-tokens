@@ -41,8 +41,8 @@ func (g *group) tokens(n int) []int {
 // thread, its own pool. It gives the fingerprint of the scores at each position.
 // The model is loaded anew, so that nothing a Model may keep from the group, or
 // from another request, can reach what the group is compared with.
-func alone(t *testing.T, file []byte, tokens []int) []string {
-	m, err := engine.Load(file, engine.Tiny)
+func alone(t *testing.T, tokens []int) []string {
+	m, err := engine.Load("../../reference/tiny/model.safetensors", engine.Tiny)
 	if err != nil {
 		t.Fatal(err)
 	}

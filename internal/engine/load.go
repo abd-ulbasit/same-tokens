@@ -11,13 +11,16 @@
 package engine
 
 import (
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"math"
+	"os"
 	"slices"
 
 	"github.com/abd-ulbasit/same-tokens/internal/sums"
-	"github.com/abd-ulbasit/same-tokens/internal/weights"
 )
 
 // Model is a loaded model. It is used by one goroutine at a time; Step starts its
@@ -54,13 +57,34 @@ type layer struct {
 	second, gate, up, down        []float32 // the half that thinks
 }
 
-// Load reads a model file and takes exactly the tensors that s asks for. A tensor
-// that is missing, extra, of another shape or not finite is refused.
-func Load(file []byte, s Sizes) (*Model, error) {
-	found, err := weights.Parse(file)
+// stored is what the header of a safetensors file says about one tensor.
+type stored struct {
+	Shape   []int  `json:"shape"`
+	Offsets [2]int `json:"data_offsets"` // bytes, counted from the end of the header
+}
+
+// Load reads the model file at path, which must be the one whose sha256 s.File
+// names, and takes exactly the tensors that s asks for. A tensor that is missing,
+// extra, of another shape or not finite is refused.
+func Load(path string, s Sizes) (*Model, error) {
+	file, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("engine: loading a model file of %d bytes: %w", len(file), err)
+		return nil, fmt.Errorf("engine: reading the model: %w", err)
 	}
+	// Before a single byte is used: what follows trusts the file, and does not
+	// check its offsets or its number type. These very bytes are then used; the
+	// file is not opened again, so nobody can exchange it in between.
+	if sum := fmt.Sprintf("%x", sha256.Sum256(file)); sum != s.File {
+		return nil, fmt.Errorf("engine: model file %s has sha256 %s, want %s", path, sum, s.File)
+	}
+	// 8 bytes give the length of the header in JSON, then come the numbers.
+	end := 8 + binary.LittleEndian.Uint64(file)
+	var found map[string]stored
+	if err := json.Unmarshal(file[8:end], &found); err != nil {
+		return nil, fmt.Errorf("engine: reading the header of %s: %w", path, err)
+	}
+	delete(found, "__metadata__") // free text about the file, not a tensor
+	data := file[end:]
 	m := &Model{sizes: s, layers: make([]layer, s.Layers)}
 	for _, want := range s.tensors(m) {
 		name := want.name + ".weight"
@@ -71,10 +95,11 @@ func Load(file []byte, s Sizes) (*Model, error) {
 		if !slices.Equal(got.Shape, want.shape) {
 			return nil, fmt.Errorf("engine: loading a model: tensor %s has shape %v, want %v", name, got.Shape, want.shape)
 		}
-		if i := notFinite(got.Values); i >= 0 {
-			return nil, fmt.Errorf("engine: loading a model: number %d of tensor %s is %v", i, name, got.Values[i])
+		values := numbers(data[got.Offsets[0]:got.Offsets[1]])
+		if i := notFinite(values); i >= 0 {
+			return nil, fmt.Errorf("engine: loading a model: number %d of tensor %s is %v", i, name, values[i])
 		}
-		*want.into = got.Values
+		*want.into = values
 		delete(found, name)
 	}
 	if len(found) > 0 {
@@ -84,6 +109,16 @@ func Load(file []byte, s Sizes) (*Model, error) {
 	m.cos, m.sin = sums.Angles(s.Positions, s.HeadWidth/2, s.AngleBase)
 	m.divisor = float32(math.Sqrt(float64(s.HeadWidth)))
 	return m, nil
+}
+
+// numbers turns bfloat16 numbers, lowest byte first, into float32. A bfloat16
+// is the top half of a float32, so this is exact.
+func numbers(data []byte) []float32 {
+	out := make([]float32, len(data)/2)
+	for i := range out {
+		out[i] = math.Float32frombits(uint32(binary.LittleEndian.Uint16(data[2*i:])) << 16)
+	}
+	return out
 }
 
 // notFinite gives the place of the first infinity or NaN, or -1.

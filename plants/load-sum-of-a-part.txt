@@ -1,0 +1,6 @@
+# Load: the sum is of as many bytes as the tiny file has, not of all.
+file: internal/engine/load.go
+old: sha256.Sum256(file));
+new: sha256.Sum256(file[:min(len(file), 121440)]));
+run: go test ./internal/engine -run '^TestLoadTakesOneFileOnly$'
+says: --- FAIL: TestLoadTakesOneFileOnly

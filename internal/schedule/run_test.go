@@ -17,11 +17,7 @@ import (
 
 func tiny(t testing.TB) *engine.Model {
 	t.Helper()
-	file, err := os.ReadFile("../../reference/tiny/model.safetensors")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := engine.Load(file, engine.Tiny)
+	m, err := engine.Load("../../reference/tiny/model.safetensors", engine.Tiny)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,0 @@
-file: internal/weights/weights.go
-old: << 16)
-new: << 15)
-run: go test ./internal/weights -run '^TestKnownNumbers$'
-says: --- FAIL: TestKnownNumbers

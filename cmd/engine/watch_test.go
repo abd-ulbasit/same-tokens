@@ -137,7 +137,7 @@ func TestNewerValuesReplaceOlder(t *testing.T) {
 func tinyModel(t *testing.T) (options, *engine.Model) {
 	t.Helper()
 	o := options{model: tiny + "model.safetensors", sizeName: "tiny", sizes: engine.Tiny, threads: 1}
-	model, _, err := loadModel(o)
+	model, err := loadModel(o)
 	if err != nil {
 		t.Fatal(err)
 	}

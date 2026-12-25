@@ -4,11 +4,8 @@ package main
 // is written. answering.go answers them.
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/abd-ulbasit/same-tokens/internal/engine"
 	"github.com/abd-ulbasit/same-tokens/internal/memory"
@@ -33,11 +30,11 @@ func answerAsk(o options, progress io.Writer) error {
 			return fmt.Errorf("%s: %w", o.ask, err)
 		}
 	}
-	model, hash, err := loadModel(o)
+	model, err := loadModel(o)
 	if err != nil {
 		return err
 	}
-	r := report.Run{SHA256: hash}
+	r := report.Run{SHA256: o.sizes.File}
 	// Before the first question, so that the run's own work is not in it.
 	if r.Load, err = o.load(); err != nil {
 		return err
@@ -48,20 +45,15 @@ func answerAsk(o options, progress io.Writer) error {
 	return keep(o.out, r)
 }
 
-// loadModel hashes the very bytes it loads: the file could change between two
-// reads.
-func loadModel(o options) (*engine.Model, string, error) {
-	file, err := os.ReadFile(o.model)
+// loadModel loads the one file that o.sizes names, so o.sizes.File is the sha256
+// of the bytes the model was made from.
+func loadModel(o options) (*engine.Model, error) {
+	model, err := engine.Load(o.model, o.sizes)
 	if err != nil {
-		return nil, "", fmt.Errorf("reading the model: %w", err)
-	}
-	model, err := engine.Load(file, o.sizes)
-	if err != nil {
-		return nil, "", fmt.Errorf("%s with -sizes %s: %w", o.model, o.sizeName, err)
+		return nil, fmt.Errorf("-sizes %s: %w", o.sizeName, err)
 	}
 	model.BreakRule1 = o.breakRule1
-	hash := sha256.Sum256(file)
-	return model, hex.EncodeToString(hash[:]), nil
+	return model, nil
 }
 
 // blocksFor is how many blocks one question needs: just those of the positions
