@@ -57,7 +57,12 @@ is() { # is MEANING command...
     failed=1
   fi
 }
-run() { status=0; "$repo/scripts/plant.sh" "$@" >"$tmp/out" 2>&1 || status=$?; }
+run() {
+  status=0
+  "$repo/scripts/plant.sh" "$@" >"$tmp/all" 2>&1 || status=$?
+  # A line that bash itself prints now and then on a Mac, see "set -m" in plant.sh.
+  grep -v ': child setpgid (.*Operation not permitted$' "$tmp/all" >"$tmp/out" || :
+}
 line() { grep -qxF -- "$1" "$tmp/out"; }
 empty() { [[ -z $(ls -A "$1") ]]; }
 plant() { printf '%s\n' "${@:2}" >"$repo/plants/$1.txt"; } # plant NAME LINE...
