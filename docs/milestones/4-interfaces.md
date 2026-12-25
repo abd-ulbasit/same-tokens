@@ -357,7 +357,7 @@ Before the first round each engine answers every question alone, one at a time, 
 | What is tested | the hand-over, at every place of **what the router passed on**. Not an engine in the middle of its work | that too: both answers are unfinished in the engine that dies |
 | Kills | 179, N from 1 to 179 | 100 |
 | Also | the two wrong versions, 20 kills each | the two wrong versions, 10 each |
-| Takes | about a minute on this Mac: 43 s, and twice 5 s, on a load of about 100 | 30 to 43 minutes for the rounds (18 to 26 s each), and more for the questions alone, the wrong versions and the cluster. Worked out from 7 kills on a busy Mac |
+| Takes | about a minute on this Mac: 43 s, and twice 5 s, on a load of about 100 | 36 minutes on this busy Mac: 25 for the 100 kills with the questions alone, 5 for each wrong version, the rest for the build and the cluster ([the official run](../evidence/kills/m1-pro.txt)) |
 
 The gate is needed: the tiny engine writes over 11,000 tokens a second, and without it 5 and 26 answers, in two runs of 200 kills, had ended before the kill. It makes the network slow, **not the engine**: `Run` never waits for a reader, so
 the engine goes on while the gate holds its tokens back. Right before 179 gated kills the victim had no unfinished answer 49 times, one 79 times, both 51 times. So this run says nothing about an engine that dies while it calculates. We say so and do not
@@ -376,7 +376,7 @@ Each engine has a Service with a fixed address. The router and the three ports a
 
 The rules of `main` ask for one name, `check`. That job always runs and is green only when each of the others is: a job that is passed over would count as green otherwise. J8 has to add `kills` to it.
 
-**On GitHub, the Pods:** `kills.yml`, by hand only: one job with the 100 kills (`kills.sh pods right`, 120 minutes), then one with the wrong versions (`kills.sh pods wrong`, 60 minutes). No round was timed there yet. kind and kubectl come with the runner ([its list](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md)).
+**On GitHub, the Pods:** `kills.yml`, by hand only: one job with the 100 kills (`kills.sh pods right`, 120 minutes), then one with the wrong versions (`kills.sh pods wrong`, 60 minutes). Time there, [2026-12-25](https://github.com/abd-ulbasit/same-tokens/actions/runs/51793101643): 31 minutes for the first job, 15 for the second. kind and kubectl come with the runner ([its list](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md)).
 
 **Built otherwise than said above** (J9). The job with the 100 kills has 120 minutes, not 60: in a trial on a busy Mac (load 22 to 73) the runs of 4, 10 and 10 kills took 222, 413 and 331 s, each with the questions alone before it, and the whole call with cluster and image 1,026 s. Every run has a new router, and engine Pods that a failed run left are removed with it. So the logs of a run that is not as wanted are fetched right after that run, not only at the end; after a run that ended well its engines' Pods are gone, and only the router has a log. A part of a run (`right` or `wrong`) keeps its records in a folder of its own and does not say that everything passed. A whole run that passed goes to `.cache/kills/passed-pods`, apart from that of the processes, which `make check` replaces. The lock is one for each clone: two clones at once are kept apart by the name of the cluster only, which the second refuses.
 

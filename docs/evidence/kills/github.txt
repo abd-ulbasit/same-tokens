@@ -1,0 +1,140 @@
+make kills, 2026-12-25, on GitHub: the workflow kills.yml on commit 9ccb029 of main ("Judge of milestone 4: make kills").
+https://github.com/abd-ulbasit/same-tokens/actions/runs/51793101643
+
+Two jobs, one after the other, each on a machine of its own (ubuntu-26.04, image 20261214.36.1, 4 processors):
+
+  the right version    AMD EPYC 7763
+  the two wrong ones   Intel Xeon 6975P-C
+
+Go 1.26.12, kind v0.33.0, kubectl v1.37.4, the node image pinned in deploy/cluster.yaml. SmolLM2-135M in 32-bit, 16 questions,
+64 tokens each, at temperature 0 and at 0.8 with a seed.
+
+The run went from 13:34:04Z to 14:20:42Z, 47 minutes. The job for the right version took 31 minutes, of which the script's
+100 kills and the questions alone were 1803 seconds. The job for the wrong versions took 15 minutes, of which they were 398
+and 404 seconds. The loads are in the lines below. The times say nothing about speed.
+
+The records are not kept here. Their sha256 are in the count at the end.
+
+== what the script and the judge printed, the right version
+No kind clusters found.
+kills: the records and what is said are written to .cache/kills/pods-K3iO2r
+sha256:38d3ed52a419c82f232ff301fc03a1b5e8583bc01283a818d06b6f50cb381293
+kills: making the cluster same-tokens-kills
+Image: "same-tokens:kills" with ID "sha256:38d3ed52a419c82f232ff301fc03a1b5e8583bc01283a818d06b6f50cb381293" not yet present on node "same-tokens-kills-control-plane", loading...
+serviceaccount/default condition met
+service/engine-0 created
+service/engine-1 created
+service/router created
+== right: 100 kills with signal 9, load before: 2.54, 1.06, 0.42
+pod/router created
+curl: (56) Recv failure: Connection reset by peer
+kills: 100 rounds are written to .cache/kills/pods-K3iO2r/right.json
+kills: right before the kill the victim had 0, 1 and 2 unfinished answers in 0, 0 and 100 rounds
+kills: 100 of pods
+temperature 0: 200 answers, 100 finished by another engine, 0 with other tokens, 0 with other fingerprints; no other token behind a hand-over
+temperature 0.8: 200 answers, 100 finished by another engine, 0 with other tokens, 0 with other fingerprints; no other token behind a hand-over
+answers lost: 0
+longest wait at a hand-over: 6559 ms
+push-outs in the survivors during the rounds: 0
+victims with 0, 1 and 2 unfinished answers right before the kill: 0, 0, 100, and 0 with another number
+ok      verdict kills pods reference/tokens.json reference/sampled.json .cache/kills/pods-K3iO2r/right.json
+took 1803 s
+kills: this part passed: the judge ended with 0 for the right version. The wrong ones were not run.
+kills: the records and what was said are in .cache/kills/pods-K3iO2r
+
+== what the script and the judge printed, the two wrong versions
+No kind clusters found.
+kills: the records and what is said are written to .cache/kills/pods-curWn0
+sha256:3426a192d74885a23a22c80bab9090d70867c45e597b4d2b99e0d06593e681dd
+kills: making the cluster same-tokens-kills
+Image: "same-tokens:kills" with ID "sha256:3426a192d74885a23a22c80bab9090d70867c45e597b4d2b99e0d06593e681dd" not yet present on node "same-tokens-kills-control-plane", loading...
+serviceaccount/default condition met
+service/engine-0 created
+service/engine-1 created
+service/router created
+== rule-1: 10 kills with signal 9, load before: 1.78, 0.62, 0.22
+pod/router created
+curl: (56) Recv failure: Connection reset by peer
+kills: 10 rounds are written to .cache/kills/pods-curWn0/rule-1.json
+kills: right before the kill the victim had 0, 1 and 2 unfinished answers in 0, 0 and 10 rounds
+kills: 10 of pods
+temperature 0: 20 answers, 10 finished by another engine, 0 with other tokens, 20 with other fingerprints; no other token behind a hand-over
+temperature 0.8: 20 answers, 10 finished by another engine, 0 with other tokens, 20 with other fingerprints; no other token behind a hand-over
+answers lost: 0
+longest wait at a hand-over: 2855 ms
+push-outs in the survivors during the rounds: 0
+victims with 0, 1 and 2 unfinished answers right before the kill: 0, 0, 10, and 0 with another number
+first difference: round 1, question 1 at 0, token 2: the fingerprint is ee240b1719edbc4c, alone 56398db73c76c1f1
+differ  verdict kills pods rule-1 reference/tokens.json reference/sampled.json .cache/kills/pods-curWn0/rule-1.json
+took 398 s
+== rule-4: 10 kills with signal 9, load before: 2.29, 1.75, 0.90
+pod "router" deleted from default namespace
+pod/router created
+curl: (56) Recv failure: Connection reset by peer
+kills: 10 rounds are written to .cache/kills/pods-curWn0/rule-4.json
+kills: right before the kill the victim had 0, 1 and 2 unfinished answers in 0, 0 and 10 rounds
+kills: 10 of pods
+temperature 0: 20 answers, 10 finished by another engine, 0 with other tokens, 0 with other fingerprints; no other token behind a hand-over
+temperature 0.8: 20 answers, 10 finished by another engine, 10 with other tokens, 10 with other fingerprints; first other token 0 to 4 tokens behind the hand-over
+answers lost: 0
+longest wait at a hand-over: 3503 ms
+push-outs in the survivors during the rounds: 0
+victims with 0, 1 and 2 unfinished answers right before the kill: 0, 0, 10, and 0 with another number
+first difference: round 1, question 9 at 0.8, token 3: the token is 7367, alone 9822
+differ  verdict kills pods rule-4 reference/tokens.json reference/sampled.json .cache/kills/pods-curWn0/rule-4.json
+took 404 s
+kills: this part passed: the judge ended with 1 for each wrong one. The right version was not run.
+kills: the records and what was said are in .cache/kills/pods-curWn0
+
+== a count of our own
+
+The same script as in m1-pro.txt, outside the repository, with nothing of the judge or of the Go code. It read the three
+records and reference/. No run files of "make together" from these machines were read. It came to the same as the judge.
+
+== right: sha256 088130b335d2c366dcdeb0d729bd6d8ccf0392eb93e4c3fbaac7685d9cb25c0c
+kills 100; alone: 32 and 32 answers, the two engines equal: True
+alone at 0: 16 answers, questions with other tokens than reference/: none; hash a7eb3ed8c5e53f39
+alone at 0.8: 16 answers, questions with other tokens than reference/: none; hash d3accd7d84c0633c
+push-outs in the survivors during the rounds: 0
+after the kills at 0: answers 200, complete (64 lines, no problem) 200, with other tokens 0, with other fingerprints 0, other tokens 0, other fingerprints 0, two engines wrote 100, one engine, with other tokens or fingerprints 0
+  hand-over after this many tokens of the answer: from 3 to 46, 37 different places
+after the kills at 0.8: answers 200, complete (64 lines, no problem) 200, with other tokens 0, with other fingerprints 0, other tokens 0, other fingerprints 0, two engines wrote 100, one engine, with other tokens or fingerprints 0
+  hand-over after this many tokens of the answer: from 2 to 41, 40 different places
+marks, positions and the survivor's own counts that do not fit: none
+victims ended: {'Failed 137 Error 0': 100} unfinished right before: {2: 100}
+hash of all answers after the kills, in the order of the record: dd29800cce557599
+  of those at 0: f46d2e32f5eeea5a
+  of those at 0.8: 9055044c09fc5c91
+alone at 0 against reference/fingerprints.json, tokens and fingerprints equal: True
+== rule-1: sha256 7850ddd4e7c074793e13001aa5cb1f92006722984c68129b9bbcd4ecd5797ae1
+kills 10; alone: 32 and 32 answers, the two engines equal: True
+alone at 0: 16 answers, questions with other tokens than reference/: none; hash a43ec617dff965f2
+alone at 0.8: 16 answers, questions with other tokens than reference/: none; hash 2ca72cc7e582d8f6
+push-outs in the survivors during the rounds: 0
+after the kills at 0: answers 20, complete (64 lines, no problem) 20, with other tokens 0, with other fingerprints 20, other tokens 0, other fingerprints 1210, two engines wrote 10, one engine, with other tokens or fingerprints 10
+  hand-over after this many tokens of the answer: from 3 to 40, 9 different places
+after the kills at 0.8: answers 20, complete (64 lines, no problem) 20, with other tokens 0, with other fingerprints 20, other tokens 0, other fingerprints 1262, two engines wrote 10, one engine, with other tokens or fingerprints 10
+  hand-over after this many tokens of the answer: from 2 to 39, 10 different places
+  first other fingerprint minus hand-over place, at 0 (value: answers): {-39: 1, -36: 1, -33: 1, -27: 1, -24: 1, -21: 1, -15: 1, -2: 1, 0: 2}
+  first other fingerprint minus hand-over place, at 0.8 (value: answers): {-39: 1, -36: 1, -33: 1, -30: 1, -27: 1, -24: 1, -21: 1, -15: 1, -2: 1, 0: 1}
+marks, positions and the survivor's own counts that do not fit: none
+victims ended: {'Failed 137 Error 0': 10} unfinished right before: {2: 10}
+hash of all answers after the kills, in the order of the record: 3f356a8c01d9ca00
+  of those at 0: a8aa7390e7d8e7c5
+  of those at 0.8: 23633bbe137db9b3
+== rule-4: sha256 c5788733f40af043eb7b4bf6e3dd07a19fad50dd1b526f4d6d5bbe7a88688674
+kills 10; alone: 32 and 32 answers, the two engines equal: True
+alone at 0: 16 answers, questions with other tokens than reference/: none; hash a7eb3ed8c5e53f39
+alone at 0.8: 16 answers, questions with other tokens than reference/: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]; hash a7968fa3e18f3dac
+push-outs in the survivors during the rounds: 0
+after the kills at 0: answers 20, complete (64 lines, no problem) 20, with other tokens 0, with other fingerprints 0, other tokens 0, other fingerprints 0, two engines wrote 10, one engine, with other tokens or fingerprints 0
+  hand-over after this many tokens of the answer: from 3 to 40, 10 different places
+after the kills at 0.8: answers 20, complete (64 lines, no problem) 20, with other tokens 10, with other fingerprints 10, other tokens 365, other fingerprints 374, two engines wrote 10, one engine, with other tokens or fingerprints 0
+  hand-over after this many tokens of the answer: from 2 to 39, 10 different places
+  first other token minus hand-over place, at 0.8 (value: answers): {0: 5, 1: 1, 2: 3, 4: 1}
+  first other fingerprint minus hand-over place, at 0.8 (value: answers): {1: 5, 2: 1, 3: 3, 5: 1}
+marks, positions and the survivor's own counts that do not fit: none
+victims ended: {'Failed 137 Error 0': 10} unfinished right before: {2: 10}
+hash of all answers after the kills, in the order of the record: d4e6eea6ad628bc3
+  of those at 0: 16f88e0b2302a2b2
+  of those at 0.8: 2cf4c344c18e08a2

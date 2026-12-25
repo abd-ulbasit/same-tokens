@@ -1,0 +1,138 @@
+make kills, 2026-12-25, on this Mac: Apple M1 Pro (arm64), Go 1.26.2. Docker 29.4.0 ran in a Colima virtual machine with 4
+processors and 6 GiB, kind v0.33.0, kubectl v1.35.4. The node image is the one pinned in deploy/cluster.yaml. SmolLM2-135M in
+32-bit, 16 questions, 64 tokens each, at temperature 0 and at 0.8 with a seed.
+
+Made on commit 09baa38 of a branch. The four programs of this run (engine, router, kills, verdict) and deploy/ are built from
+the same files as in "Judge of milestone 4: make kills", now commit 9ccb029 on main. scripts/kills.sh differs there in one
+thing: how it deletes the cluster and the image at the end. Other packages and tests differ too, but none of the four programs
+uses them.
+
+It started at 11:28:14Z and ended at 12:04:03Z with exit code 0, after 2149 seconds: 1507 for the right version, 312 and 284
+for the two wrong ones, the rest to build and to make and delete the cluster. The Mac was busy with other work (the load is
+in the lines below), so the times say nothing about speed. That holds for the waits at a hand-over too.
+
+The records are not kept here: right.json is 2.8 MB. Their sha256 are in the count at the end.
+
+Rule 4 shows only above temperature 0, and there it changes the answers alone too. Rule 1 also shows in answers that no kill
+touched: calculating together changes the bits.
+
+== what the script and the judge printed
+scripts/kills.sh pods
+No kind clusters found.
+kills: the records and what is said are written to .cache/kills/pods-1F9mcL
+sha256:ce52cc9ffd25e9d6c9e4a025c7c435be60ef7ff9eb9524560804139313ed81c7
+kills: making the cluster same-tokens-kills
+Image: "same-tokens:kills" with ID "sha256:ce52cc9ffd25e9d6c9e4a025c7c435be60ef7ff9eb9524560804139313ed81c7" not yet present on node "same-tokens-kills-control-plane", loading...
+serviceaccount/default condition met
+service/engine-0 created
+service/engine-1 created
+service/router created
+== right: 100 kills with signal 9, load before: 11.74 15.12 17.58
+pod/router created
+curl: (52) Empty reply from server
+curl: (52) Empty reply from server
+kills: 100 rounds are written to .cache/kills/pods-1F9mcL/right.json
+kills: right before the kill the victim had 0, 1 and 2 unfinished answers in 0, 0 and 100 rounds
+kills: 100 of pods
+temperature 0: 200 answers, 100 finished by another engine, 0 with other tokens, 0 with other fingerprints; no other token behind a hand-over
+temperature 0.8: 200 answers, 100 finished by another engine, 0 with other tokens, 0 with other fingerprints; no other token behind a hand-over
+answers lost: 0
+longest wait at a hand-over: 7989 ms
+push-outs in the survivors during the rounds: 0
+victims with 0, 1 and 2 unfinished answers right before the kill: 0, 0, 100, and 0 with another number
+ok      verdict kills pods reference/tokens.json reference/sampled.json .cache/kills/pods-1F9mcL/right.json
+took 1507 s
+== rule-1: 10 kills with signal 9, load before: 14.97 20.74 23.83
+pod "router" deleted from default namespace
+pod/router created
+curl: (52) Empty reply from server
+kills: 10 rounds are written to .cache/kills/pods-1F9mcL/rule-1.json
+kills: right before the kill the victim had 0, 1 and 2 unfinished answers in 0, 0 and 10 rounds
+kills: 10 of pods
+temperature 0: 20 answers, 10 finished by another engine, 0 with other tokens, 20 with other fingerprints; no other token behind a hand-over
+temperature 0.8: 20 answers, 10 finished by another engine, 0 with other tokens, 20 with other fingerprints; no other token behind a hand-over
+answers lost: 0
+longest wait at a hand-over: 3745 ms
+push-outs in the survivors during the rounds: 0
+victims with 0, 1 and 2 unfinished answers right before the kill: 0, 0, 10, and 0 with another number
+first difference: round 1, question 1 at 0, token 2: the fingerprint is ee240b1719edbc4c, alone 56398db73c76c1f1
+differ  verdict kills pods rule-1 reference/tokens.json reference/sampled.json .cache/kills/pods-1F9mcL/rule-1.json
+took 312 s
+== rule-4: 10 kills with signal 9, load before: 29.81 22.54 23.43
+pod "router" deleted from default namespace
+pod/router created
+curl: (52) Empty reply from server
+kills: 10 rounds are written to .cache/kills/pods-1F9mcL/rule-4.json
+kills: right before the kill the victim had 0, 1 and 2 unfinished answers in 0, 0 and 10 rounds
+kills: 10 of pods
+temperature 0: 20 answers, 10 finished by another engine, 0 with other tokens, 0 with other fingerprints; no other token behind a hand-over
+temperature 0.8: 20 answers, 10 finished by another engine, 10 with other tokens, 10 with other fingerprints; first other token 0 to 4 tokens behind the hand-over
+answers lost: 0
+longest wait at a hand-over: 3166 ms
+push-outs in the survivors during the rounds: 0
+victims with 0, 1 and 2 unfinished answers right before the kill: 0, 0, 10, and 0 with another number
+first difference: round 1, question 9 at 0.8, token 3: the token is 7367, alone 9822
+differ  verdict kills pods rule-4 reference/tokens.json reference/sampled.json .cache/kills/pods-1F9mcL/rule-4.json
+took 284 s
+kills: passed: the judge ended with 0 for the right version and with 1 for each wrong one
+kills: the records and what was said are in .cache/kills/passed-pods
+
+== a count of our own
+
+A small script in Python, run once beside the judge. It is not part of the repository and uses nothing of the judge or of the
+Go code: it reads the three records, reference/ and, for the last three lines of "right", the run files of the official
+"make together" and of the "make engine" before it, on the same Mac. It holds every answer after a kill against the same
+question asked alone, token by token and fingerprint by fingerprint. It takes the hand-over to be at the first line with the
+survivor's mark, and checks the marks against what the survivor counted itself. "hash" is as in same-bits.txt.
+It came to the same as the judge.
+
+== right: sha256 8b05cfa65a3e0a69fe1e14b22792bf819e72dc1e258723fcd5ef40359825f1a1
+kills 100; alone: 32 and 32 answers, the two engines equal: True
+alone at 0: 16 answers, questions with other tokens than reference/: none; hash a7eb3ed8c5e53f39
+alone at 0.8: 16 answers, questions with other tokens than reference/: none; hash d3accd7d84c0633c
+push-outs in the survivors during the rounds: 0
+after the kills at 0: answers 200, complete (64 lines, no problem) 200, with other tokens 0, with other fingerprints 0, other tokens 0, other fingerprints 0, two engines wrote 100, one engine, with other tokens or fingerprints 0
+  hand-over after this many tokens of the answer: from 3 to 46, 37 different places
+after the kills at 0.8: answers 200, complete (64 lines, no problem) 200, with other tokens 0, with other fingerprints 0, other tokens 0, other fingerprints 0, two engines wrote 100, one engine, with other tokens or fingerprints 0
+  hand-over after this many tokens of the answer: from 2 to 41, 40 different places
+marks, positions and the survivor's own counts that do not fit: none
+victims ended: {'Failed 137 Error 0': 100} unfinished right before: {2: 100}
+hash of all answers after the kills, in the order of the record: dd29800cce557599
+  of those at 0: f46d2e32f5eeea5a
+  of those at 0.8: 9055044c09fc5c91
+alone at 0 against reference/fingerprints.json, tokens and fingerprints equal: True
+make together, official M1 Pro run, 'alone': hash of all 2048 9d54c7ce39650e36
+alone at 0 equals its questions 1, 3, 5, ...: True
+alone at 0 equals make engine's first run of the same day: True
+== rule-1: sha256 25944e1afc78af6c84d03b7e8a57bd56fcc3d09f32675fd2fd6eb8fb9c59485a
+kills 10; alone: 32 and 32 answers, the two engines equal: True
+alone at 0: 16 answers, questions with other tokens than reference/: none; hash a43ec617dff965f2
+alone at 0.8: 16 answers, questions with other tokens than reference/: none; hash 2ca72cc7e582d8f6
+push-outs in the survivors during the rounds: 0
+after the kills at 0: answers 20, complete (64 lines, no problem) 20, with other tokens 0, with other fingerprints 20, other tokens 0, other fingerprints 1203, two engines wrote 10, one engine, with other tokens or fingerprints 10
+  hand-over after this many tokens of the answer: from 3 to 40, 10 different places
+after the kills at 0.8: answers 20, complete (64 lines, no problem) 20, with other tokens 0, with other fingerprints 20, other tokens 0, other fingerprints 1262, two engines wrote 10, one engine, with other tokens or fingerprints 10
+  hand-over after this many tokens of the answer: from 2 to 39, 10 different places
+  first other fingerprint minus hand-over place, at 0 (value: answers): {-39: 1, -36: 1, -33: 1, -27: 1, -24: 1, -21: 1, -15: 1, -2: 1, 0: 2}
+  first other fingerprint minus hand-over place, at 0.8 (value: answers): {-39: 1, -36: 1, -33: 1, -30: 1, -27: 1, -24: 1, -21: 1, -15: 1, -2: 1, 0: 1}
+marks, positions and the survivor's own counts that do not fit: none
+victims ended: {'Failed 137 Error 0': 10} unfinished right before: {2: 10}
+hash of all answers after the kills, in the order of the record: e8eed850f3e65144
+  of those at 0: e022b6cfa5f98140
+  of those at 0.8: a5010532938948df
+== rule-4: sha256 fa908661f2374fcf954096e83bcbe416323c3cea508bf770b32d00d27e2b4934
+kills 10; alone: 32 and 32 answers, the two engines equal: True
+alone at 0: 16 answers, questions with other tokens than reference/: none; hash a7eb3ed8c5e53f39
+alone at 0.8: 16 answers, questions with other tokens than reference/: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]; hash a7968fa3e18f3dac
+push-outs in the survivors during the rounds: 0
+after the kills at 0: answers 20, complete (64 lines, no problem) 20, with other tokens 0, with other fingerprints 0, other tokens 0, other fingerprints 0, two engines wrote 10, one engine, with other tokens or fingerprints 0
+  hand-over after this many tokens of the answer: from 3 to 40, 10 different places
+after the kills at 0.8: answers 20, complete (64 lines, no problem) 20, with other tokens 10, with other fingerprints 10, other tokens 365, other fingerprints 374, two engines wrote 10, one engine, with other tokens or fingerprints 0
+  hand-over after this many tokens of the answer: from 2 to 39, 10 different places
+  first other token minus hand-over place, at 0.8 (value: answers): {0: 5, 1: 1, 2: 3, 4: 1}
+  first other fingerprint minus hand-over place, at 0.8 (value: answers): {1: 5, 2: 1, 3: 3, 5: 1}
+marks, positions and the survivor's own counts that do not fit: none
+victims ended: {'Failed 137 Error 0': 10} unfinished right before: {2: 10}
+hash of all answers after the kills, in the order of the record: d4e6eea6ad628bc3
+  of those at 0: 16f88e0b2302a2b2
+  of those at 0.8: 2cf4c344c18e08a2
