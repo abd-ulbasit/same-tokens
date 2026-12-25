@@ -59,10 +59,11 @@ func tinyTensors(t *testing.T) map[string]made {
 	return tensors
 }
 
-// write makes a safetensors file of bfloat16 tensors.
+// write makes a safetensors file of bfloat16 tensors. Its header starts with a text
+// about the file, as in the real model: the tiny file has none.
 func write(t *testing.T, tensors map[string]made) []byte {
 	t.Helper()
-	header := map[string]any{}
+	header := map[string]any{"__metadata__": map[string]string{"format": "pt"}}
 	var data []byte
 	for name, x := range tensors {
 		begin := len(data)
@@ -123,6 +124,11 @@ func TestLoadRefusesOtherSizesAndNoFile(t *testing.T) {
 	s.File = Tiny.File
 	if _, err := Load(tinyPath, s); err == nil || !strings.Contains(err.Error(), "model.embed_tokens.weight has shape") {
 		t.Errorf("the tiny file as SmolLM2: %v", err)
+	}
+	s = Tiny
+	s.File = ""
+	if m, err := Load(tinyPath, s); err == nil || m != nil {
+		t.Error("sizes that name no file took one")
 	}
 	missing := filepath.Join(t.TempDir(), "missing")
 	if _, err := Load(missing, Tiny); err == nil || !strings.Contains(err.Error(), missing) {

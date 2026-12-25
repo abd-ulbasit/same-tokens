@@ -39,7 +39,7 @@ says it works on eight requests but takes them one by one gets no result for "to
 ## The engine
 
 A program in plain Go that reads the file of a small model, [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M),
-and answers with it: token numbers in, token numbers out. It takes this one file only, known by its sha256. No library does the sums. It runs on the processor alone, in 32-bit.
+and answers with it: token numbers in, token numbers out. It takes this file, known by its sha256, or the tiny made-up one of the tests, and no other. No library does the sums. It runs on the processor alone, in 32-bit.
 
 - **The right answer.** For 16 questions of 64 tokens each it gives the tokens that a
   [well-known library](https://github.com/huggingface/transformers) gives. For question 16 the numbers inside the model are nearly
