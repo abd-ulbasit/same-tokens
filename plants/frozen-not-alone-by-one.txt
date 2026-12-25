@@ -1,0 +1,6 @@
+# One call too few passes for alone.
+file: internal/judge/rules.go
+old: if calls < written {
+new: if calls < written-1 {
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: want "not-alone": the rule is not reached, or its limit moved

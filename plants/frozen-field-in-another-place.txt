@@ -1,0 +1,9 @@
+# The field stands elsewhere than the frozen texts have it: they are not read, the record's own text is.
+file: internal/record/record.go
+old:
+|	Cached   int   // the server's cached count for this answer
+new:
+|	Scores   []string `json:",omitempty"`
+|	Cached   int   // the server's cached count for this answer
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: written as the record writes it

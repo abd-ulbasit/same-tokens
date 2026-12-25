@@ -1,0 +1,9 @@
+# The record learns a field of milestone 5, and the judge of llama.cpp counts a file that has it.
+file: internal/record/record.go
+old:
+|	Servers           []Server // one per start, in order
+new:
+|	Servers           []Server // one per start, in order
+|	Unsaid            []string `json:",omitempty"`
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: a file with a field of milestone 5 counts a row
