@@ -232,6 +232,7 @@ engine that wrote the first token. Nothing on disk. If the router dies, its answ
 engine = the next in the list, one further for each answer
 again:
     ask engine for the rest: the tokens it remembers, and the length that is left
+    for the rest of an answer, read its /state first:   other conditions there: not taken, and it is not asked
     not taken (no connection, 503, other conditions):   next engine after 0.1 s. Give up when nobody took it for PATIENCE
     taken: for each whole line: is its position the next one? pass it on, then remember it
     the length is reached:                              done
@@ -239,6 +240,9 @@ again:
     cut off, half a line, or a wrong line:              close this connection, next engine.
                                                         Give up after three in a row that broke off like this and gave no new token
 ```
+
+**Why the state is read before a rest:** an engine calculates every question it takes to its end, so one under other conditions, asked again and again, is flooded with work nobody reads.
+`/state` breaks off and stays silent like the question. The header is still looked at: the engine can be another one a moment later. Whoever plays an engine in a test has to answer `/state` for a rest.
 
 | Question | Answer |
 |---|---|
@@ -253,7 +257,7 @@ again:
 | A second kill | The same loop. The model has three tries |
 | A question that breaks every engine that reads it | It takes three engines with it, then the reader gets an error |
 | No engine left | Before anything was sent: 502 with the reason. After that: the connection is cut, never ended in order, and the log says why |
-| A wrong question | The engine's 400 is passed on. Not asked twice |
+| A wrong question | The engine's 400 is passed on. Not asked twice. For the rest of an answer it is "not taken": another engine under the same conditions may have more blocks |
 | Other build, other model | The header differs, so this engine does not carry on. It may start new answers |
 
 The status goes to the reader as soon as an engine has taken the question. The test of the kills needs that: it sends the next question only then, so it knows the order.

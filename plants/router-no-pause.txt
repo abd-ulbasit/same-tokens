@@ -1,6 +1,6 @@
 # The next engine is asked at once after one did not take the question.
 file: internal/rescue/router.go
-old: case <-time.After(pause):
-new: case <-time.After(0):
+old: time.Sleep(pause)
+new: time.Sleep(0 * pause)
 run: go test -run '^TestNotTaken$' ./internal/rescue
 says: --- FAIL: TestNotTaken

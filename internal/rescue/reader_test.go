@@ -40,7 +40,7 @@ func readerLeaves(t *testing.T, first step, afterALine bool) {
 		select {
 		case <-over:
 			// The test has failed: end the router's answer, so that nothing hangs.
-			says(400, "the test is over")(w, request, q)
+			all(w, request, q)
 			return
 		default:
 		}

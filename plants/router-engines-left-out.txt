@@ -1,0 +1,6 @@
+# The command gives the router only a part of the engines.
+file: cmd/router/main.go
+old: Engines: o.engines,
+new: Engines: o.engines[len(o.engines)-1:],
+run: go test -run '^TestServes$' ./cmd/router
+says: --- FAIL: TestServes

@@ -116,18 +116,16 @@ func (c *closing) Close() error {
 // The engine stays alive and keeps its end open. The router must have closed
 // its own before it asks the next one.
 func TestTheOldConnectionIsClosedFirst(t *testing.T) {
-	for what, first := range map[string]step{
-		"after a wrong line": func(w http.ResponseWriter, request *http.Request, q wire.Question) {
-			writes("same", 1, "{}\n")(w, request, q)
-			silent(w, request, q)
-		},
-		"without a status": silent,
-	} {
-		t.Run(what, func(t *testing.T) { closedFirst(t, first) })
+	wrongLine := func(w http.ResponseWriter, request *http.Request, q wire.Question) {
+		writes("same", 1, "{}\n")(w, request, q)
+		silent(w, request, q)
 	}
+	// After the reader has the header, the state is read over one connection more.
+	t.Run("after a wrong line", func(t *testing.T) { closedFirst(t, wrongLine, 3) })
+	t.Run("without a status", func(t *testing.T) { closedFirst(t, silent, 2) })
 }
 
-func closedFirst(t *testing.T, first step) {
+func closedFirst(t *testing.T, first step, connections int) {
 	a, b := engine(t, first), engine(t, all)
 	r, _ := router(a.address, b.address)
 	r.status = time.Second
@@ -148,7 +146,7 @@ func closedFirst(t *testing.T, first step) {
 		return made[len(made)-1], nil
 	}
 	wantAnswer(t, ask(t, r), whole())
-	if len(made) != 2 {
-		t.Errorf("%d connections, want 2", len(made))
+	if len(made) != connections {
+		t.Errorf("%d connections, want %d", len(made), connections)
 	}
 }

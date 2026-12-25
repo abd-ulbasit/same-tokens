@@ -69,34 +69,78 @@ func (r *Router) transport() *http.Transport {
 	}
 }
 
-// ask asks engine for the rest of the answer. When it returns, its connection
-// is closed, so the router never reads from two engines.
-func (a *answer) ask(ctx context.Context, engine string) (outcome, error) {
+// exchange sends one request to an engine over a connection of its own. done
+// closes it. When there is no response, the outcome says what that counts as.
+func (a *answer) exchange(ctx context.Context, method, url string, body []byte) (response *http.Response, done func(), _ outcome, err error) {
 	var conn net.Conn
 	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
 		GotConn: func(info httptrace.GotConnInfo) { conn = info.Conn },
 	})
+	request, err := http.NewRequestWithContext(ctx, method, url, bytes.NewReader(body))
+	if err != nil {
+		return nil, nil, hopeless, fmt.Errorf("asking %s: %w", url, err)
+	}
+	response, err = a.engines.RoundTrip(request)
+	switch {
+	case err != nil && conn == nil:
+		return nil, nil, notTaken, fmt.Errorf("connecting: %w", err)
+	case err != nil: // the client has closed the connection
+		return nil, nil, brokeOff, fmt.Errorf("waiting for the status: %w", err)
+	}
+	return response, func() {
+		// Closing the body alone leaves the connection to be closed a moment later.
+		_ = conn.Close() // it is left either way
+		_ = response.Body.Close()
+	}, finished, nil
+}
+
+// look reads the state of an engine before it is asked for the rest of an
+// answer. An engine calculates every question it takes to its end, also when
+// the header then says that the router cannot use it. So one that says it runs
+// under other conditions must not be asked at all.
+func (a *answer) look(ctx context.Context, engine string) (outcome, error) {
+	// A state is small and ready at once, so the limit holds for all of it.
+	ctx, cancel := context.WithTimeout(ctx, a.engines.ResponseHeaderTimeout)
+	defer cancel()
+	response, done, result, err := a.exchange(ctx, http.MethodGet, "http://"+engine+"/state", nil)
+	if err != nil {
+		return result, fmt.Errorf("reading the state: %w", err)
+	}
+	defer done()
+	if response.StatusCode != http.StatusOK {
+		return notTaken, fmt.Errorf("status %d for the state", response.StatusCode)
+	}
+	state, err := listen.ReadState(response.Body)
+	switch {
+	case err != nil:
+		return brokeOff, err
+	case state.Conditions != a.conditions:
+		return notTaken, a.otherConditions(state.Conditions)
+	}
+	return finished, nil
+}
+
+func (a *answer) otherConditions(theirs string) error {
+	return fmt.Errorf("other conditions: %.200q, the answer began under %.200q", theirs, a.conditions)
+}
+
+// ask asks engine for the rest of the answer. When it returns, its connection
+// is closed, so the router never reads from two engines.
+func (a *answer) ask(ctx context.Context, engine string) (outcome, error) {
+	if a.conditions != "" {
+		if result, err := a.look(ctx, engine); err != nil {
+			return result, err
+		}
+	}
 	body, err := json.Marshal(a.next)
 	if err != nil {
 		return hopeless, fmt.Errorf("writing the question for %s: %w", engine, err)
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://"+engine+"/answer", bytes.NewReader(body))
+	response, done, result, err := a.exchange(ctx, http.MethodPost, "http://"+engine+"/answer", body)
 	if err != nil {
-		return hopeless, fmt.Errorf("asking %s: %w", engine, err)
+		return result, err
 	}
-	response, err := a.engines.RoundTrip(request)
-	switch {
-	case err != nil && conn == nil:
-		return notTaken, fmt.Errorf("connecting: %w", err)
-	case err != nil:
-		_ = conn.Close() // the client may close it only a moment later
-		return brokeOff, fmt.Errorf("waiting for the status: %w", err)
-	}
-	defer func() {
-		// Closing the body alone leaves the connection to be closed a moment later.
-		_ = conn.Close() // it is left either way
-		_ = response.Body.Close()
-	}()
+	defer done()
 	switch response.StatusCode {
 	case http.StatusOK:
 	case http.StatusBadRequest:
@@ -114,14 +158,16 @@ func (a *answer) ask(ctx context.Context, engine string) (outcome, error) {
 	return a.pass(response.Body)
 }
 
-// refuse passes on an engine's "the question is wrong". It is not asked twice.
+// refuse passes on an engine's "the question is wrong": it is not asked twice.
+// Not so for the rest of an answer: an engine under the same conditions may
+// have more blocks, and take it.
 func (a *answer) refuse(response *http.Response) (outcome, error) {
 	text, err := io.ReadAll(io.LimitReader(response.Body, wire.Limit))
 	if err != nil {
 		a.router.Log.Printf("reading why the question was refused: %v", err)
 	}
 	if a.conditions != "" {
-		return hopeless, fmt.Errorf("an engine refused the rest of the question: %.200q", text)
+		return notTaken, fmt.Errorf("it refused the rest of the question: %.200q", text)
 	}
 	a.w.Header().Set("Content-Type", response.Header.Get("Content-Type"))
 	a.w.WriteHeader(http.StatusBadRequest)
@@ -139,9 +185,8 @@ func (a *answer) take(header http.Header) error {
 	case len(marks) != 1 || marks[0] == "":
 		return fmt.Errorf("%d headers %s, want one that says something", len(marks), wire.Conditions)
 	case a.conditions != "" && marks[0] != a.conditions:
-		return fmt.Errorf("other conditions: %.200q, the answer began under %.200q", marks[0], a.conditions)
+		return a.otherConditions(marks[0])
 	}
-	a.refused = time.Time{}
 	if a.conditions == "" {
 		a.conditions = marks[0]
 		a.w.Header().Set(wire.Conditions, a.conditions)

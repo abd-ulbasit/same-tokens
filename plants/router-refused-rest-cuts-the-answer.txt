@@ -1,0 +1,6 @@
+# One engine calls the rest of an answer wrong, and no other is asked.
+file: internal/rescue/engine.go
+old: return notTaken, fmt.Errorf("it refused the rest
+new: return hopeless, fmt.Errorf("it refused the rest
+run: go test -run '^TestAWrongQuestion$/another_engine_takes_it' ./internal/rescue
+says: --- FAIL: TestAWrongQuestion

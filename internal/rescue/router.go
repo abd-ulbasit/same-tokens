@@ -12,18 +12,18 @@
 //   - The conditions of an answer are those in the header its reader got, also
 //     when the engine that sent it wrote no token.
 //   - The clock of Patience starts when nobody takes the question, and is
-//     cleared when an engine does. A minute without a status is not on it.
+//     cleared when an engine breaks off: the minute spent on it is not on it.
 //   - "Not taken" between two break-offs does not set their count back.
 //   - Lines behind the last one wanted are not read.
 //   - A line above 1 KiB is a wrong line.
 //   - Any path but /answer is 404, also /state. Any method but POST is 405.
-//   - A 400 for the rest of an answer cuts the connection to the reader.
+//   - A state that cannot be read is a break-off. The limit for the status
+//     holds for all of the state.
 //   - A reader that takes nothing is waited for: there is no timer for silence.
 package rescue
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log"
 	"net"
@@ -74,7 +74,9 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, request *http.Request) {
 		return
 	}
 	a := &answer{router: r, engines: r.transport(), w: w, next: question}
-	a.carry(request.Context())
+	if err := a.carry(request.Context()); err != nil {
+		a.giveUp(err)
+	}
 }
 
 // answer is one answer in the router's hands, and all that it remembers of it.
@@ -86,42 +88,40 @@ type answer struct {
 	next       wire.Question // what the next engine is asked: all tokens passed on, the length left
 	conditions string        // in the header the reader got, "" while nothing was sent
 	broke      int           // engines in a row that broke off and gave no new token
-	refused    time.Time     // since when nobody takes the question, zero after somebody did
+	refused    time.Time     // since when nobody takes the question, zero after a break-off
 }
 
-// carry asks one engine after the other until the answer has its length.
-func (a *answer) carry(ctx context.Context) {
+// carry asks one engine after the other until the answer has its length, or
+// says why it cannot get there.
+func (a *answer) carry(ctx context.Context) error {
 	r := a.router
 	for n := r.turn.Add(1) - 1; ; n++ {
 		engine := r.Engines[n%uint64(len(r.Engines))]
 		had := len(a.next.Tokens)
-		outcome, err := a.ask(ctx, engine)
-		if outcome == finished {
-			return
+		result, err := a.ask(ctx, engine)
+		if result == finished {
+			return nil
 		}
 		if gone := ctx.Err(); gone != nil {
-			a.giveUp(fmt.Errorf("the reader left: %w", gone))
-			return
+			return fmt.Errorf("the reader left: %w", gone)
 		}
-		switch outcome {
+		switch result {
 		case hopeless:
-			a.giveUp(err)
-			return
+			return err
 		case notTaken:
-			if err := a.waitFor(ctx, engine, err); err != nil {
-				a.giveUp(err)
-				return
+			if err := a.waitFor(engine, err); err != nil {
+				return err
 			}
 		case brokeOff:
 			r.Log.Printf("left engine %s at position %d: %v", engine, len(a.next.Tokens), err)
+			a.refused = time.Time{}
 			if len(a.next.Tokens) > had {
 				a.broke = 0
 			} else {
 				a.broke++
 			}
 			if a.broke == breaks {
-				a.giveUp(fmt.Errorf("%d engines in a row broke off and gave no new token, the last %s: %w", breaks, engine, err))
-				return
+				return fmt.Errorf("%d engines in a row broke off and gave no new token, the last %s: %w", breaks, engine, err)
 			}
 		}
 	}
@@ -129,7 +129,7 @@ func (a *answer) carry(ctx context.Context) {
 
 // waitFor is the pause after an engine that did not take the question. It ends
 // the search when nobody has taken it for Patience.
-func (a *answer) waitFor(ctx context.Context, engine string, why error) error {
+func (a *answer) waitFor(engine string, why error) error {
 	now := time.Now
 	if a.router.now != nil {
 		now = a.router.now
@@ -140,12 +140,8 @@ func (a *answer) waitFor(ctx context.Context, engine string, why error) error {
 	if now().Sub(a.refused) >= a.router.Patience {
 		return fmt.Errorf("nobody took the question for %v, last %s: %w", a.router.Patience, engine, why)
 	}
-	select {
-	case <-time.After(pause):
-		return nil
-	case <-ctx.Done():
-		return errors.New("the reader left")
-	}
+	time.Sleep(pause) // short enough not to look at the reader meanwhile
+	return nil
 }
 
 // giveUp ends an answer that cannot be finished. A reader that has nothing yet

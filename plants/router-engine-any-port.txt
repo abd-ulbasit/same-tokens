@@ -1,0 +1,8 @@
+# Anything may stand where the port belongs.
+file: cmd/router/main.go
+old: return err == nil && number > 0
+new:
+|_, _ = number, err
+|	return port != ""
+run: go test -run '^TestWrongFlags$' ./cmd/router
+says: --- FAIL: TestWrongFlags

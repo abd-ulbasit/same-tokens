@@ -1,6 +1,8 @@
-# The clock of Patience runs on after an engine took the question.
-file: internal/rescue/engine.go
-old: a.refused = time.Time{}
-new: a.refused = a.refused.Add(0)
+# The clock of Patience runs on after an engine broke off: the minute spent on a mute one counts.
+file: internal/rescue/router.go
+old:
+|			a.refused = time.Time{}
+|
+new:
 run: go test -run '^TestPatience$' ./internal/rescue
 says: --- FAIL: TestPatience

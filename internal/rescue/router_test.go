@@ -101,13 +101,26 @@ func TestNotTaken(t *testing.T) {
 }
 
 // An engine under other conditions does not carry on an answer, also after it
-// was refused once: the conditions are those of the engine that began.
+// was refused once: the conditions are those of the engine that began. Its state
+// says so, and it is not asked. The header counts when the state said otherwise.
 func TestOtherConditionsDoNotCarryOn(t *testing.T) {
-	a := engine(t, cuts(1, ""), says(503, "full"), all)
-	b := engine(t, writes("other", 3, ""))
-	r, _ := router(a.address, b.address)
-	wantAnswer(t, ask(t, r), whole())
-	wantAsked(t, a, 0, 1, 1)
+	for what, c := range map[string]struct {
+		state string
+		asked []int
+	}{
+		"the state says so":                    {"other", nil},
+		"only the header, a moment after that": {"same", []int{1, 1}},
+	} {
+		t.Run(what, func(t *testing.T) {
+			a := engine(t, cuts(1, ""), says(503, "full"), all)
+			b := engine(t, writes("other", 3, ""))
+			b.states = []step{isIn(c.state)}
+			r, _ := router(a.address, b.address)
+			wantAnswer(t, ask(t, r), whole())
+			wantAsked(t, a, 0, 1, 1)
+			wantAsked(t, b, c.asked...)
+		})
+	}
 }
 
 // The header went to the reader, so it holds also when that engine wrote nothing.
@@ -122,6 +135,9 @@ func TestAnEngineUnderOtherConditionsMayBeginAnswers(t *testing.T) {
 	a := engine(t, writes("other", 4, ""))
 	r, _ := router(a.address)
 	wantAnswer(t, ask(t, r), got{status: 200, body: lines(3, 7), conditions: "other"})
+	if a.looks() != 0 {
+		t.Errorf("the state was read %d times before the beginning", a.looks())
+	}
 }
 
 func TestNoEngineBeforeAnythingWasSent(t *testing.T) {
@@ -157,7 +173,15 @@ func TestPatience(t *testing.T) {
 		}
 	}
 	full := says(503, "full")
-	t.Run("starts again when taken", func(t *testing.T) {
+	t.Run("a break-off is not on it", func(t *testing.T) {
+		a := engine(t, full, full, all)
+		mute := engine(t, later(3*time.Second, silent))
+		mute.states = []step{later(3*time.Second, silent)}
+		r, _ := router(a.address, mute.address)
+		r.Patience, r.status, r.now = 2*time.Second, 2*time.Second, func() time.Time { return clock }
+		wantAnswer(t, ask(t, r), whole())
+	})
+	t.Run("starts again after a break-off", func(t *testing.T) {
 		a := engine(t, full, later(50*time.Second, cuts(1, "")), later(50*time.Second, full), later(50*time.Second, all))
 		r, _ := router(a.address)
 		r.Patience, r.now = time.Minute, func() time.Time { return clock }
@@ -193,6 +217,16 @@ func TestGivesUpAfterThree(t *testing.T) {
 		}
 		wantAsked(t, a, 0, 0, 0)
 	})
+	t.Run("states that break off count too", func(t *testing.T) {
+		a := engine(t, cuts(0, ""))
+		a.states = []step{says(200, "{}")}
+		r, _ := router(a.address)
+		wantAnswer(t, ask(t, r), got{status: 200, conditions: "same", cut: true})
+		wantAsked(t, a, 0)
+		if a.looks() != 2 {
+			t.Errorf("the state was read %d times, want 2", a.looks())
+		}
+	})
 	t.Run("a full line in between does not count and does not help", func(t *testing.T) {
 		full := says(503, "full")
 		a := engine(t, cuts(0, ""), full, cuts(0, ""), full, cuts(0, ""), all)
@@ -218,12 +252,21 @@ func TestAWrongQuestion(t *testing.T) {
 		wantAsked(t, a, 0)
 		wantAsked(t, b)
 	})
-	t.Run("for the rest of an answer", func(t *testing.T) {
-		a, b := engine(t, cuts(1, "")), engine(t, says(400, "no blocks"))
-		r, said := router(a.address, b.address)
-		wantAnswer(t, ask(t, r), got{status: 200, body: lines(3, 4), conditions: "same", cut: true})
-		wantAsked(t, a, 0)
+	t.Run("for the rest, another engine takes it", func(t *testing.T) {
+		a, b := engine(t, cuts(1, ""), all), engine(t, says(400, "no blocks"))
+		r, _ := router(a.address, b.address)
+		wantAnswer(t, ask(t, r), whole())
+		wantAsked(t, a, 0, 1)
 		wantAsked(t, b, 1)
+	})
+	t.Run("for the rest, nobody takes it", func(t *testing.T) {
+		a := engine(t, cuts(1, ""), says(400, "no blocks"))
+		r, said := router(a.address)
+		r.Patience = pause
+		wantAnswer(t, ask(t, r), got{status: 200, body: lines(3, 4), conditions: "same", cut: true})
+		if asked := a.questions(); len(asked) < 2 || asked[1].Length != 3 {
+			t.Errorf("the engine was asked %+v", asked)
+		}
 		if !strings.Contains(said.String(), "no blocks") {
 			t.Errorf("the log says %q", said)
 		}

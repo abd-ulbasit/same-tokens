@@ -2,5 +2,5 @@
 file: internal/rescue/engine.go
 old: a.next.Length--
 new: a.next.Length -= 0
-run: go test -run '^TestAWrongQuestion$' ./internal/rescue
+run: go test -run '^TestAWrongQuestion$/nobody_takes_it' ./internal/rescue
 says: --- FAIL: TestAWrongQuestion

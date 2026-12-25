@@ -1,0 +1,8 @@
+# A reader that never ends its header holds its connection for ever.
+file: cmd/router/main.go
+old:
+|		ReadHeaderTimeout: 10 * time.Second,
+|
+new:
+run: go test -run '^TestReadingARequestHasALimit$' ./cmd/router
+says: --- FAIL: TestReadingARequestHasALimit

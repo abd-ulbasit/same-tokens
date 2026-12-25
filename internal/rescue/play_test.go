@@ -62,12 +62,14 @@ type played struct {
 	mu      sync.Mutex
 	steps   []step
 	asked   []wire.Question
-	open    int // connections
+	open    int    // connections
+	states  []step // for GET /state, used like steps
+	looked  int
 }
 
 func engine(t *testing.T, steps ...step) *played {
 	t.Helper()
-	p := &played{steps: steps}
+	p := &played{steps: steps, states: []step{isIn("same")}}
 	server := httptest.NewUnstartedServer(http.HandlerFunc(p.serve))
 	server.Config.ConnState = p.count
 	server.Config.ErrorLog = log.New(io.Discard, "", 0)
@@ -81,6 +83,14 @@ func engine(t *testing.T, steps ...step) *played {
 }
 
 func (p *played) serve(w http.ResponseWriter, request *http.Request) {
+	if request.Method == http.MethodGet && request.URL.Path == "/state" {
+		p.mu.Lock()
+		next := p.states[min(p.looked, len(p.states)-1)]
+		p.looked++
+		p.mu.Unlock()
+		next(w, request, wire.Question{})
+		return
+	}
 	q, err := wire.ReadQuestion(request.Body)
 	if err != nil || request.Method != http.MethodPost || request.URL.Path != "/answer" {
 		http.Error(w, "the test's engine cannot read this", http.StatusTeapot)

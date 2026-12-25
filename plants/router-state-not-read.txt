@@ -1,0 +1,10 @@
+# The state is not read before a rest: an engine under other conditions is asked again and again.
+file: internal/rescue/engine.go
+old:
+|if a.conditions != "" {
+|		if result
+new:
+|if a.conditions == "-" {
+|		if result
+run: go test -run '^TestOtherConditionsDoNotCarryOn$/the_state_says_so' ./internal/rescue
+says: --- FAIL: TestOtherConditionsDoNotCarryOn

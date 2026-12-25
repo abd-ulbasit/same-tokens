@@ -1,12 +1,12 @@
 # The conditions are those of the engine asked last: one refused once is taken the next time.
 file: internal/rescue/engine.go
 old:
-|		return fmt.Errorf("other conditions: %.200q, the answer began under %.200q", marks[0], a.conditions)
+|		return a.otherConditions(marks[0])
 |
 new:
-|		was := a.conditions
+|		why := a.otherConditions(marks[0])
 |		a.conditions = marks[0]
-|		return fmt.Errorf("other conditions: %.200q, the answer began under %.200q", marks[0], was)
+|		return why
 |
 run: go test -run '^TestOtherConditionsDoNotCarryOn$' ./internal/rescue
 says: --- FAIL: TestOtherConditionsDoNotCarryOn

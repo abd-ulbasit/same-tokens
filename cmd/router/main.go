@@ -16,8 +16,10 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/abd-ulbasit/same-tokens/internal/rescue"
 )
@@ -54,13 +56,17 @@ func run(args []string, errs io.Writer) int {
 }
 
 func serve(listener net.Listener, o options, errs io.Writer) error {
+	err := newServer(o, errs).Serve(listener)
+	return fmt.Errorf("serving on %s: %w", listener.Addr(), err)
+}
+
+func newServer(o options, errs io.Writer) *http.Server {
 	said := log.New(errs, "router: ", log.LstdFlags)
-	server := &http.Server{
+	return &http.Server{
 		Handler:           &rescue.Router{Engines: o.engines, Patience: o.patience, Log: said},
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          said,
 	}
-	return fmt.Errorf("serving on %s: %w", listener.Addr(), server.Serve(listener))
 }
 
 func parseOptions(args []string) (options, error) {
@@ -86,10 +92,19 @@ func parseOptions(args []string) (options, error) {
 	}
 	o.engines = strings.Split(engines, ",")
 	for _, engine := range o.engines {
-		host, port, err := net.SplitHostPort(engine)
-		if err != nil || host == "" || port == "" || strings.Contains(port, "/") {
+		if !isAddress(engine) {
 			return o, fmt.Errorf("-engines: engine %q is not HOST:PORT", engine)
 		}
 	}
 	return o, nil
+}
+
+// isAddress says whether engine is HOST:PORT and can stand in a URL as it is.
+func isAddress(engine string) bool {
+	host, port, err := net.SplitHostPort(engine)
+	if err != nil || host == "" || strings.ContainsAny(host, "/?#@") || strings.ContainsFunc(engine, unicode.IsSpace) {
+		return false
+	}
+	number, err := strconv.ParseUint(port, 10, 16)
+	return err == nil && number > 0
 }
