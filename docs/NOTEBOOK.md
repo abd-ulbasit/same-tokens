@@ -84,3 +84,36 @@ answer has 64 tokens and is compared with the same question asked alone, without
 **What I did not know:**
 
 **Explained back:**
+
+## Milestone 5: the price, and others, before running it
+
+Our own engine answers 48 questions in the five situations of the tool, on the safe path and on the fast path that breaks rule 1, and the
+speed of both is measured with eight at once; vLLM answers together too. [The design](milestones/5.md) can be read before, but do not open
+[the evidence](evidence/README.md) or the file for the builders before this is filled in.
+
+| Our engine: situation | Path | Answers I expect to change, out of 48 | Will scores change? | Why |
+|---|---|---|---|---|
+| alone, twice | safe | | | |
+| alone, twice | fast | | | |
+| together | safe | | | |
+| together | fast | | | |
+| too little memory | safe | | | |
+| too little memory | fast | | | |
+| finished by a new request | safe | | | |
+| finished by a new request | fast | | | |
+| killed half way | safe | | | |
+| killed half way | fast | | | |
+
+| With eight at once, how many times as fast will the fast path be? | Why |
+|---|---|
+| | |
+
+| vLLM | Answers I expect to change, out of 48 | Why |
+|---|---|---|
+| together | | |
+
+**After:**
+
+**What I did not know:**
+
+**Explained back:**
