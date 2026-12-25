@@ -424,7 +424,7 @@ Exit code 0: passed. 1: judged, and an answer is not that of alone. 2: refused. 
 | **right version: not every question was handed over at temperature 0 and at 0.8** | one good round copied a hundred times under new marks passed every other rule |
 | **right version: the places of the hand-over, at each temperature, are not all of 1 to length-1 (processes), or fewer than 20 different ones (Pods)** | the same. A place is the number of lines before the survivor's first. With Pods it is where the kill happened to fall: cuts 1 to 40 give 40 |
 
-**What the judge takes on trust,** because the record is all it sees: the kubelet's words about a Pod, the `waiting` in `Last`, that `Last` was read right before the kill, and what the survivor says is `waiting`. With Pods also how many lines of the victim were written after `Last`: only the router's lines with its mark tell. The program that kills has to do these right, and its own tests show it (J8, J9).
+**What the judge takes on trust,** because the record is all it sees: the kubelet's words about a Pod, the `waiting` in `Last`, that `Last` was read right before the kill, that the first victim was asked `Alone` one question at a time (its steps show it only in part: a small overlap can hide behind its two later questions), and what the survivor says is `waiting`. With Pods also how many lines of the victim were written after `Last`: only the router's lines with its mark tell. The program that kills has to do these right, and its own tests show it (J8, J9).
 
 The smallest numbers of kills, of places and of different questions are arguments of the judging function, so that a small test with real engines can ask for less. The command never does.
 

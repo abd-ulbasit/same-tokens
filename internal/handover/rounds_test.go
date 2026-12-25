@@ -323,7 +323,9 @@ func TestKillsRefusedAloneTogether(t *testing.T) {
 	// It wrote 5 tokens since with processes and with Pods: 3 steps or more.
 	victim := change{"the victim", func(r *kills.Run) { r.Kills[0].Last.Steps-- }, exitRefused,
 		"round 1: the victim made 98 steps, at least 99 if alone was asked one at a time"}
-	checkChanges(t, "processes", "", []change{survivor, victim})
+	// 6 tokens can be written in the same 3 steps.
+	even := change{"an even number since", func(r *kills.Run) { r.Kills[0].Last.Written++ }, exitPassed, "kills: 12 of processes"}
+	checkChanges(t, "processes", "", []change{survivor, victim, even})
 	checkChanges(t, "pods", "", []change{survivor, victim})
 	checkChanges(t, "processes", "rule 1", []change{survivor, victim})
 }
