@@ -117,7 +117,8 @@ func (p *process) kill(ctx context.Context) (int, error) {
 // silent asks at the address of a killed engine for a state, once. The mark of
 // that engine means that it lives: the process that was killed is not the one
 // that serves, and no record may say that the engine was killed. Another mark is
-// another program on the port, and no answer is what a dead engine gives.
+// another program on the port. A dead engine gives no connection. One that takes
+// the question and does not answer in time could be alive and busy.
 func silent(ctx context.Context, address, mark string) error {
 	short, cancel := context.WithTimeout(ctx, deadWithin)
 	defer cancel()
@@ -125,6 +126,9 @@ func silent(ctx context.Context, address, mark string) error {
 	switch {
 	case ctx.Err() != nil:
 		return fmt.Errorf("asking the killed engine at %s: %w", address, ctx.Err())
+	case short.Err() != nil:
+		return fmt.Errorf("something at %s takes a question and does not answer in %v, after the engine there was "+
+			"killed: it cannot be told that the engine is gone", address, deadWithin)
 	case err == nil && state.Engine == mark:
 		return fmt.Errorf("the engine at %s still answers after its process was killed: something other than "+
 			"that process is the engine; it is still running and has to be ended by hand", address)

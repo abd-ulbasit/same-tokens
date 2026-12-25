@@ -242,14 +242,14 @@ func TestSilent(t *testing.T) {
 			w.Write(text)
 		}, false},
 		{"no state", func(w http.ResponseWriter, r *http.Request) { http.NotFound(w, r) }, false},
-		{"nothing", func(http.ResponseWriter, *http.Request) { <-release }, false},
+		{"no answer in time", func(http.ResponseWriter, *http.Request) { <-release }, true},
 	} {
 		server := httptest.NewServer(c.answer)
 		err := silent(context.Background(), server.Listener.Addr().String(), "A")
 		if (err != nil) != c.refused {
 			t.Errorf("%s: %v, refused should be %v", c.name, err, c.refused)
 		}
-		if c.name == "nothing" {
+		if c.name == "no answer in time" {
 			close(release)
 		}
 		server.Close()

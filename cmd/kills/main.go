@@ -9,8 +9,8 @@
 // run without a record.
 //
 // It ends with 0 when a record was written and with 2 when there is none, never
-// with 1. Nothing it started goes on running. Only when it is itself ended with
-// signal 9 it can stop nothing.
+// with 1. Nothing it started goes on running, but for two cases: it is itself ended
+// with signal 9, or a kill missed the engine, and then the error names its address.
 package main
 
 import (

@@ -1,0 +1,6 @@
+# An engine that is alive and answers late counts as killed.
+file: cmd/kills/process.go
+old: case short.Err() != nil:
+new: case false:
+run: go test ./cmd/kills -run '^TestSilent$'
+says: no answer in time: <nil>, refused should be true
