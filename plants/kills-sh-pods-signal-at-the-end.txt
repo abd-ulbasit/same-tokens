@@ -1,8 +1,9 @@
-# Ctrl-C while the cluster is deleted at the end leaves it.
+# Ctrl-C while the cluster is deleted at the end leaves it, and ends with 2. Only the code shows that every time: on a slow
+# machine the cluster is gone before the script stops its deletion.
 file: scripts/kills.sh
 old:
 |  trap '' INT TERM HUP # the end has begun: the cluster must go whole
 |
 new:
 run: scripts/kills-test.sh pods-signals
-says: FAIL    the cluster and the image are deleted all the same at the end
+says: FAIL    signals during kind-delete at the end: it ends with 0

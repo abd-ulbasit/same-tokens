@@ -1,0 +1,9 @@
+# A field that no list of keys has.
+file: internal/record/record.go
+old:
+|	SharedMemory bool   // kv_unified, from the log
+new:
+|	SharedMemory bool   // kv_unified, from the log
+|	Threads      int    `json:",omitempty"`
+run: go test ./internal/judge -run '^TestNoFieldIsForgotten$'
+says: the record has a field "Server.Threads"

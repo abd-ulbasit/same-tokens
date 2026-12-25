@@ -1,0 +1,6 @@
+# A round after 7 warm-up tokens counts.
+file: internal/judge/speed.go
+old: const warmUp = 8
+new: const warmUp = 7
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: warmed by 7 tokens: read true

@@ -68,7 +68,7 @@ check-python: ## format and lint the Python file
 check-text: ## no em dash, home path, email address or token in text files
 	scripts/check-text.sh
 
-check-tokens: ## reference/tokens.json and questions/48.json are well formed
+check-tokens: ## reference/tokens.json and the files in questions/ are well formed
 	$(TOOL) python reference/reference.py form
 
 # A folder that is not there fails: the evidence is all three, those from the
@@ -87,7 +87,7 @@ specs: ## check the models in specs/ and their maps (needs Java and Node)
 specs-write: ## on purpose only: replace the maps in specs/ after a change of a model
 	specs/check.sh --write-map
 
-reference: ## check questions/48.json with the tokenizer, answer 16 questions again, compare with the committed tokens and layer values
+reference: ## check the files in questions/ with the tokenizer, answer 16 questions again, compare with the committed tokens and layer values
 	$(UV) python reference/reference.py compare
 
 reference-write: ## on purpose only: replace reference/tokens.json, values.json, sampled.json and tiny/ (not the weights)

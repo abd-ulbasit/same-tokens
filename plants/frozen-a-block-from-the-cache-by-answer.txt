@@ -1,0 +1,6 @@
+# A whole number of blocks may come from the cache, by an answer.
+file: internal/judge/rules.go
+old: fromCache = fromCache || a.Cached != 0
+new: fromCache = fromCache || a.Cached%16 != 0
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: 16 tokens from the cache, by the answer: read true

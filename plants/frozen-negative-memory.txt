@@ -1,0 +1,6 @@
+# The reader takes a negative Memory.
+file: internal/record/file.go
+old: if found[1] != "Signal" {
+new: if found[1] != "Signal" && found[1] != "Memory" {
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: a negative memory:

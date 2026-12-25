@@ -1,0 +1,6 @@
+# A push-out that lost nothing is not held to the longest question.
+file: internal/judge/situations.go
+old: if whole < int64(longest) || whole == int64(longest) && rest == 0 {
+new: if lost != 0 && (whole < int64(longest) || whole == int64(longest) && rest == 0) {
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: pushed out and nothing lost: read true
