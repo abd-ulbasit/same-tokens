@@ -1,0 +1,6 @@
+# An engine that said nothing is named as safe.
+file: internal/table/engine.go
+old: if s.Build == "" {
+new: if s.Build == "?" {
+run: go test -run TestThePathIsNamedByEnginesThatSaidWhatTheyAre ./internal/table
+says: --- FAIL: TestThePathIsNamedByEnginesThatSaidWhatTheyAre

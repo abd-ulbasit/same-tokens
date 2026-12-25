@@ -8,10 +8,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 	"github.com/abd-ulbasit/same-tokens/internal/situations"
-	"github.com/abd-ulbasit/same-tokens/internal/table"
 )
 
 // priceCommand is run for the price. load reads the machine's load.
@@ -41,18 +39,8 @@ func priceCommand(ctx context.Context, args []string, stdout, stderr io.Writer,
 	if err != nil {
 		return false, err
 	}
-	paths := judge.PathPrice(kept)
-	if err := table.Price(stdout, kept, paths); err != nil {
-		return false, err
-	}
-	// The judge's words for a price that stopped early count the engines. Why it
-	// stopped is said under them, and to whoever reads only the errors.
-	why := stoppedRound(p.Rounds)
-	fmt.Fprint(stderr, why)
-	if _, err := io.WriteString(stdout, why); err != nil {
-		return false, fmt.Errorf("printing why the price stopped: %w", err)
-	}
-	return paths.Code != judge.Counts, nil
+	fmt.Fprint(stderr, stoppedRound(kept.Rounds)) // for whoever reads only the errors
+	return showPrice(kept, stdout)
 }
 
 // stoppedRound says what went wrong in the round that ended the price, or "".

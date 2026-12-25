@@ -1,6 +1,6 @@
 # Why a price stopped early is not on standard output.
-file: cmd/sametokens/paths.go
-old: io.WriteString(stdout, why)
-new: io.WriteString(stdout, why[:0])
+file: cmd/sametokens/show.go
+old: io.WriteString(stdout, stoppedRound(p.Rounds))
+new: io.WriteString(stdout, stoppedRound(nil))
 run: go test -run TestPriceSaysWhyItsRoundsStopped ./cmd/sametokens
 says: --- FAIL: TestPriceSaysWhyItsRoundsStopped

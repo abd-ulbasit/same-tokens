@@ -24,11 +24,11 @@ const usage = `usage:
   sametokens run -o FILE -limit N -memory N -low-memory N [flags] -- COMMAND...
   sametokens speed -o FILE -limit N -memory N [flags] -- COMMAND...
   sametokens price -server engine -o FILE -memory N -switch=ARGUMENT [flags] -- COMMAND...
-  sametokens show [-speed SPEED-FILE] FILE
+  sametokens show [-speed SPEED-FILE] FILE      (a results file, or a price file without -speed)
 flags: -questions FILE -length N -at-once N -start-limit TIME -answer-limit TIME -logs DIR
        (-length is 128 answer tokens, and 64 for price)
        -also FILE (more than once: a file of the server that COMMAND does not name)
-       -cuts N,N and -server llama.cpp|engine (run and price; with engine there is no -limit)
+       -cuts N,N (run only); -server llama.cpp|engine (run and price; with engine there is no -limit)
 In COMMAND, put quotes around '{port}', '{memory}' and '{limit}'.
 `
 

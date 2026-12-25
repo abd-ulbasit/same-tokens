@@ -23,6 +23,7 @@ func toEngine(r record.Record) record.Record {
 	for i := range r.Servers {
 		s := &r.Servers[i]
 		s.Build, s.LargestStep, s.SharedMemory, s.Streams = "program=0000 system=made/up", 0, false, 0
+		s.Info = s.Build
 	}
 	for i := range r.Runs {
 		run := &r.Runs[i]
@@ -78,6 +79,7 @@ func mixedEngine() record.Record {
 	r.Runs[2].Answers[1].Scores[2] = other
 	r.Runs[3].Answers[0].Tokens = []int{10, 11, 99, 13}
 	r.Runs[3].Answers[0].Scores[1] = other
+	r.Runs[3].Answers[0].Scores[2] = other
 	r.Runs[5].Answers[2].Scores[0] = other
 	r.Kills[4].Counts = []int{1, 2, 4}
 	return r
@@ -86,6 +88,7 @@ func mixedEngine() record.Record {
 func disagreeing() record.Record {
 	r := toEngine(small(1))
 	r.Servers[1].Broken = "rule 1"
+	r.Servers[1].Info += " broken=1"
 	return r
 }
 
@@ -95,6 +98,28 @@ func TestSavedEngineTables(t *testing.T) {
 		record record.Record
 	}{{"engine", mixedEngine()}, {"engine-two-paths", disagreeing()}} {
 		saved(t, c.file, printed(t, c.record.Head, judge.Table(c.record), nil))
+	}
+}
+
+// An engine that never said what it is has no path to name, and does not add one
+// beside those that did.
+func TestThePathIsNamedByEnginesThatSaidWhatTheyAre(t *testing.T) {
+	dead := record.Server{Memory: 256}
+	safe, fast := record.Server{Build: "b"}, record.Server{Build: "b", Broken: "rule 1"}
+	const isSafe, isFast = "safe: no server says that it breaks a rule", "fast: the servers break rule 1 on purpose"
+	for _, c := range []struct {
+		servers []record.Server
+		want    string
+	}{
+		{nil, "not recorded"},
+		{[]record.Server{dead, dead}, "not recorded"},
+		{[]record.Server{safe, dead}, isSafe},
+		{[]record.Server{dead, fast}, isFast},
+		{[]record.Server{safe, fast}, "not one value: " + isSafe + " | " + isFast},
+	} {
+		if got := pathLine(c.servers); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.servers, got, c.want)
+		}
 	}
 }
 
@@ -193,7 +218,7 @@ func TestPathLine(t *testing.T) {
 		h := engineHead()
 		h.Servers = nil
 		for _, broken := range c.broken {
-			h.Servers = append(h.Servers, record.Server{Broken: broken})
+			h.Servers = append(h.Servers, record.Server{Build: "b", Broken: broken})
 		}
 		got := printed(t, h, nil, nil)
 		if !strings.Contains(got, "\n"+c.want+"\nCompared: a fingerprint of all scores for every new token.\n") {

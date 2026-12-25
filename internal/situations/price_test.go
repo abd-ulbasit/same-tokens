@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
@@ -31,9 +32,9 @@ func started(pids string) int {
 
 // pricePlan has 10 questions, so that the warm-up's 8 differ from all of them.
 // The first token of each tells it apart.
-func pricePlan(t *testing.T) (p Plan, pids string) {
+func pricePlan(t *testing.T, more ...string) (p Plan, pids string) {
 	t.Helper()
-	p, pids = quickPlan(t, "-threads", "1")
+	p, pids = quickPlan(t, append([]string{"-threads", "1"}, more...)...)
 	// Short answers: the order of the questions is what these tests are about.
 	p.Length, p.Questions = 8, nil
 	for i := range 10 {
@@ -74,9 +75,41 @@ func askedIn(t *testing.T, log string) (groups [][]int) {
 	return groups
 }
 
+// timedPart is how long the engine saw between the reading of its counters
+// before the timed questions and the one after them.
+func timedPart(t *testing.T, log string) time.Duration {
+	t.Helper()
+	text, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var last, before int64
+	groups, asking := 0, false
+	for line := range strings.Lines(string(text)) {
+		word, rest, _ := strings.Cut(strings.TrimSpace(line), " ")
+		switch word {
+		case "asked":
+			if !asking {
+				groups, asking, before = groups+1, true, last
+			}
+		case "state":
+			if last, err = strconv.ParseInt(rest, 10, 64); err != nil {
+				t.Fatal(err)
+			}
+			if asking && groups == 2 {
+				return time.Duration(last - before)
+			}
+			asking = false
+		}
+	}
+	t.Fatalf("%s: no timed part", log)
+	return 0
+}
+
 func TestThePriceTimesSixteenRoundsEachOnANewEngine(t *testing.T) {
 	t.Parallel()
-	p, pids := pricePlan(t)
+	// The first warm-up of the first engine takes a second.
+	p, pids := pricePlan(t, "-slow-first", "1s")
 	var sawAtLoad []int
 	load := func() (float64, error) {
 		sawAtLoad = append(sawAtLoad, started(pids))
@@ -124,6 +157,12 @@ func TestThePriceTimesSixteenRoundsEachOnANewEngine(t *testing.T) {
 			t.Errorf("round %d: fast %v, load %v, problem %q", i+1, round.Fast, round.Run.Load, round.Run.Problem)
 		}
 	}
+	// The clock covers the timed questions alone: with the warm-up in it, round 1
+	// would hold that second and be longer than what lies around the questions.
+	around := timedPart(t, filepath.Join(p.Logs, "server-1.log"))
+	if took := got.Rounds[0].Run.Seconds; took <= 0 || took > around.Seconds() {
+		t.Errorf("round 1 took %v s, the engine saw %v around its questions", took, around)
+	}
 	if got.Switch != "-break-rule-1" || slices.Contains(got.Command, got.Switch) || got.Speaks != "engine" {
 		t.Errorf("switch %q, command %q, speaks %q", got.Switch, got.Command, got.Speaks)
 	}
@@ -134,6 +173,35 @@ func TestThePriceTimesSixteenRoundsEachOnANewEngine(t *testing.T) {
 	}
 	if err := record.WritePrice(io.Discard, got); err != nil {
 		t.Error(err)
+	}
+}
+
+// The file says the switch that the fast rounds were given, whatever it is.
+func TestTheSwitchIsTheOneGiven(t *testing.T) {
+	t.Parallel()
+	const given = "-break-rule-1=true"
+	p, pids := pricePlan(t)
+	got, err := Price(context.Background(), p, given, func() (float64, error) {
+		if started(pids) == 2 {
+			return 0, errors.New("enough")
+		}
+		return 0.5, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	noneLeft(t, pids)
+	for round, with := range []bool{false, true} {
+		text, err := os.ReadFile(filepath.Join(p.Logs, fmt.Sprintf("server-%d.log", round+1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(text), `"`+given+`"`) != with {
+			t.Errorf("round %d: given the switch %v, want %v", round+1, !with, with)
+		}
+	}
+	if got.Switch != given {
+		t.Errorf("switch %q, want %q", got.Switch, given)
 	}
 }
 

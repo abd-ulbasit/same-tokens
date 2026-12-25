@@ -17,6 +17,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -46,6 +47,7 @@ func serveQuickEngine(args []string) error {
 	port := flags.Int("port", 0, "")
 	holdAfter := flags.Int("hold-after", -1, "starts before the first engine that is killed")
 	holdLength := flags.Int("hold-length", 0, "the length of an answer that will be killed")
+	slow := flags.Duration("slow-first", 0, "how long the first request of the first start waits")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -59,18 +61,22 @@ func serveQuickEngine(args []string) error {
 	}
 	holds := *holdAfter >= 0 && start > *holdAfter
 	fmt.Fprintf(os.Stderr, "arguments %q\n", args)
+	var once sync.Once
 	logged := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		var q wire.Question
 		if json.Unmarshal(body, &q) == nil && len(q.Tokens) > 0 {
 			fmt.Fprintf(os.Stderr, "asked %d\n", q.Tokens[0])
+			if start == 1 {
+				once.Do(func() { time.Sleep(*slow) })
+			}
 			// Only a first half asks for the whole length on these engines.
 			if holds && q.Length == *holdLength {
 				w = &allButLast{ResponseWriter: w, left: q.Length, gone: r.Context().Done()}
 			}
 		} else {
-			fmt.Fprintln(os.Stderr, "state")
+			fmt.Fprintf(os.Stderr, "state %d\n", time.Now().UnixNano())
 		}
 		engine.ServeHTTP(w, r)
 	})

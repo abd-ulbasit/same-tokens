@@ -31,9 +31,13 @@ This table is about what happened in these situations, for this model, on this t
 // pathLine says which path the servers of the file took, as they say it. Where
 // they do not all say the same, every answer is named: the table must not stand
 // under the name of one of them.
+// An engine with no build never said what it is, so it has no path to name.
 func pathLine(servers []record.Server) string {
 	var paths []string
 	for _, s := range servers {
+		if s.Build == "" {
+			continue
+		}
 		switch s.Broken {
 		case "":
 			paths = append(paths, "safe: no server says that it breaks a rule")

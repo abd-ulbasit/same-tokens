@@ -140,9 +140,13 @@ func TestAWholeRunOfTheEngine(t *testing.T) {
 	t.Parallel()
 	b := newBench(t)
 	b.write("three.json", three)
+	b.engineScript("")
 	got := b.call("run", "-server", "engine", "-o", b.path("out.json"), "-questions", b.path("three.json"),
 		"-logs", b.path("logs"), "-length", "32", "-at-once", "4", "-cuts", "8", "-memory", "64", "-low-memory", "6",
-		"--", b.path("server.sh"), "-speaks", "engine", "-state", b.folder, "-together", "8", "-blocks", "{memory}", "--port", "{port}")
+		// 6 engines before the kills: alone, again, together twice, little memory
+		// and one cut.
+		"--", b.path("engine.sh"), "-state", b.folder, "-together", "8", "-blocks", "{memory}", "--port", "{port}",
+		"-hold-after", "6", "-hold-length", "32")
 	want(t, got, 0, "3 questions, 32 tokens each", b.path("out.json"))
 	// Again, together twice, little memory, finished and killed.
 	if strings.Contains(got.stdout, "REFUSED") || strings.Count(got.stdout, "0 of 3") != 12 {

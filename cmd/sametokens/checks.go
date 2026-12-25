@@ -7,9 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
+	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/own"
+	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
 func checkStart(o options, asked [][]int) error {
@@ -21,6 +24,11 @@ func checkStart(o options, asked [][]int) error {
 	longest := 0
 	for _, question := range asked {
 		longest = max(longest, len(question))
+	}
+	if engine {
+		if err := checkEngine(o, asked); err != nil {
+			return err
+		}
 	}
 	switch {
 	case p.LowMemory > 0 && p.LowMemory < p.Limit: // speed has no -low-memory
@@ -69,3 +77,75 @@ const engineBlock = 16
 // tokens in all. The last token of an answer is never calculated, so it takes no
 // room.
 func fitsBlocks(tokens, blocks int) bool { return (tokens-2)/engineBlock < blocks }
+
+// checkEngine is what only a run of our engine can be sure to be refused for.
+func checkEngine(o options, asked [][]int) error {
+	if err := checkBeginnings(asked); err != nil {
+		return fmt.Errorf("-questions %s: %w", o.questions, err)
+	}
+	if o.fastSwitch == "" { // not price
+		return nil
+	}
+	if err := checkSwitch(o.plan.Command, o.fastSwitch); err != nil {
+		return err
+	}
+	return checkThreads(o.plan.Command)
+}
+
+// checkBeginnings wants no two questions with the same first block: one would
+// find the other's in the engine, and the judge would refuse the rows. What the
+// answers to shorter questions add cannot be known before.
+func checkBeginnings(asked [][]int) error {
+	seen := map[[engineBlock]int]int{}
+	for i, question := range asked {
+		if len(question) < engineBlock {
+			continue
+		}
+		block := [engineBlock]int(question[:engineBlock])
+		if first, found := seen[block]; found {
+			return fmt.Errorf("questions %d and %d begin with the same %d tokens: one would find the other's blocks, "+
+				"and the run would be refused", first, i+1, engineBlock)
+		}
+		seen[block] = i + 1
+	}
+	return nil
+}
+
+// checkSwitch asks the judge about the switch and the command, with a price that
+// holds nothing else: the judge looks at both before it looks at a round.
+func checkSwitch(command []string, fastSwitch string) error {
+	empty := record.Price{Switch: fastSwitch, Head: record.Head{
+		Speaks: own.Kind.Name, Unsaid: own.Kind.Unsaid, Command: command, Length: 1, Servers: make([]record.Server, 16),
+	}}
+	for i := range 16 {
+		run := record.Run{Situation: record.Together, Problem: "nothing was run"}
+		empty.Rounds = append(empty.Rounds, record.PriceRound{Fast: i%4 == 1 || i%4 == 2, Run: run})
+	}
+	if paths := judge.PathPrice(empty); paths.Code == judge.WrongPath {
+		return errors.New(paths.Refused)
+	}
+	return nil
+}
+
+// checkThreads wants "-threads" and a number of 1 or more once, written the
+// plain way: the judge holds the load against that number. Its own reading of
+// the command is not exported, so a test holds this one against it.
+func checkThreads(command []string) error {
+	found, plain := 0, false
+	for i, word := range command {
+		name, _, _ := strings.Cut(word, "=")
+		if name != "-threads" && name != "--threads" {
+			continue
+		}
+		found++
+		if word == "-threads" && i+1 < len(command) {
+			n, err := strconv.Atoi(command[i+1])
+			plain = err == nil && n >= 1 && strconv.Itoa(n) == command[i+1]
+		}
+	}
+	if found != 1 || !plain {
+		return errors.New(`the command after -- must hold "-threads" with a number of 1 or more exactly once: ` +
+			"the price's load is judged against it")
+	}
+	return nil
+}

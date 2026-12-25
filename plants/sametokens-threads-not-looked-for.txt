@@ -1,0 +1,6 @@
+# A price without -threads runs all its engines.
+file: cmd/sametokens/checks.go
+old: return checkThreads(o.plan.Command)
+new: return nil
+run: go test -run TestPriceThatIsSureToBeRefusedStartsNothing ./cmd/sametokens
+says: --- FAIL: TestPriceThatIsSureToBeRefusedStartsNothing
