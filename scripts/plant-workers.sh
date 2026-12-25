@@ -43,14 +43,15 @@ jobs_of() {
   }' "$@"
 }
 
-# work NUMBER: a worker. Making the folder of a job takes it: only one can. A result
-# gets its name under results/ when it is whole.
+# work NUMBER: a worker. Making the file of a job takes it: with set -C only one can.
+# Not mkdir: that of Ubuntu 26.04 (uutils 0.10.0) sometimes lets two make the same folder.
+# A result gets its name under results/ when it is whole.
 work() {
   local mine="$own/w$1" j i
   export TMPDIR="$mine/tmp"
   mkdir "$mine" || die "making the folder $mine"
   for ((j = 0; j < ${#jobs[@]}; j++)); do
-    mkdir "$own/job-$j" 2>/dev/null || continue
+    (set -C && : >"$own/job-$j") 2>/dev/null || continue
     for i in ${jobs[j]}; do
       report "${plants[i]}"
       mv "$mine/lines" "$own/results/$i" || die "keeping the result of ${plants[i]}"

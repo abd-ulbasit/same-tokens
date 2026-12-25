@@ -79,7 +79,7 @@ fi
 if part results; then
 # A plant that no worker takes: here the command takes the job of the next one.
 anew
-quick a wrong 'mkdir ../../job-1'
+quick a wrong ': >../../job-1'
 quick b wrong1 true
 run
 is "a plant that no worker takes ends with 2" test "$status" = 2
@@ -154,7 +154,5 @@ stopped HUP 129 -
 plant w4 'file: word.txt' 'old: right' 'new: wrong4' "run: trap '' TERM; $waiting" 'says: x'
 stopped TERM 143 ''
 # A second Ctrl-C while the script still waits for that command.
-# There is no plant for this: when the first signal comes at a certain instant, bash passes
-# over the second by itself, and the clean-up ends well with the mistake in it too.
 stopped INT 130 - again
 fi
