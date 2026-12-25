@@ -63,6 +63,8 @@ work() {
   for ((j = 0; j < ${#jobs[@]}; j++)); do
     (set -C && : >"$own/job-$j") 2>/dev/null || continue
     for i in ${jobs[j]}; do
+      # $$ is the script. When it was killed, nobody will read this.
+      kill -0 $$ 2>/dev/null || return 1
       report "${plants[i]}"
       mv "$mine/lines" "$own/results/$i" || die "keeping the result of ${plants[i]}"
     done
@@ -76,7 +78,7 @@ show() {
   # It is not in the group in front: a terminal set to "tostop" would stop it for writing.
   trap '' TTOU
   while [ $last = no ]; do
-    # $$ is the script. When it was killed, nobody will ever make that file.
+    # When the script was killed, nobody will ever make that file.
     kill -0 $$ 2>/dev/null || return 1
     # Looked at first: every result was there before the file.
     [ ! -e "$own/all-done" ] || last=yes

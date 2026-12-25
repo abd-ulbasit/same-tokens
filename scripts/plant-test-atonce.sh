@@ -24,6 +24,18 @@ own_group() {
   status=0 && wait $! || status=$?
 }
 
+# ends SCRIPT: whether all of it ends by itself, looked at 100 times. What does not is
+# ended here, each with its group: a command of a worker has another name.
+ends() {
+  local i pid
+  for ((i = 0; i < 100; i++)); do
+    pgrep -f "$1" >"$tmp/left" || return 0
+    sleep 0.1
+  done
+  while read -r pid; do kill -- "-$pid" || kill "$pid" || :; done <"$tmp/left"
+  return 1
+}
+
 if part values; then
 anew
 for bad in 0 17 '' ' 4' 04 four -1; do
@@ -117,16 +129,15 @@ quick dies wrong "echo 'ok      plant dies: caught' >../../results/0; $killer"
 PLANTS_AT_ONCE=2 own_group
 is "a worker that ends badly ends with 2, with all results there" test "$status" = 2
 
-# The script itself is killed and can clean up nothing. What it started must still end.
+# The script itself is killed and can clean up nothing. What it started must still end, and
+# begin no other plant. The command waits until the script is gone, or b could begin before.
 anew
-quick orphans wrong 'kill -KILL $(ps -o ppid= -p $(ps -o pgid= -p $$))'
+quick a wrong 'p=$(ps -o ppid= -p $(ps -o pgid= -p $$)); kill -KILL $p; while kill -0 $p 2>/dev/null; do sleep 0.1; done'
+quick b wrong1 'echo b >>"$SEEN"'
 own_group 2>/dev/null # bash tells of the kill
-for ((i = 0; i < 100; i++)); do
-  pgrep -f "$repo/scripts/plant.sh" >"$tmp/out" || break
-  sleep 0.1
-done
-is "when the script is killed, what it started ends" test "$status $(cat "$tmp/out")" = "137 "
-while read -r pid; do kill "$pid" 2>/dev/null || :; done <"$tmp/out"
+is "a script that is killed ends with 137" test "$status" = 137
+is "and what it started ends" ends "$repo/scripts/plant.sh"
+is "and begins no other plant" test ! -s "$SEEN"
 rm -rf "$tmp/own" && mkdir "$tmp/own"
 
 # Nobody can read the results: that is no verdict, whatever they are.
@@ -134,6 +145,8 @@ anew
 quick fine wrong true
 status=0 && "$repo/scripts/plant.sh" 2>"$tmp/out" >&- || status=$?
 is "results that cannot be printed end with 2" test "$status $(tail -n 1 "$tmp/out")" = "2 plant: printing the results"
+status=0 && "$repo/scripts/plant.sh" >&- 2>&- || status=$?
+is "also when nobody can read why" test "$status" = 2
 fi
 
 if part signals; then
@@ -171,7 +184,7 @@ stopped() {
 stops() (
   # shellcheck source=scripts/plant-workers.sh
   . "$repo/scripts/plant-workers.sh"
-  started=(1) sent='' looks=0 needed=$1
+  started=(999999999) sent='' looks=0 needed=$1
   kill() { sent+="$1 " looks=0; }
   running() { looks=$((looks + 1)) && [[ $sent != *KILL* || $looks -lt $needed ]]; }
   sleep() { :; }
@@ -192,4 +205,17 @@ plant w4 'file: word.txt' 'old: right' 'new: wrong4' "run: trap '' TERM; $waitin
 stopped TERM 143 ''
 # A second Ctrl-C while the script still waits for that command.
 stopped INT 130 - again
+
+# The worst moment: a worker runs a command and is not in the list yet. A changed copy of
+# the script waits there until the command runs, and sends itself the signal.
+anew
+quick slow wrong 'echo >"$FOUR"; exec sleep 600' # far longer than ends looks
+early=$repo/scripts/early.sh
+sed 's/^  started+=($!)$/  read -r <"$FOUR"; kill -TERM $$; &/' "$repo/scripts/plant.sh" >"$early"
+is "the copy is changed in one place" test "$(grep -c 'kill -TERM [$][$]' "$early")" = 1
+status=0 && bash "$early" >"$tmp/out" 2>&1 || status=$?
+is "a signal before a worker is listed ends with 143" test "$status" = 143
+is "and leaves no temporary folder" empty "$tmp/own"
+is "and nothing goes on running" ends "$early"
+rm "$early"
 fi

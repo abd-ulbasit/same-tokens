@@ -12,7 +12,10 @@ TOOL := $(UV) --only-group check
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-go check-joined check-size check-shell check-affected check-tables check-engine check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
+check: check-code check-plants ## all the cheap checks (no model, no cluster)
+
+.PHONY: check-code
+check-code: check-go check-joined check-size check-shell check-affected check-tables check-engine check-python check-text check-tokens gate ## make check without the planted mistakes: GitHub runs the two side by side
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh

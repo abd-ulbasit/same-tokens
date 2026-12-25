@@ -1,4 +1,5 @@
-# Does another type of processor give the same tokens as the committed ones?
+# Does another type of processor give the same tokens as the committed ones? And then: does Linux fetch and make the
+# same model files as the Mac? The sums in scripts/get-llama.sh were made on a Mac.
 name: reference
 
 on:
@@ -7,7 +8,12 @@ on:
     branches: [main]
     paths: ["reference/**", "questions/**"]
   pull_request:
-    paths: ["reference/**", "questions/**"]
+    paths:
+      - "reference/**"
+      - "questions/**"
+      - "scripts/get-llama.sh"
+      - "scripts/get-llama-test.sh"
+      - ".github/workflows/reference.yml"
 
 permissions:
   contents: read
@@ -37,3 +43,22 @@ jobs:
           restore-keys: model-
       - run: lscpu
       - run: make reference
+
+  models:
+    needs: reference # only for the number of jobs at once
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      # No actions/cache: every file is downloaded and made here, so nothing old can hide a wrong one.
+      - run: lscpu
+      - run: scripts/get-llama-test.sh
+      - run: scripts/get-llama.sh
+      # A second run must find everything there and still check it.
+      - run: scripts/get-llama.sh

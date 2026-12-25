@@ -1,7 +1,7 @@
 # A second Ctrl-C ends the clean-up. Without the trap at all bash 3.2 would go on by
 # itself, but bash 5 would not. So here the second one ends it in both.
 file: scripts/plant.sh
-old: trap 'trap "" INT TERM HUP; stop;
-new: trap 'trap - INT TERM HUP; stop;
+old: trap 'trap "" INT TERM HUP; started
+new: trap 'trap - INT TERM HUP; started
 run: scripts/plant-test.sh signals
 says: FAIL    INT - again: no temporary folder is left

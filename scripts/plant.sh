@@ -39,7 +39,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 die() {
-  echo "plant: $*" >&2
+  echo "plant: $*" >&2 || : # also when nobody can read it
   exit 2
 }
 
@@ -74,8 +74,9 @@ fi
 own=$(mktemp -d "${TMPDIR:-/tmp}/plant.XXXXXX")
 # shellcheck source=scripts/plant-workers.sh
 . scripts/plant-workers.sh
-# A second Ctrl-C must not end this before the folder is gone.
-trap 'trap "" INT TERM HUP; stop; rm -rf "$own"' EXIT
+# A second Ctrl-C must not end this before the folder is gone. jobs -p: a signal can come
+# when a worker is running and its number is not in the list yet.
+trap 'trap "" INT TERM HUP; started+=($(jobs -p)); stop; rm -rf "$own"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -254,7 +255,8 @@ show </dev/null &
 started+=($!)
 set +m
 # From here on only "wait": it ends at once when a signal comes. A loop here that looked
-# again and again with $( ) and sleep lost a Ctrl-C now and then, or stumbled over it.
+# again and again with $( ) and sleep lost a Ctrl-C now and then, or stumbled over it. The
+# short time before, until all is started, can still lose one.
 broken=0
 for pid in "${started[@]:0:at_once}"; do
   wait "$pid" || broken=$?
