@@ -1,0 +1,6 @@
+# The one that prints does not see that the script was killed, and waits for ever.
+file: scripts/plant-workers.sh
+old: kill -0 $$ 2>/dev/null || return 1
+new: :
+run: scripts/plant-test.sh results
+says: FAIL    when the script is killed, what it started ends

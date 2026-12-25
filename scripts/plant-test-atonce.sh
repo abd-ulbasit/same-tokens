@@ -116,6 +116,24 @@ anew
 quick dies wrong "echo 'ok      plant dies: caught' >../../results/0; $killer"
 PLANTS_AT_ONCE=2 own_group
 is "a worker that ends badly ends with 2, with all results there" test "$status" = 2
+
+# The script itself is killed and can clean up nothing. What it started must still end.
+anew
+quick orphans wrong 'kill -KILL $(ps -o ppid= -p $(ps -o pgid= -p $$))'
+own_group 2>/dev/null # bash tells of the kill
+for ((i = 0; i < 100; i++)); do
+  pgrep -f "$repo/scripts/plant.sh" >"$tmp/out" || break
+  sleep 0.1
+done
+is "when the script is killed, what it started ends" test "$status $(cat "$tmp/out")" = "137 "
+while read -r pid; do kill "$pid" 2>/dev/null || :; done <"$tmp/out"
+rm -rf "$tmp/own" && mkdir "$tmp/own"
+
+# Nobody can read the results: that is no verdict, whatever they are.
+anew
+quick fine wrong true
+status=0 && "$repo/scripts/plant.sh" 2>"$tmp/out" >&- || status=$?
+is "results that cannot be printed end with 2" test "$status $(tail -n 1 "$tmp/out")" = "2 plant: printing the results"
 fi
 
 if part signals; then
@@ -153,7 +171,7 @@ stopped() {
 stops() (
   # shellcheck source=scripts/plant-workers.sh
   . "$repo/scripts/plant-workers.sh"
-  workers=(1) sent='' looks=0 needed=$1
+  started=(1) sent='' looks=0 needed=$1
   kill() { sent+="$1 " looks=0; }
   running() { looks=$((looks + 1)) && [[ $sent != *KILL* || $looks -lt $needed ]]; }
   sleep() { :; }
