@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/llama"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
@@ -43,10 +44,10 @@ func (h *hand) start() (*server.Process, llama.Client) {
 	}
 	h.logs[p] = log
 	h.t.Cleanup(func() { h.stop(p) })
-	client := llama.Client{Port: p.Port}
+	asked := llama.Client{Port: p.Port}
 	ctx, cancel := context.WithTimeout(h.t.Context(), time.Minute)
 	defer cancel()
-	for client.Ready(ctx) != nil {
+	for asked.Ready(ctx) != nil {
 		select {
 		case <-p.Done():
 			h.t.Fatal("the server ended before it was ready")
@@ -63,9 +64,9 @@ func (h *hand) start() (*server.Process, llama.Client) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	info.Start, info.Memory, info.Limit = h.counters(client).Start, 4096, 512
+	info.Start, info.Memory, info.Limit = h.counters(asked).Start, 4096, 512
 	h.servers = append(h.servers, info)
-	return p, client
+	return p, asked
 }
 
 // stop ends a server whose kill is not being looked at, its ghost first:
@@ -97,28 +98,28 @@ func (h *hand) counters(c llama.Client) record.Counters {
 
 func (h *hand) ask(c llama.Client, question int, send []int) record.Answer {
 	h.t.Helper()
-	tokens, cached, err := c.Ask(h.t.Context(), send, answerLength-(len(send)-2))
+	answer, err := c.Ask(h.t.Context(), send, answerLength-(len(send)-2))
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	return record.Answer{Question: question, Sent: send, Tokens: tokens, Cached: cached}
+	return record.Answer{Question: question, Sent: send, Tokens: answer.Tokens, Cached: answer.Cached}
 }
 
 func (h *hand) alone(situation string, questions [][]int) record.Run {
-	p, client := h.start()
+	p, asked := h.start()
 	defer h.stop(p)
-	run := record.Run{Situation: situation, Before: h.counters(client)}
+	run := record.Run{Situation: situation, Before: h.counters(asked)}
 	for i, q := range questions {
-		run.Answers = append(run.Answers, h.ask(client, i+1, q))
+		run.Answers = append(run.Answers, h.ask(asked, i+1, q))
 	}
-	run.After = h.counters(client)
+	run.After = h.counters(asked)
 	return run
 }
 
 // kill streams an answer, kills the server at the cut, and asks a new one for
 // the rest.
 func (h *hand) kill(question int, send []int) record.Kill {
-	p, client := h.start()
+	p, asked := h.start()
 	k := record.Kill{Question: question, Cut: cut, Start: h.servers[len(h.servers)-1].Start}
 	var end server.End
 	killed := false
@@ -132,7 +133,7 @@ func (h *hand) kill(question int, send []int) record.Kill {
 		}
 	}
 	// How the stream ends says nothing, see llama.Stream.
-	_ = client.Stream(h.t.Context(), send, answerLength, func(e llama.Event) {
+	_ = asked.Stream(h.t.Context(), send, answerLength, func(e client.Event) {
 		if e.Final {
 			k.Final = true
 			return
@@ -146,13 +147,13 @@ func (h *hand) kill(question int, send []int) record.Kill {
 	kill()
 	k.Signal, k.PortClosed = end.Signal, end.PortClosed
 
-	second, client := h.start()
+	second, asked := h.start()
 	defer h.stop(second)
-	k.Before = h.counters(client)
+	k.Before = h.counters(asked)
 	if len(k.Received) >= cut {
-		k.Rest = h.ask(client, question, append(append([]int(nil), send...), k.Received[:cut]...))
+		k.Rest = h.ask(asked, question, append(append([]int(nil), send...), k.Received[:cut]...))
 	}
-	k.After = h.counters(client)
+	k.After = h.counters(asked)
 	return k
 }
 

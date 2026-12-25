@@ -1,0 +1,6 @@
+# A kept connection still leads to a server that has been killed.
+file: internal/client/send.go
+old: DisableKeepAlives: true
+new: DisableKeepAlives: false
+run: go test ./internal/client
+says: --- FAIL: TestEveryRequestHasItsOwnConnection

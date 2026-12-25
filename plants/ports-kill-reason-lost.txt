@@ -1,5 +1,5 @@
 file: internal/situations/kill.go
-old: note(&k.Problem, notClosed(r.client.Port, end.Open))
+old: note(&k.Problem, notClosed(r.process.Port, end.Open))
 new: note(&k.Problem, nil)
 run: go test ./internal/situations -run '^TestAKillSaysWhyThePortWasNotSeenToClose$'
 says: --- FAIL: TestAKillSaysWhyThePortWasNotSeenToClose

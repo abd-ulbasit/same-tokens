@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/abd-ulbasit/same-tokens/internal/llama"
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/server"
 )
 
@@ -31,7 +31,7 @@ func TestAStartWithoutLocalPortsSaysSo(t *testing.T) {
 	} {
 		ctx, cancel := context.WithCancel(context.Background())
 		old, looks := askReady, c.looks
-		askReady = func(llama.Client, context.Context) error {
+		askReady = func(client.Client, context.Context) error {
 			if len(looks) == 0 { // the time ends while this look is made
 				cancel()
 				return context.Canceled

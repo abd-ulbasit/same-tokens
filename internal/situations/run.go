@@ -19,11 +19,13 @@ import (
 	"slices"
 	"time"
 
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
 // Plan says what to run.
 type Plan struct {
+	Kind                    client.Kind // the only place where this package learns which server it has
 	Command                 []string
 	Questions               [][]int
 	Length, AtOnce          int // 128, 8
