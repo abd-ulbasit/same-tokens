@@ -1,0 +1,14 @@
+The same bits on two machines? The official runs of milestone 4, from right.json of "make kills".
+
+One hash for each set of answers on each machine. It is the first 16 characters of the sha256 of the lines "TOKEN
+FINGERPRINT", one for each token. "Alone" is the first engine's answers before the first kill, in the order of the
+questions. "After the kills" is every answer of the 100 rounds, in the order of the record, which the number of the round
+fixes. Equal hashes mean that all tokens and all fingerprints of the set were equal.
+
+machine      alone, temperature 0   alone, temperature 0.8   after the kills
+M1 Pro       a7eb3ed8c5e53f39       d3accd7d84c0633c         dd29800cce557599
+GitHub       WAITING_GITHUB
+
+On the M1 Pro, alone at temperature 0 gave the 1,024 tokens and fingerprints kept in reference/fingerprints.json. It gave
+also those that the official "make engine" and "make together" of milestone 3 gave there for the same 16 questions. Its
+tokens are those of reference/tokens.json, and those at 0.8 are those of reference/sampled.json.
