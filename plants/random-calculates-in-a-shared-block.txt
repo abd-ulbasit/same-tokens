@@ -2,5 +2,5 @@
 file: internal/schedule/plan.go
 old: r.next = end
 new: r.next = end - 1
-run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=3
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=4
 says: holds too

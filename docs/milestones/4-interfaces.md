@@ -520,11 +520,12 @@ Notes for single tasks:
 - **1 comes first** because the others need its room. It takes out checks of milestone 2 with their plants, so its description lists each one and says why the sha256 covers it. The reviewer goes through that list. The rest of `Load` stays: a tensor that is missing or of another shape is then a mistake in `Sizes`.
 - **1b** keeps every test of a damaged run file. Only the words of some errors change: they no longer name the line. It names each test and plant that goes with cut 5.
 - **J3, J4 and J5** are three pull requests. Nothing in them reads the code they judge, except types from `wire`.
-- **J6.** Each request gets a temperature (0 in one of three, 0.8 in one of two, else a very small to a very large one) and a seed. "Alone" is `engine.Step` and `answer.Choose`, not the line.
+- **J6.** Each request gets a temperature (0 in one of three, 0.8 in one of two, else a very small to a very large one) and a seed (0 for one in eight). "Alone" is `engine.Step` and `answer.Choose`, not the line.
   One in eight takes up an earlier answer and is also held against what the line gave that one. A run fails unless it saw a push-out in an answer at a temperature above 0,
-  two seeds that chose differently with shared blocks, and an answer carried on. In 20,000 rounds drawn from the seed 12345, one round lacked them with a chance of
-  0.84, 0.89 and 0.75: 50 rounds miss one of them in under 1 run in 300, 200 rounds in under 1 in 10 billion. `Line.Pushed` is held against the outside after every step,
-  also for a request that had no block, got one and pushed itself out in the same step (8 times in those 20,000 rounds).
+  two seeds that chose differently with shared blocks, an answer carried on, and seed 0 above temperature 0. How likely an honest run misses one was counted over 10,000
+  rounds drawn from the seed 12345: each round was played and it was noted what it lacked. The three rarest were lacking in 0.892, 0.845 and 0.786 of the rounds. Taking
+  rounds as independent and adding up all the conditions: about 1 run in 277 misses something after 50 rounds, about 1 in 8 billion after 200. `Line.Pushed` is held
+  against the outside after every step, also for a request that had no block, got one and pushed itself out in the same step (7 times in those 10,000 rounds).
 - **5.** The stories need one thing from the router: one log line each time it leaves an engine.
 - **8.** Two kinds of engine, processes and Pods: start, kill, state. An interface with two users.
 - **10.** `make kills` compares only runs of one machine. That Pods and processes give the same fingerprints is a result to publish, not a rule.

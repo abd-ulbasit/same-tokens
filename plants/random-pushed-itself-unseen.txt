@@ -3,5 +3,5 @@
 file: internal/schedule/random_watch_test.go
 old: return w.free > 0 || len(r.known) > size && w.line.pool.Find(r.known[:size]) != nil
 new: return size < 0
-run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=59
+run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=55
 says: Line.Pushed is

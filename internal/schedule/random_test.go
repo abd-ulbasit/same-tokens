@@ -79,6 +79,10 @@ func randomRound(t *testing.T, m *engine.Model, rng *rand.Rand) round {
 	for id := 1; id <= requests; id++ {
 		q := Request{ID: id, Question: randomQuestion(rng, common, r.positions), Length: 1 + rng.IntN(longestReply),
 			Temperature: temperature(rng), Seed: rng.Uint64()}
+		// 0 is a seed like any other, and a draw of 64 bits never gives it.
+		if rng.IntN(8) == 0 {
+			q.Seed = 0
+		}
 		r.from = append(r.from, related(rng, r, id-1, &q))
 		r.alone = append(r.alone, aloneKept(t, m, q))
 		need := (len(q.Question) + q.Length - 1 + r.positions - 1) / r.positions
@@ -160,6 +164,7 @@ func TestRandomLine(t *testing.T) {
 		sameAsAlone(t, r, got, where)
 		got.carried = carriedOn(t, r, got, where)
 		got.apart = apart(r, got)
+		got.seedZero = seedZero(r)
 		judged(t, r, got, where)
 		total.add(got.happened)
 	}
@@ -179,7 +184,7 @@ type happened struct {
 	sharedAfterPush             int
 	pushedByChance              int // push-outs in an answer at a temperature above 0
 	// Worked out after a round, by apart and carriedOn.
-	apart, carried int
+	apart, carried, seedZero int
 }
 
 func (h *happened) add(o happened) {
@@ -191,6 +196,7 @@ func (h *happened) add(o happened) {
 	h.sharedAfterPush += o.sharedAfterPush
 	h.pushedByChance += o.pushedByChance
 	h.apart, h.carried = h.apart+o.apart, h.carried+o.carried
+	h.seedZero += o.seedZero
 }
 
 // missing names what has to happen in a run of TestRandomLine and has not.
@@ -205,6 +211,7 @@ func (h happened) missing() (out []string) {
 		{h.pushedByChance, "push-out of a request at a temperature above 0 after its first new token"},
 		{h.apart, "two requests with shared blocks and different seeds that chose different tokens"},
 		{h.carried, "answer carried on at a temperature above 0"},
+		{h.seedZero, "request with seed 0 at a temperature above 0"},
 	} {
 		if seen.times == 0 {
 			out = append(out, seen.what)

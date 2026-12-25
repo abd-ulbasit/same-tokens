@@ -1,6 +1,25 @@
-# The first push-out is not counted. Nothing else shows it.
+# The first push-out is not counted, every later one is. Nothing else shows it.
 file: internal/schedule/plan.go
-old: l.Pushed++
-new: l.Pushed += min(l.Pushed, 1)
+old:
+|func (l *Line) pushOut() {
+|	l.running--
+|	r := l.line[l.running]
+|	// One that waits for its first block runs and holds nothing.
+|	if len(r.held.Blocks) > 0 {
+|		l.pool.Stop(&r.held)
+|		l.Pushed++
+new:
+|var missed bool
+|
+|func (l *Line) pushOut() {
+|	l.running--
+|	r := l.line[l.running]
+|	// One that waits for its first block runs and holds nothing.
+|	if len(r.held.Blocks) > 0 {
+|		l.pool.Stop(&r.held)
+|		if missed {
+|			l.Pushed++
+|		}
+|		missed = true
 run: go test ./internal/schedule -run '^TestRandomLine$' -args -schedule-seed=1
 says: Line.Pushed is

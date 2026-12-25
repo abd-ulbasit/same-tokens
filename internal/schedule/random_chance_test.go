@@ -83,6 +83,16 @@ func carriedOn(t *testing.T, r round, got played, where string) (byChance int) {
 	return byChance
 }
 
+// seedZero counts the requests of a round at which seed 0 decides something.
+func seedZero(r round) (requests int) {
+	for _, q := range r.requests {
+		if q.Seed == 0 && q.Temperature > 0 {
+			requests++
+		}
+	}
+	return requests
+}
+
 // apart counts the pairs that held a block together, asked the same question at
 // the same temperature above 0 with different seeds, and got different tokens:
 // only the seed can have done that.
