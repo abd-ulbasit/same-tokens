@@ -1,0 +1,10 @@
+# Each engine runs under conditions of its own, so no second engine has those of the first.
+file: cmd/engine/serve.go
+old:
+|system=%s/%s",
+|			o.sizes.File, sum[:8], runtime.GOOS, runtime.GOARCH),
+new:
+|system=%s/%s pid=%d",
+|			o.sizes.File, sum[:8], runtime.GOOS, runtime.GOARCH, os.Getpid()),
+run: go test -run '^TestFourKills$' ./cmd/kills
+says: the judge refused the run: round 1: other conditions

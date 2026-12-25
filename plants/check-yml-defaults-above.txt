@@ -1,0 +1,16 @@
+# A shell above the jobs lets every step pass.
+file: .github/workflows/check.yml
+old:
+|
+|jobs:
+|
+new:
+|
+|defaults:
+|  run:
+|    shell: "bash {0} || true"
+|
+|jobs:
+|
+run: scripts/check-yml-test.sh
+says: FAIL    check.yml is the text that was looked at

@@ -1,0 +1,8 @@
+# What a program leaves running is not ended.
+file: scripts/kills.sh
+old:
+|  kill -KILL -- "-$group" 2>/dev/null || true # what it left behind
+|
+new:
+run: scripts/kills-test.sh broken
+says: FAIL    which is ended

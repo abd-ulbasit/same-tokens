@@ -1,0 +1,6 @@
+# Another comment changes the sum.
+file: scripts/check-yml-test.sh
+old: awk '!/^ *(#|$)/' "$1"
+new: awk '!/^$/' "$1"
+run: scripts/check-yml-test.sh
+says: FAIL    another comment or pinned commit changes nothing

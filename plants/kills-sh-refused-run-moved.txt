@@ -1,0 +1,6 @@
+# A run that did not pass takes the place of the one that passed.
+file: scripts/kills.sh
+old: if ((!worst)); then
+new: if ((1)); then
+run: scripts/kills-test.sh verdicts
+says: FAIL    and the record stays in its own folder

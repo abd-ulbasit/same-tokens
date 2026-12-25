@@ -1,0 +1,13 @@
+# The programs run in front, so a signal is seen only when they end.
+file: scripts/kills.sh
+old:
+|"$@" </dev/null &
+|  group=$!
+|  set +m
+|  wait "$group" || status=$?
+new:
+|"$@" </dev/null || status=$?
+|  group=
+|  set +m
+run: scripts/kills-test.sh signals
+says: FAIL    without waiting for the program to end by itself

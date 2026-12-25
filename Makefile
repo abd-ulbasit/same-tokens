@@ -12,10 +12,10 @@ TOOL := $(UV) --only-group check
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-code check-plants ## all the cheap checks (no model, no cluster)
+check: check-code check-plants check-kills ## all the cheap checks (no model, no cluster)
 
 .PHONY: check-code
-check-code: check-go check-joined check-size check-shell check-affected check-tables check-engine check-python check-text check-tokens gate ## make check without the planted mistakes: GitHub runs the two side by side
+check-code: check-go check-joined check-size check-shell check-affected check-yml check-tables check-engine check-python check-text check-tokens gate ## make check without the planted mistakes: GitHub runs the two side by side
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -37,6 +37,15 @@ mutants: ## show the Go checks can fail; then mutate the judging code, where a t
 check-plants: ## every mistake planted by plants/*.txt is still caught, and scripts/plant.sh can fail
 	scripts/plant-test.sh
 	scripts/plant.sh
+
+.PHONY: check-yml
+check-yml: ## the jobs of check.yml that decide what is green are as scripts/check-yml-test.sh has them
+	scripts/check-yml-test.sh
+
+.PHONY: check-kills
+check-kills: check-yml ## kills of processes with the tiny model: the right version passes, each wrong one fails, and the script can fail
+	scripts/kills-test.sh
+	scripts/kills.sh processes
 
 check-shell: ## shellcheck every shell script
 	$(TOOL) shellcheck $$(git ls-files --cached --others --exclude-standard "*.sh")

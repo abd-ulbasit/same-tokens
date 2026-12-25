@@ -1,0 +1,6 @@
+# The router sends every question to the same engine.
+file: internal/rescue/router.go
+old: r.turn.Add(1) - 1
+new: r.turn.Add(0)
+run: go test -run '^TestFourKills$' ./cmd/kills
+says: the judge refused the run: round 1: the victim wrote for 4 answers

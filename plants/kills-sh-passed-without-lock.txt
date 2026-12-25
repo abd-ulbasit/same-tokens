@@ -1,0 +1,6 @@
+# Two calls can change passed at once.
+file: scripts/kills.sh
+old: (set -C && : >"$lock")
+new: (: >"$lock")
+run: scripts/kills-test.sh runs
+says: FAIL    while another call writes passed, a call passes

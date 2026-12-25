@@ -1,0 +1,6 @@
+# The code of the last one that was not as wanted wins.
+file: scripts/kills.sh
+old: worst=$(($1 > worst ? $1 : worst))
+new: worst=$1
+run: scripts/kills-test.sh verdicts
+says: FAIL    one refused and then one not passed: it ends with 2

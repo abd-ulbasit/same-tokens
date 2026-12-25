@@ -1,0 +1,6 @@
+# The end of the program that kills is not looked at.
+file: scripts/kills.sh
+old: ((made != 0)) || [[ ! -s $record ]]
+new: [[ ! -s $record ]]
+run: scripts/kills-test.sh broken
+says: FAIL    a program that kills fails and leaves a record: it ends with 2

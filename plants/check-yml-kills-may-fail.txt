@@ -1,0 +1,13 @@
+# The job of the kills may fail.
+file: .github/workflows/check.yml
+old:
+|  kills:
+|    needs: code
+|
+new:
+|  kills:
+|    needs: code
+|    continue-on-error: true
+|
+run: scripts/check-yml-test.sh
+says: FAIL    check.yml is the text that was looked at

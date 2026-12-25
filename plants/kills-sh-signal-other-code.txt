@@ -1,0 +1,6 @@
+# A signal does not end with 2.
+file: scripts/kills.sh
+old: trap 'exit 2' INT TERM HUP
+new: trap 'exit 1' INT TERM HUP
+run: scripts/kills-test.sh signals
+says: FAIL    stopped with INT, a program that ends: it ends with 2

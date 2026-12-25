@@ -1,0 +1,8 @@
+# The router asks the second engine with another seed.
+file: internal/rescue/engine.go
+old: if result, err := a.look(ctx, engine); err != nil {
+new:
+|a.next.Seed++
+|		if result, err := a.look(ctx, engine); err != nil {
+run: go test -run '^TestFourKills$' ./cmd/kills
+says: first difference: round 1, question 4 at 0.8, token 2: the token is 12, alone 18

@@ -1,0 +1,11 @@
+# The kills do not wait, so three jobs run at once.
+file: .github/workflows/check.yml
+old:
+|  kills:
+|    needs: code
+|
+new:
+|  kills:
+|
+run: scripts/check-yml-test.sh
+says: FAIL    check.yml is the text that was looked at

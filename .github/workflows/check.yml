@@ -50,8 +50,9 @@ jobs:
 
   plants:
     runs-on: ubuntu-latest
-    # 376 planted mistakes, 4 at once, took 6 minutes.
-    timeout-minutes: 20
+    # The time grows with the number of files in plants/: 648 took 13 minutes in run 51754112593. Raise this
+    # before the job gets near it.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,18 +70,37 @@ jobs:
         env:
           PLANTS_AT_ONCE: "4" # the runner has 4 processors
 
+  # Kills of processes with the tiny model. After code, so that no more than two jobs run here.
+  kills:
+    needs: code
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # There is no go.sum: the module has no dependencies.
+          cache-dependency-path: go.mod
+      # Not only through make: a Makefile that lets commands fail would let this one fail too.
+      - run: scripts/check-yml-test.sh
+      - run: make check-kills
+
   # The one name that the rules of main ask for. A job that failed would only be passed
   # over by those that need it, and passed over counts as green. So this one always runs.
   check:
-    needs: [code, plants]
+    needs: [code, plants, kills]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - run: echo "code $CODE, plants $PLANTS" && [ "$CODE $PLANTS" = "success success" ]
+      - run: echo "code $CODE, plants $PLANTS, kills $KILLS" && [ "$CODE $PLANTS $KILLS" = "success success success" ]
         env:
           CODE: ${{ needs.code.result }}
           PLANTS: ${{ needs.plants.result }}
+          KILLS: ${{ needs.kills.result }}
 
   mutants:
     # After the quick jobs: what fails there needs no mutants.

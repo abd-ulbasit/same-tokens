@@ -59,7 +59,7 @@ func standIn() {
 		_ = child.Wait() // until one of the two is killed
 		os.Exit(3)
 	}
-	panic(syscall.Exec(what[1], append([]string{what[1]}, os.Args[1:]...), os.Environ()))
+	panic(syscall.Exec(what[1], append(append([]string{what[1]}, os.Args[1:]...), what[2:]...), os.Environ()))
 }
 
 // note adds a process number to a file.

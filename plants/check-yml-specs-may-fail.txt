@@ -1,0 +1,8 @@
+# The job of the model, which main asks for, may fail.
+file: .github/workflows/check.yml
+old:       - run: make specs
+new:
+|      - run: make specs
+|        continue-on-error: true
+run: scripts/check-yml-test.sh
+says: FAIL    check.yml is the text that was looked at

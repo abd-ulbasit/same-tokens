@@ -1,0 +1,6 @@
+# At a signal nothing that runs is stopped.
+file: scripts/kills.sh
+old: for left in $group $(jobs -p); do
+new: for left in; do
+run: scripts/kills-test.sh signals
+says: FAIL    and nothing goes on running

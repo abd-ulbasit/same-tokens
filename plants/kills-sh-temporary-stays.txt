@@ -1,0 +1,6 @@
+# The temporary folder is not removed.
+file: scripts/kills.sh
+old: [[ -z $tmp ]] || rm -rf "$tmp"
+new: [[ -z $tmp ]] || true
+run: scripts/kills-test.sh signals
+says: FAIL    and no temporary folder stays

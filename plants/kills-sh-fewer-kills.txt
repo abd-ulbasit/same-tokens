@@ -1,0 +1,6 @@
+# Fewer kills of the right version.
+file: scripts/kills.sh
+old: run right 0 179
+new: run right 0 100
+run: scripts/kills-test.sh runs
+says: FAIL    179 kills of the right version and 20 of each wrong one

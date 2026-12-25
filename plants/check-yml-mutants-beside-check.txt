@@ -1,0 +1,6 @@
+# The mutation jobs do not wait for check, so more than two run at once.
+file: .github/workflows/check.yml
+old: needs: [code, check, specs]
+new: needs: [code, specs]
+run: scripts/check-yml-test.sh
+says: FAIL    check.yml is the text that was looked at
