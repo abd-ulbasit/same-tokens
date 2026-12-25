@@ -16,6 +16,7 @@ and 404 seconds. The loads are in the lines below. The times say nothing about s
 The records are not kept here. Their sha256 are in the count at the end.
 
 == what the script and the judge printed, the right version
+No kind clusters found.
 kills: the records and what is said are written to .cache/kills/pods-K3iO2r
 sha256:38d3ed52a419c82f232ff301fc03a1b5e8583bc01283a818d06b6f50cb381293
 kills: making the cluster same-tokens-kills
@@ -42,6 +43,7 @@ kills: this part passed: the judge ended with 0 for the right version. The wrong
 kills: the records and what was said are in .cache/kills/pods-K3iO2r
 
 == what the script and the judge printed, the two wrong versions
+No kind clusters found.
 kills: the records and what is said are written to .cache/kills/pods-curWn0
 sha256:3426a192d74885a23a22c80bab9090d70867c45e597b4d2b99e0d06593e681dd
 kills: making the cluster same-tokens-kills

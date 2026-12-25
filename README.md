@@ -127,7 +127,8 @@ first new token of each request, so the second engine starts again at 0, and one
 - It makes the cluster `same-tokens-kills` and the image `same-tokens:kills`, deletes both at the end, and refuses if one of
   them is there already. What was said and written is kept under `.cache/kills/`.
 - It took 36 minutes on a busy M1 Pro. On GitHub it took
-  [47 minutes](https://github.com/abd-ulbasit/same-tokens/actions/runs/51793101643): 31 for the job with the 100 kills, then 15 for the one with the wrong versions.
+  [47 minutes](https://github.com/abd-ulbasit/same-tokens/actions/runs/51793101643): 31 for the job with the 100 kills, then
+  15 for the one with the wrong versions.
 - Passed: `kills: passed: the judge ended with 0 for the right version and with 1 for each wrong one`. As above, `differ` is
   what we want for a wrong version. Else lines that start with `kills: not as wanted:` say why, and the script ends with 1 (judged,
   and not as wanted) or 2 (no verdict). A few `curl: (52)` or `curl: (56)` lines while a router starts are normal.
@@ -285,8 +286,7 @@ To write only the files of the tiny model in `reference/tiny/`, run `uv run --pr
 reference/reference.py write tiny`; `write values` writes only `reference/values.json`.
 
 `make reference` uses one pinned version of the model, in 32-bit, one question at a time, at temperature 0 and at 0.8 with a
-seed. A match means: the same
-tokens for these questions, for this model, on this type of processor.
+seed. A match means: the same tokens for these questions, for this model, on this type of processor.
 
 ## Earlier work
 

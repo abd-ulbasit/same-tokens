@@ -26,7 +26,8 @@ machine. Alone of both wrong versions, and every answer after the kills with rul
 machine.
 
 Not equal: the answers after the kills with rule 1 broken, at both temperatures. There the bits of a row depend on which rows
-are calculated beside it, and that depends on timing. So this difference says nothing about the processors.
+are calculated beside it, and that depends on timing. So this difference cannot be put down to the
+processors.
 
 Nothing was promised between types of processor. This is what these runs gave, for this model and these questions.
 
