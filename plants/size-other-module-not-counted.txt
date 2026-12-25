@@ -1,0 +1,6 @@
+# A package moved to another module must not drop out of the count.
+file: scripts/check-size.sh
+old: || die "$path is not of our module
+new: || continue # "$path is not of our module
+run: scripts/check-size-test.sh
+says: FAIL    a package moved to another module

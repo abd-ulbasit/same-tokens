@@ -12,7 +12,7 @@ TOOL := $(UV) --only-group check
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
 
-check: check-go check-joined check-shell check-affected check-tables check-engine check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
+check: check-go check-joined check-size check-shell check-affected check-tables check-engine check-python check-text check-tokens gate check-plants ## all the cheap checks (no model, no cluster)
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -20,6 +20,11 @@ check-go: ## format, vet, race and coverage of the Go code
 check-joined: ## the compiler joined no multiplication and addition in the engine, and the check can fail
 	scripts/check-joined-test.sh
 	scripts/check-joined.sh
+
+.PHONY: check-size
+check-size: ## the engine has at most 3,000 lines, and the count can fail
+	scripts/check-size-test.sh
+	scripts/check-size.sh
 
 mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time (PACKAGE=folder for one)
 	scripts/check-go-test.sh
