@@ -78,6 +78,23 @@ func victimCounted(want verdict.KillsReference, asked Asked, known wire.State, k
 	return nil
 }
 
+// oneAtATime: the answers of alone were asked for one after the other. Then no
+// step chose more than one token, so an engine made at least as many steps as it
+// wrote tokens. Asked together they share steps, and alone would be no measure.
+// The counts are first seen in the first round, where the victim has answered
+// two questions more, with two tokens a step at most.
+func oneAtATime(alone wire.State, k kills.Kill) error {
+	if k.Before.Steps < alone.Written {
+		return fmt.Errorf(": the survivor wrote the %d tokens of alone in %d steps: it was not asked one at a time",
+			alone.Written, k.Before.Steps)
+	}
+	since := k.Last.Written - alone.Written
+	if least := alone.Written + (since+1)/2; k.Last.Steps < least {
+		return fmt.Errorf(": the victim made %d steps, at least %d if alone was asked one at a time", k.Last.Steps, least)
+	}
+	return nil
+}
+
 // writtenRange is how many tokens the victim can say it wrote, right before the
 // kill. With processes the gate holds lines back, so it wrote at least those
 // that arrived, and at most both answers whole. A Pod goes on writing between

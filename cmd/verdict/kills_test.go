@@ -46,7 +46,7 @@ func killsRun(t *testing.T, n int) kills.Run {
 		return a
 	}
 	// The counts of an engine as last seen; a new one is not in the map.
-	alone := wire.State{Questions: 12, Written: 12 * want.Length, Conditions: "c"}
+	alone := wire.State{Questions: 12, Written: 12 * want.Length, Steps: 12 * want.Length, Conditions: "c"}
 	for _, q := range want.Questions {
 		alone.Read += 2 * len(q.Prompt)
 	}
@@ -76,6 +76,7 @@ func killsRun(t *testing.T, n int) kills.Run {
 				prompt := len(want.Questions[q-1].Prompt)
 				k.Answers[i] = answer(q, i/2, cut, victim, survivor)
 				k.Last.Questions, k.Last.Read, k.Last.Written = k.Last.Questions+1, k.Last.Read+prompt, k.Last.Written+cut
+				k.Last.Steps += cut
 				k.After.Read += prompt + cut
 				k.After.Written += want.Length - cut
 				continue

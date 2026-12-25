@@ -199,11 +199,14 @@ func recount(run *kills.Run, want verdict.KillsReference) {
 	for _, q := range want.Questions {
 		alone.Read += 2 * len(q.Prompt)
 	}
+	// The fewest steps an honest engine can make: one token a step alone, and in
+	// the rounds one for each of the two questions of the victim.
+	alone.Steps = alone.Written
 	known := map[string]wire.State{run.Kills[0].Victim: alone, run.Kills[0].Survivor: alone}
 	for i := range run.Kills {
 		k := &run.Kills[i]
 		count := func(s *wire.State, from wire.State) {
-			s.Questions, s.Read, s.Written = from.Questions, from.Read, from.Written
+			s.Questions, s.Read, s.Written, s.Steps = from.Questions, from.Read, from.Written, from.Steps
 		}
 		was, last := known[k.Survivor], known[k.Victim]
 		count(&k.Before, was)
@@ -230,6 +233,8 @@ func recount(run *kills.Run, want verdict.KillsReference) {
 		if run.Where == "pods" {
 			last.Written = known[k.Victim].Written + min(lines+3, 2*(want.Length-1))
 		}
+		last.Steps += (last.Written - known[k.Victim].Written + 1) / 2
+		was.Steps += want.Length // the survivor's answers share steps
 		count(&k.Last, last)
 		count(&k.After, was)
 		known[k.Survivor] = was

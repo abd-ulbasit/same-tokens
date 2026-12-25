@@ -315,6 +315,19 @@ func TestKillsRefusedBefore(t *testing.T) {
 	})
 }
 
+// Alone is a measure only when one question was asked at a time. An honest
+// record has the fewest steps that this allows, so one step less is too few.
+func TestKillsRefusedAloneTogether(t *testing.T) {
+	survivor := change{"the survivor", func(r *kills.Run) { r.Kills[0].Before.Steps-- }, exitRefused,
+		"round 1: the survivor wrote the 96 tokens of alone in 95 steps: it was not asked one at a time"}
+	// It wrote 5 tokens since with processes and with Pods: 3 steps or more.
+	victim := change{"the victim", func(r *kills.Run) { r.Kills[0].Last.Steps-- }, exitRefused,
+		"round 1: the victim made 98 steps, at least 99 if alone was asked one at a time"}
+	checkChanges(t, "processes", "", []change{survivor, victim})
+	checkChanges(t, "pods", "", []change{survivor, victim})
+	checkChanges(t, "processes", "rule 1", []change{survivor, victim})
+}
+
 // A Pod writes on after it has said what it wrote, so more lines can arrive than
 // it counted. What it counts is held between two tokens and two answers that are
 // not finished.

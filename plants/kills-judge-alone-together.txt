@@ -1,0 +1,6 @@
+# Whether alone was asked one question at a time is not looked at.
+file: internal/handover/rounds.go
+old: if r == 0 {
+new: if r == -1 {
+run: go test ./internal/handover -run '^TestKillsRefusedAloneTogether$'
+says: --- FAIL: TestKillsRefusedAloneTogether/the_survivor

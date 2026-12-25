@@ -57,6 +57,9 @@ func rounds(want verdict.KillsReference, asked Asked, run kills.Run) error {
 			func() error { return victimCounted(want, asked, b.known[k.Victim], k) },
 			func() error { return unfinished(asked, k) },
 		}
+		if r == 0 {
+			checks = append(checks, func() error { return oneAtATime(b.known[k.Survivor], k) })
+		}
 		for _, check := range checks {
 			if err := check(); err != nil {
 				return fmt.Errorf("round %d%w", r+1, err)

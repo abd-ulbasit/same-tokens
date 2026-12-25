@@ -1,0 +1,6 @@
+# Of the victim of the first round it is not looked at.
+file: internal/handover/counts.go
+old: k.Last.Steps < least {
+new: k.Last.Steps < 0 {
+run: go test ./internal/handover -run '^TestKillsRefusedAloneTogether$'
+says: --- FAIL: TestKillsRefusedAloneTogether/the_victim
