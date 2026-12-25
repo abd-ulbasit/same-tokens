@@ -100,9 +100,11 @@ func (r *running) describe(ctx, starting context.Context, log string, limit time
 	return errors.Join(err, logErr)
 }
 
-// settings reads the log until it holds the line that comes after the settings.
-// There is nothing else to wait on than the file. When the line does not come,
-// nothing that was read is kept: it could be a part of the settings.
+// settings asks the client for the server's settings, again and again until it
+// says that they are complete: there is nothing else to wait on. When they never
+// are, nothing that was read is kept: it could be a part of them. Only
+// llama.cpp's client answers "not complete", while its log lacks the line that
+// comes after the settings, so the error names that line.
 func (r *running) settings(starting context.Context, log string) (record.Server, error) {
 	again := time.NewTicker(20 * time.Millisecond)
 	defer again.Stop()

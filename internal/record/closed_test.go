@@ -34,6 +34,28 @@ var closed = []struct {
 	{"Counted after a rest", "Counted", func(r *Record) { r.Kills[1].After.Counted = &Counted{} }, nil},
 	{"Scores of a rest", "Scores", func(r *Record) { r.Kills[0].Rest.Scores = []string{"00"} }, nil},
 	{"Start of a rest", "Start", func(r *Record) { r.Kills[0].Rest.Start = "a" }, nil},
+
+	// Third in each list: a look at only the first one or two would pass it over.
+	{"Broken of a third server", "Broken",
+		func(r *Record) { r.Servers = third(r.Servers, Server{Broken: "rule 1"}) },
+		func(s *Speed) { s.Servers = third(s.Servers, Server{Broken: "rule 1"}) }},
+	{"a third run", "Counted",
+		func(r *Record) { r.Runs = third(r.Runs, Run{Before: Counters{Counted: &Counted{}}}) },
+		func(s *Speed) { s.Rounds = third(s.Rounds, Round{Run: Run{Before: Counters{Counted: &Counted{}}}}) }},
+	{"a third answer", "Start",
+		func(r *Record) { r.Runs[0].Answers = third(r.Runs[0].Answers, Answer{Start: "a"}) },
+		func(s *Speed) { s.Rounds[1].Run.Answers = third(s.Rounds[1].Run.Answers, Answer{Start: "a"}) }},
+	{"a third kill", "Marked", func(r *Record) { r.Kills = third(r.Kills, Kill{Marked: "a"}) }, nil},
+}
+
+// third is list made longer until last is the third entry or a later one, and
+// its last.
+func third[T any](list []T, last T) []T {
+	var empty T
+	for len(list) < 2 {
+		list = append(list, empty)
+	}
+	return append(list, last)
 }
 
 // refused checks that file, which has the field, is neither written nor read.

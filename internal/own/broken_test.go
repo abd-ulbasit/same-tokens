@@ -90,11 +90,16 @@ func TestStatesThatAreRefused(t *testing.T) {
 		body   string
 		want   string
 	}{
-		"HTTP error":     {500, "no", "500 Internal Server Error"},
-		"no field":       {200, strings.Replace(good, `"rows":0,`, "", 1), "reading the state of an engine"},
-		"empty mark":     {200, text(func(s *wire.State) { s.Engine = "" }), "an empty engine mark"},
-		"negative rows":  {200, text(func(s *wire.State) { s.Rows = -1 }), "a negative number"},
-		"negative asked": {200, text(func(s *wire.State) { s.Questions = -1 }), "a negative number"},
+		"HTTP error":       {500, "no", "500 Internal Server Error"},
+		"no field":         {200, strings.Replace(good, `"rows":0,`, "", 1), "reading the state of an engine"},
+		"empty mark":       {200, text(func(s *wire.State) { s.Engine = "" }), "an empty engine mark"},
+		"negative waiting": {200, text(func(s *wire.State) { s.Waiting = -1 }), "a negative number"},
+		"negative asked":   {200, text(func(s *wire.State) { s.Questions = -1 }), "a negative number"},
+		"negative read":    {200, text(func(s *wire.State) { s.Read = -1 }), "a negative number"},
+		"negative written": {200, text(func(s *wire.State) { s.Written = -1 }), "a negative number"},
+		"negative steps":   {200, text(func(s *wire.State) { s.Steps = -1 }), "a negative number"},
+		"negative rows":    {200, text(func(s *wire.State) { s.Rows = -1 }), "a negative number"},
+		"negative pushed":  {200, text(func(s *wire.State) { s.Pushed = -1 }), "a negative number"},
 	} {
 		asked := answers(t, c.status, c.body, false)
 		counters, err := asked.Counters(context.Background())

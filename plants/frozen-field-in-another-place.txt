@@ -2,8 +2,12 @@
 file: internal/record/record.go
 old:
 |	Cached   int   // the server's cached count for this answer
+|
+|	Scores []string `json:",omitempty"`
 new:
-|	Scores   []string `json:",omitempty"`
+|	Moved    []string `json:"Scores,omitempty"`
 |	Cached   int   // the server's cached count for this answer
+|
+|	Scores []string `json:"-"`
 run: go test ./internal/judge -run '^TestFrozenVerdicts$'
 says: written as the record writes it

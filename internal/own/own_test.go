@@ -121,6 +121,19 @@ func TestCountersAndSettings(t *testing.T) {
 	}
 }
 
+// Seven numbers that differ, so that none can stand in for another, and none is
+// left out without a difference.
+func TestEveryCounterFromItsOwnNumber(t *testing.T) {
+	body := `{"engine":"A","conditions":"program=1 system=x/y","broken":"",` +
+		`"waiting":1,"questions":2,"read":3,"written":4,"steps":5,"rows":6,"pushed":7}`
+	got, err := answers(t, 200, body, false).Counters(context.Background())
+	want := record.Counters{Start: "A", Calls: 5, Read: 3, Written: 4, Pushed: 7,
+		Counted: &record.Counted{Asked: 2, Rows: 6}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v %+v, %v; want %+v %+v", got, got.Counted, err, want, want.Counted)
+	}
+}
+
 func TestKind(t *testing.T) {
 	want := []string{"Cached", "Lost", "Drafts", "LargestStep", "SharedMemory", "Streams"}
 	if Kind.Name != "engine" || !Kind.Fresh || !slices.Equal(Kind.Unsaid, want) || Kind.New(7) != (Client{Port: 7}) {
