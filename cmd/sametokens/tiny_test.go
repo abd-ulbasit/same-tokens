@@ -45,7 +45,7 @@ func tinyRun(b bench, program string, more ...string) (record.Record, result) {
 	b.t.Helper()
 	got := b.call(append([]string{"run", "-server", "engine", "-o", b.path("out.json"), "-questions", b.path("q.json"),
 		"-logs", b.path("logs"), "-length", strconv.Itoa(tinyAnswer), "-cuts", strconv.Itoa(tinyCut),
-		"-memory", "256", "-low-memory", "80", "--", program, "-serve", "127.0.0.1:{port}",
+		"-memory", "256", "-low-memory", "40", "--", program, "-serve", "127.0.0.1:{port}",
 		"-model", "../../reference/tiny/model.safetensors", "-sizes", "tiny", "-together", "8", "-blocks", "{memory}"},
 		more...)...)
 	if got.stdout == "" {

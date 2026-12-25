@@ -60,7 +60,7 @@ func (e engineEntry) expected(asked int) []judge.Row {
 		r := &all[i]
 		r.Asked = asked
 		want := e.rowFor(*r)
-		r.Code, r.Changed, r.OtherScores = want.code, want.changed, want.scores
+		r.Code, r.Refused, r.Changed, r.OtherScores = want.code, want.says, want.changed, want.scores
 		if want.changed > 0 {
 			r.First, r.Last = want.at, want.at
 		}
@@ -74,9 +74,9 @@ func (e engineEntry) expected(asked int) []judge.Row {
 func (e engineEntry) rowFor(r judge.Row) engineRow {
 	switch {
 	case e.alone != judge.Counts:
-		return engineRefused(e.alone)
+		return engineRefused(e.alone, e.text)
 	case e.all != judge.Counts:
-		return engineRefused(e.all)
+		return engineRefused(e.all, e.text)
 	}
 	situation := r.Name
 	if r.Name == record.Finished {
@@ -96,14 +96,15 @@ func checkEngineRun(t *testing.T, b bench, got result, e engineEntry) {
 		t.Fatalf("no table, code %d\n%s", got.code, got.stderr)
 	}
 	r := readRecord(t, b, "out.json")
-	holdRows(t, got, judge.Table(r), e.expected(r.Questions), e.text)
+	holdRows(t, got, judge.Table(r), e.expected(r.Questions))
 	const note = "Killed rows: the first half of a kill is checked less."
 	if e.note && !strings.Contains(got.stdout, note) {
 		t.Errorf("the note about killed rows is not under the table:\n%s", got.stdout)
 	}
 }
 
-func holdRows(t *testing.T, got result, rows, want []judge.Row, text string) {
+// For a row that is refused, want holds words of the refusal in Refused.
+func holdRows(t *testing.T, got result, rows, want []judge.Row) {
 	t.Helper()
 	if len(rows) != len(want) {
 		t.Fatalf("%d rows, want %d:\n%s", len(rows), len(want), got.stdout)
@@ -123,13 +124,13 @@ func holdRows(t *testing.T, got result, rows, want []judge.Row, text string) {
 		}
 		// What a row compared and how full its steps were is no verdict.
 		w.Compared, w.PerStep, w.PerCall, w.Pushed = r.Compared, r.PerStep, r.PerCall, r.Pushed
-		refusal := r.Refused
-		r.Refused = ""
+		refusal, says := r.Refused, w.Refused
+		r.Refused, w.Refused = "", ""
 		if r != w {
 			t.Errorf("row %q: %+v (%s)\nwant %+v", rowName(w), r, refusal, w)
 		}
-		if text != "" && !strings.Contains(refusal, text) {
-			t.Errorf("row %q: the refusal does not say %q: %s", rowName(w), text, refusal)
+		if w.Code != judge.Counts && (says == "" || !strings.Contains(refusal, says)) {
+			t.Errorf("row %q: the refusal must say %q: %s", rowName(w), says, refusal)
 		}
 		printedEngine(t, got.stdout, w)
 	}

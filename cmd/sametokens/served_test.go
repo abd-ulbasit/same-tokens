@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -20,6 +21,10 @@ import (
 
 // asEngine is the variable of the environment that makes the test binary serve.
 const asEngine = "SAMETOKENS_TEST_ENGINE"
+
+// heldWork is how many tokens the fake calculates for an answer that will be
+// killed. It takes 2 ms or more for each.
+const heldWork = 900
 
 // engineScript writes engine.sh: it notes its process, runs first, and serves.
 func (b bench) engineScript(first string) {
@@ -67,6 +72,17 @@ func serveEngine(args []string) error {
 		// Only a first half asks for the whole length on these engines.
 		if q, err := wire.ReadQuestion(bytes.NewReader(body)); err == nil && holds && q.Length == *holdLength {
 			w = &allButLast{ResponseWriter: w, left: q.Length, gone: r.Context().Done()}
+			// Holding back the last line is not enough: the fake would finish
+			// calculating the answer some 50 ms after the cut and drop its mark
+			// "answering", and a kill that came later would not count as one. So
+			// it is asked for so much that it is still at work then, for more
+			// than a second.
+			q.Length = heldWork
+			longer, err := json.Marshal(q)
+			if err != nil {
+				panic(fmt.Sprintf("writing a question: %v", err))
+			}
+			r.Body = io.NopCloser(bytes.NewReader(longer))
 		}
 		engine.ServeHTTP(w, r)
 	})

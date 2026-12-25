@@ -142,12 +142,12 @@ func TestAWholeRunOfTheEngine(t *testing.T) {
 	b.write("three.json", three)
 	b.engineScript("")
 	got := b.call("run", "-server", "engine", "-o", b.path("out.json"), "-questions", b.path("three.json"),
-		"-logs", b.path("logs"), "-length", "32", "-at-once", "4", "-cuts", "8", "-memory", "64", "-low-memory", "6",
+		"-logs", b.path("logs"), "-length", "96", "-at-once", "4", "-cuts", "8", "-memory", "64", "-low-memory", "14",
 		// 6 engines before the kills: alone, again, together twice, little memory
 		// and one cut.
 		"--", b.path("engine.sh"), "-state", b.folder, "-together", "8", "-blocks", "{memory}", "--port", "{port}",
-		"-hold-after", "6", "-hold-length", "32")
-	want(t, got, 0, "3 questions, 32 tokens each", b.path("out.json"))
+		"-hold-after", "6", "-hold-length", "96")
+	want(t, got, 0, "3 questions, 96 tokens each", b.path("out.json"))
 	// Again, together twice, little memory, finished and killed.
 	if strings.Contains(got.stdout, "REFUSED") || strings.Count(got.stdout, "0 of 3") != 12 {
 		t.Errorf("want 6 rows with 0 of 3 tokens and scores changed:\n%s", got.stdout)
@@ -160,7 +160,7 @@ func TestAWholeRunOfTheEngine(t *testing.T) {
 	}
 	r := readRecord(t, b, "out.json")
 	// 5 runs on engines of their own, one more for the cut, and 3 kills and one.
-	if r.Speaks != "engine" || len(r.Servers) != 5+1+3+1 || len(r.Runs[0].Answers[0].Scores) != 32 {
+	if r.Speaks != "engine" || len(r.Servers) != 5+1+3+1 || len(r.Runs[0].Answers[0].Scores) != 96 {
 		t.Errorf("speaks %q, %d servers", r.Speaks, len(r.Servers))
 	}
 	again := b.call("show", b.path("out.json"))

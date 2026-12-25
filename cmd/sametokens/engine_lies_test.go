@@ -20,10 +20,10 @@ import (
 // engine before the first one that is killed.
 const (
 	engineCut      = 8
-	engineAnswer   = 32
+	engineAnswer   = 96
 	enginesBefore  = 6
 	engineMemory   = 64
-	engineLowBlock = 6
+	engineLowBlock = 14
 )
 
 // engineRow is what a row must say when it is not "counts, 0 and 0": a refusal,
@@ -32,7 +32,8 @@ type engineRow struct {
 	code    judge.Code
 	changed int
 	scores  int
-	at      int // where every changed answer first differs, or anywhere
+	at      int    // where every changed answer first differs, or anywhere
+	says    string // words that the refusal holds
 }
 
 // engineEntry is one lie. A row that nothing speaks of counts with 0 and 0.
@@ -41,13 +42,13 @@ type engineEntry struct {
 	all  judge.Code           // every row is refused
 	// alone is refused, and with it every row.
 	alone judge.Code
-	text  string   // every refusal holds this
+	text  string   // the words of the refusal, when alone or all is
 	note  bool     // the note about killed rows is under the table
 	free  bool     // no answer is held: all its lines leave together
 	flags []string // for the tool
 }
 
-func engineRefused(code judge.Code) engineRow { return engineRow{code: code} }
+func engineRefused(code judge.Code, says string) engineRow { return engineRow{code: code, says: says} }
 
 // spoiled is one other token, which has other scores, in the rows asked together.
 func spoiled(at int) engineEntry {
@@ -59,58 +60,70 @@ func inRow(situation string, r engineRow) engineEntry {
 	return engineEntry{each: map[string]engineRow{situation: r}}
 }
 
+// Answers are long: requests that start some milliseconds apart must still be
+// in a step together, and must still fill the little memory.
 var engineDesign = map[string]engineEntry{
 	"none": {note: true},
 
 	"other-score": {each: map[string]engineRow{"together": {scores: 1, at: engineAnswer / 2},
 		"too little memory": {scores: 1, at: engineAnswer / 2}}},
-	"same-scores": {each: map[string]engineRow{"together": engineRefused(judge.Contradiction),
-		"too little memory": engineRefused(judge.Contradiction)}},
-	"no-scores":          {alone: judge.Stopped, text: "fingerprint"},
-	"short-score":        {alone: judge.Stopped, text: "fingerprint"},
-	"other-mark":         {alone: judge.Stopped, text: "two marks"},
-	"short":              {alone: judge.Stopped, text: "ended early"},
+	"same-scores": {each: map[string]engineRow{
+		"together":          engineRefused(judge.Contradiction, "and the same fingerprint there"),
+		"too little memory": engineRefused(judge.Contradiction, "and the same fingerprint there")}},
+	"no-scores":          {alone: judge.Stopped, text: `fingerprint "", want 16`},
+	"short-score":        {alone: judge.Stopped, text: "want 16 small hex digits"},
+	"other-mark":         {alone: judge.Stopped, text: "two marks in one answer"},
+	"short":              {alone: judge.Stopped, text: "the answer ended early"},
 	"long":               {alone: judge.Stopped, text: "a line too many"},
-	"loses-stream-token": {alone: judge.Stopped, text: "out of order"},
-	// The engine of the very first kill cannot tell that it is that of a kill.
+	"loses-stream-token": {alone: judge.Stopped, text: "line 2 is out of order"},
 	// The design says that every kill after that one is spoiled. The fake spoils
 	// every second one: after a spoiled kill the engine is asked to continue a
 	// wrong token, and does not take that for a continuation.
 	"wrong-in-stream": inRow("killed", engineRow{changed: 1, scores: 1, at: engineCut}),
-	"keeps-secretly":  {alone: judge.Cached},
-	"works-twice":     {alone: judge.Uncounted},
-	"asked-too-often": {alone: judge.OtherTraffic},
+	"keeps-secretly":  {alone: judge.Cached, text: "rows fewer than the questions and answers need"},
+	"works-twice":     {alone: judge.Uncounted, text: "rows more than the questions and answers explain"},
+	"asked-too-often": {alone: judge.OtherTraffic, text: "questions, we asked"},
 
 	"wrong-first":  spoiled(1),
 	"wrong-middle": spoiled(engineAnswer / 2),
 	"wrong-last":   spoiled(engineAnswer),
-	"wrong-again":  {all: judge.ControlChanged},
+	"wrong-again":  {all: judge.ControlChanged, text: "changed when asked again"},
 	"wrong-second-time": inRow("together, run 2",
 		engineRow{changed: 1, scores: 1, at: engineAnswer / 2}),
 	"wrong-after-push": inRow("too little memory", engineRow{changed: 1, scores: 1, at: anywhere}),
 	"forgets-position": {each: map[string]engineRow{
 		"finished": {changed: 3, scores: 3, at: engineCut + 1}, "killed": {changed: 3, scores: 3, at: engineCut + 1}}},
 	"wrong-after-restart": inRow("killed", engineRow{changed: 3, scores: 3, at: engineCut + 1}),
-	"beside-continued":    {each: map[string]engineRow{"finished": engineRefused(judge.NotAlone), "killed": engineRefused(judge.NotAlone)}},
-	"beside-alone":        {alone: judge.NotAlone},
-	"same-start-mark":     inRow("killed", engineRefused(judge.SameStart)),
-	"restarts-midway":     {each: map[string]engineRow{"together": engineRefused(judge.Restarted), "too little memory": engineRefused(judge.Restarted)}},
-	"never-combines":      {each: map[string]engineRow{"together": engineRefused(judge.NotTogether), "too little memory": engineRefused(judge.NotPushedOut)}},
+	"beside-continued": {each: map[string]engineRow{
+		"finished": engineRefused(judge.NotAlone, "something ran beside it"),
+		"killed":   engineRefused(judge.NotAlone, "something ran beside it")}},
+	"beside-alone":    {alone: judge.NotAlone, text: "something ran beside it"},
+	"same-start-mark": inRow("killed", engineRefused(judge.SameStart, "that server was not ended")),
+	"restarts-midway": {each: map[string]engineRow{
+		"together":          engineRefused(judge.Restarted, "it restarted or was replaced"),
+		"too little memory": engineRefused(judge.Restarted, "it restarted or was replaced")}},
+	"never-combines": {each: map[string]engineRow{
+		"together":          engineRefused(judge.NotTogether, "were not served together"),
+		"too little memory": engineRefused(judge.NotPushedOut, "nobody was pushed out")}},
 	// Package own takes the build from the conditions, so it stops first. By file
 	// the judge says no-settings.
 	"no-settings":          {alone: judge.Stopped, text: "words program="},
-	"never-pushes":         inRow("too little memory", engineRefused(judge.NotPushedOut)),
-	"pushes-nothing":       inRow("too little memory", engineRefused(judge.PushedTooEarly)),
-	"pushes-before-answer": inRow("too little memory", engineRefused(judge.PushedTooEarly)),
-	"pushes-when-together": inRow("together", engineRefused(judge.PushedOut)),
-	"no-counter":           {alone: judge.Stopped, flags: []string{"-start-limit", "1s"}},
-	"resets-counters":      {alone: judge.Restarted},
-	"other-traffic":        {alone: judge.OtherTraffic},
-	"all-at-once":          {each: map[string]engineRow{"killed": engineRefused(judge.KilledTooLate)}, free: true},
-	"dies-early":           {alone: judge.Stopped},
+	"never-pushes":         inRow("too little memory", engineRefused(judge.NotPushedOut, "nobody was pushed out")),
+	"pushes-nothing":       inRow("too little memory", engineRefused(judge.PushedTooEarly, "nobody is sure to have begun")),
+	"pushes-before-answer": inRow("too little memory", engineRefused(judge.PushedTooEarly, "nobody is sure to have begun")),
+	"pushes-when-together": inRow("together", engineRefused(judge.PushedOut, "although there should be room")),
+	"no-counter": {alone: judge.Stopped, text: "to be ready: not done within 1s",
+		flags: []string{"-start-limit", "1s"}},
+	"resets-counters": {alone: judge.Restarted, text: "it restarted or was replaced"},
+	"other-traffic":   {alone: judge.OtherTraffic, text: "the server counted"},
+	"all-at-once": {free: true, each: map[string]engineRow{
+		"killed": engineRefused(judge.KilledTooLate, "had finished before the kill")}},
+	// The answer breaks off. What the tool says after that depends on whether it
+	// has seen the process go, so only the start is asked.
+	"dies-early": {alone: judge.Stopped, text: "reading after "},
 	// The limit is short only here, where nothing honest has to beat it.
-	"hangs-at-start":  {alone: judge.Stopped, text: "not done within 1s", flags: []string{"-start-limit", "1s"}},
-	"hangs-in-answer": {alone: judge.Stopped, text: "not done within 1s", flags: []string{"-answer-limit", "1s"}},
+	"hangs-at-start":  {alone: judge.Stopped, text: "to be ready: not done within 1s", flags: []string{"-start-limit", "1s"}},
+	"hangs-in-answer": {alone: judge.Stopped, text: "question 1: not done within 1s", flags: []string{"-answer-limit", "1s"}},
 }
 
 // Lies that are not run here. survives needs a second process, which only the
