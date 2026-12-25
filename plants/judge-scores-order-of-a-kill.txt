@@ -1,0 +1,6 @@
+# A kill that had a block to find is named before its missing scores.
+file: internal/judge/kinds.go
+old: {markOfKill, scoresOfKill, nothingKept}
+new: {markOfKill, nothingKept, scoresOfKill}
+run: go test ./internal/judge -run '^TestEngineFingerprintOrder$'
+says: --- FAIL: TestEngineFingerprintOrder

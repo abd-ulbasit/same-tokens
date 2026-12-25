@@ -1,0 +1,6 @@
+# The price of the safe path: threads written otherwise.
+file: internal/judge/paths_command.go
+old: threads >= 1 && strconv.Itoa(threads) == command[at+1]
+new: threads >= 1
+run: go test -run TestPathsThreads ./internal/judge
+says: --- FAIL: TestPathsThreads

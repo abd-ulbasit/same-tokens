@@ -1,0 +1,10 @@
+# A server without fingerprints has them, and they are compared.
+file: internal/judge/scores.go
+old:
+|n = 0
+|	}
+new:
+|n = len(a.Scores)
+|	}
+run: go test ./internal/judge -run '^TestLlamaComparesNoFingerprints$'
+says: --- FAIL: TestLlamaComparesNoFingerprints

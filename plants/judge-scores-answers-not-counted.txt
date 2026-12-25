@@ -1,0 +1,6 @@
+# For our engine a list that is too short is compared.
+file: internal/judge/scores.go
+old: if len(a.Scores) != n {
+new: if !b.kind.prints && len(a.Scores) != n {
+run: go test ./internal/judge -run '^TestCompareWantsEveryFingerprint$'
+says: --- FAIL: TestCompareWantsEveryFingerprint

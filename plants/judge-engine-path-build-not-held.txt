@@ -1,0 +1,6 @@
+# A build that no conditions name is taken.
+file: internal/judge/engine.go
+old: if !slices.Contains(conditions, word) {
+new: if !slices.Contains(conditions, word) && word == "" {
+run: go test ./internal/judge -run '^TestEngineSaysItsPathTwice$'
+says: --- FAIL: TestEngineSaysItsPathTwice

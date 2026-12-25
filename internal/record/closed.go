@@ -1,12 +1,14 @@
 package record
 
-// The new fields are closed until the judge has rules for them. A file that has
-// one is neither written nor read, whatever server it names: judged by the rules
-// of today, a fingerprint or a count of rows would be passed over, and the file
-// could pass where it must not.
+// The new fields belong to our engine: the judge has rules for them in its table
+// and its price, and nowhere else. Judged by the rules for llama.cpp, a
+// fingerprint or a count of rows would be passed over, and the file could pass
+// where it must not. So every other file that has one is neither written nor
+// read: a file of llama.cpp, a speed file, a file of vllm until it has rules,
+// and one of a server nobody knows. A price is kept to our engine by price.go.
 
-// newField names a field of file that is closed and not empty, or gives "".
-// Writing hands over the file itself, reading a pointer to it.
+// newField names a field of file that it may not have and is not empty, or gives
+// "". Writing hands over the file itself, reading a pointer to it.
 func newField(file any) string {
 	switch f := file.(type) {
 	case *Record:
@@ -14,6 +16,9 @@ func newField(file any) string {
 	case *Speed:
 		return newField(*f)
 	case Record:
+		if f.Speaks == "engine" {
+			return "" // the one table that holds them; the judge asks for each
+		}
 		name := inHead(f.Head)
 		for i := 0; name == "" && i < len(f.Runs); i++ {
 			name = inRun(f.Runs[i])

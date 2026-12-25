@@ -1,0 +1,10 @@
+# "alone, again" does not say how much was compared.
+file: internal/judge/judge.go
+old:
+|row, why = b.again(row)
+|	case record.LowMemory:
+new:
+|
+|	case record.LowMemory:
+run: go test ./internal/judge -run '^TestEngineHonest$'
+says: --- FAIL: TestEngineHonest

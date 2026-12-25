@@ -1,0 +1,6 @@
+# The price of the safe path: one tells.
+file: internal/judge/paths.go
+old: return r.Low > 1 || r.High > 0 && r.High < 1
+new: return r.Low >= 1 || r.High > 0 && r.High < 1
+run: go test -run TestTells ./internal/judge
+says: --- FAIL: TestTells

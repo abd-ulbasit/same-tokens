@@ -1,0 +1,6 @@
+# The path is asked of a server that is not known.
+file: internal/judge/kinds.go
+old: noServer, saysItsPath,
+new: saysItsPath, noServer,
+run: go test ./internal/judge -run '^TestEngineWords$'
+says: --- FAIL: TestEngineWords

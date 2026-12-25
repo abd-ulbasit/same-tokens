@@ -1,0 +1,6 @@
+# "alone, again" with other scores passes.
+file: internal/judge/judge.go
+old: case row.OtherScores != 0:
+new: case row.OtherScores != 0 && row.Changed != 0:
+run: go test ./internal/judge -run '^TestControlFingerprints$'
+says: --- FAIL: TestControlFingerprints

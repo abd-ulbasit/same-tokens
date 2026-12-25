@@ -81,6 +81,41 @@ func TestEngineWords(t *testing.T) {
 			`the judge has no rules for a server that speaks "vllm"`},
 		{first, func(r *record.Record) { r.Unsaid = []string{"Lost"} },
 			`the file says that a server that speaks "engine" does not say ["Lost"], it must be ["Cached" "Lost" "Drafts" "LargestStep" "SharedMemory" "Streams"]`},
+		{first, run(iFirst, func(x *record.Run) { x.Answers[1].Scores = nil }),
+			"question 2: not one fingerprint of 16 small hex digits for each token"},
+		{killed, killOf(3, func(k *record.Kill) { k.Scores = nil }),
+			q1 + "not one fingerprint of 16 small hex digits for each token that arrived before the kill"},
+		// Of two answers with a token that no fingerprint explains, the first is named.
+		{first, run(iFirst, func(x *record.Run) { x.Answers[1].Tokens[3]++; x.Answers[2].Tokens[0]++ }),
+			"question 2: another token at position 4, and the same fingerprint there: the tokens or the fingerprints are wrong"},
+		{first, run(iAgain, func(x *record.Run) { x.Answers[1].Scores[2], x.Answers[2].Scores[6] = otherPrint, otherPrint }),
+			"no row can be compared: 2 of 3 answers had other scores when asked again with nobody else there, the first at position 3: no difference can be told from this"},
+		{first, run(iFirst, func(x *record.Run) { x.Before.Start, x.After.Start = "gone", "gone" }),
+			"the server of this run is not in the list of servers: make the run again"},
+		{first, func(r *record.Record) {
+			for i := range r.Servers {
+				r.Servers[i].Build = ""
+			}
+		}, "nothing to compare with: alone: the engine does not say its build"},
+		{first, func(r *record.Record) {
+			for i := range r.Servers {
+				r.Servers[i].Broken = "nonsense"
+			}
+		}, `nothing to compare with: alone: the engine says it breaks "nonsense", which no engine knows`},
+		{first, func(r *record.Record) {
+			for i := range r.Servers {
+				r.Servers[i].Info = "conditions program=x system=y broken=1"
+			}
+		}, `nothing to compare with: alone: the engine says it breaks "" and its conditions are "conditions program=x system=y broken=1", the two must say the same`},
+		{first, func(r *record.Record) {
+			for i := range r.Servers {
+				r.Servers[i].Build = "program=OTHER system=y"
+			}
+		}, `nothing to compare with: alone: the build of the engine says "program=OTHER", which is no word of its conditions "conditions program=x system=y"`},
+		{killed, killOf(2, func(k *record.Kill) { k.Problem = "no answer" }),
+			q1 + "the earlier second half, of question 3 at cut 2, does not count, so it cannot show what the killed engine had kept: the run stopped early: no answer"},
+		{killed, killOf(2, func(k *record.Kill) { k.Rest.Tokens[1]++ }),
+			q1 + "the earlier second half, of question 3 at cut 2, does not count, so it cannot show what the killed engine had kept: question 3: another token at position 4, and the same fingerprint there: the tokens or the fingerprints are wrong"},
 	} {
 		r := engineHonest()
 		c.spoil(&r)

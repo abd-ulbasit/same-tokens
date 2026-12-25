@@ -28,7 +28,7 @@ const (
 
 type File struct{ Name, SHA256 string } // base name only, never a folder
 
-// Head is what both kinds of results file start with.
+// Head is what every kind of results file starts with.
 type Head struct {
 	Format            int // 1
 	System, Processor string
@@ -82,7 +82,7 @@ type Answer struct {
 type Run struct {
 	Situation     string
 	Cut           int     // only for Finished
-	Load          float64 // 1-minute load average, read just before the first question
+	Load          float64 // 1-minute load average, read just before the first question; in a price file, before the round's engine starts
 	Seconds       float64 // from the first question sent to the last answer received
 	Before, After Counters
 	Answers       []Answer

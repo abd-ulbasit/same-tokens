@@ -1,0 +1,6 @@
+# The price of the safe path: one engine for two rounds.
+file: internal/judge/paths.go
+old: saidNothing, counted, ownServer,
+new: saidNothing, counted,
+run: go test -run TestPathsRoundRules ./internal/judge
+says: --- FAIL: TestPathsRoundRules

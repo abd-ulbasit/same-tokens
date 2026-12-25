@@ -1,6 +1,6 @@
-# The record takes the new fields: the texts with them that have the record's own order are read, the others are written again.
-file: internal/record/file.go
-old: if name := newField(file); name != "" {
-new: if name := newField(file); name == "never" {
+# The fields are let in for a table of any server, not only of our engine.
+file: internal/record/closed.go
+old: if f.Speaks == "engine" {
+new: if f.Speaks != "never" {
 run: go test ./internal/judge -run '^TestFrozenVerdicts$'
 says: written as the record writes it

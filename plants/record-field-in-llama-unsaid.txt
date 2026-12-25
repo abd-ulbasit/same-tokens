@@ -1,0 +1,6 @@
+# A file of llama.cpp or a speed file borrows this field: unsaid.
+file: internal/record/closed.go
+old: case len(h.Unsaid) > 0:
+new: case len(h.Unsaid) > 9:
+run: go test ./internal/record -run '^TestNewFieldsAreClosed$'
+says: --- FAIL: TestNewFieldsAreClosed

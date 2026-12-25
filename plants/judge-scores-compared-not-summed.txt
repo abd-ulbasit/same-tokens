@@ -1,0 +1,6 @@
+# Only the last answer is said to have been compared.
+file: internal/judge/scores.go
+old: row.Compared += len(a.Scores)
+new: row.Compared = len(a.Scores)
+run: go test ./internal/judge -run '^TestEngineHonest$'
+says: --- FAIL: TestEngineHonest

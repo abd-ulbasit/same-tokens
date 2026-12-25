@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -63,7 +64,7 @@ func third[T any](list []T, last T) []T {
 // can be the reason.
 func refused(t *testing.T, name, field string, file any, head Head, write, read func(*bytes.Buffer) error) {
 	t.Helper()
-	want := "the file has " + field + ", a field that no file may have yet"
+	want := "the file has " + field + ", a field that only a table or a price of our engine may have"
 	var out bytes.Buffer
 	if err := write(&out); err == nil || !strings.Contains(err.Error(), want) || out.Len() != 0 {
 		t.Errorf("%s: writing gave %v and %d bytes, want %q and none", name, err, out.Len(), want)
@@ -77,21 +78,66 @@ func refused(t *testing.T, name, field string, file any, head Head, write, read 
 	}
 }
 
+func refusedTable(t *testing.T, name, field string, r Record) {
+	t.Helper()
+	refused(t, "table with "+name, field, r, r.Head,
+		func(b *bytes.Buffer) error { return Write(b, r) },
+		func(b *bytes.Buffer) error { _, err := Read(b); return err })
+}
+
+func refusedSpeed(t *testing.T, name, field string, s Speed) {
+	t.Helper()
+	refused(t, "speed file with "+name, field, s, s.Head,
+		func(b *bytes.Buffer) error { return WriteSpeed(b, s) },
+		func(b *bytes.Buffer) error { _, err := ReadSpeed(b); return err })
+}
+
+// A file of llama.cpp and a speed file hold none of them.
 func TestNewFieldsAreClosed(t *testing.T) {
 	for _, c := range closed {
 		r := fullRecord()
 		c.table(&r)
-		refused(t, "table with "+c.name, c.field, r, r.Head,
-			func(b *bytes.Buffer) error { return Write(b, r) },
-			func(b *bytes.Buffer) error { _, err := Read(b); return err })
+		if r.Speaks != "engine" {
+			refusedTable(t, c.name, c.field, r)
+		}
 		if c.speed == nil {
 			continue
 		}
 		s := fullSpeed()
 		c.speed(&s)
-		refused(t, "speed file with "+c.name, c.field, s, s.Head,
-			func(b *bytes.Buffer) error { return WriteSpeed(b, s) },
-			func(b *bytes.Buffer) error { _, err := ReadSpeed(b); return err })
+		refusedSpeed(t, c.name, c.field, s)
+		// Also under our engine's name: nobody has rules for its speed file.
+		s.Speaks = "engine"
+		refusedSpeed(t, c.name+" of our engine", "Speaks", s)
+	}
+}
+
+// vllm has no rules yet, and a name nobody knows never will: such a file holds
+// nothing, not even its name.
+func TestNewFieldsOfOtherServers(t *testing.T) {
+	for _, speaks := range []string{"vllm", "Engine", "engine ", "llama.cpp"} {
+		r := fullRecord()
+		r.Speaks = speaks
+		refusedTable(t, speaks, "Speaks", r)
+		s := fullSpeed()
+		s.Speaks = speaks
+		refusedSpeed(t, speaks, "Speaks", s)
+	}
+}
+
+// Our engine's table is written and read with every one of them.
+func TestOurEnginesTableHoldsThem(t *testing.T) {
+	for _, c := range closed {
+		r := fullRecord()
+		r.Speaks = "engine"
+		c.table(&r)
+		if r.Speaks != "engine" {
+			continue
+		}
+		got, err := Read(bytes.NewReader(written(t, r)))
+		if err != nil || !reflect.DeepEqual(got, r) {
+			t.Errorf("%s: read back %+v, %v", c.name, got, err)
+		}
 	}
 }
 

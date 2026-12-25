@@ -1,0 +1,6 @@
+# The price of the safe path: ratio upside down.
+file: internal/judge/paths_numbers.go
+old: new(big.Rat).Quo(fast[i], safe[i])
+new: new(big.Rat).Quo(safe[i], fast[i])
+run: go test -run TestPathsNumbers ./internal/judge
+says: --- FAIL: TestPathsNumbers

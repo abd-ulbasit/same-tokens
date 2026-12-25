@@ -1,0 +1,6 @@
+# The price of the safe path: steps of one path for both.
+file: internal/judge/paths_numbers.go
+old: FastPerStep: number(middle(fastSteps)),
+new: FastPerStep: number(middle(safeSteps[:len(fastSteps)])),
+run: go test -run TestPathsCompany ./internal/judge
+says: --- FAIL: TestPathsCompany

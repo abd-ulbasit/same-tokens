@@ -14,7 +14,12 @@ func TestEngineHonest(t *testing.T) {
 		t.Fatalf("refused %v, rows %v", got, labels(rows))
 	}
 	for _, row := range rows {
-		want := Row{Name: row.Name, Cut: row.Cut, Run: row.Run, Asked: 3}
+		// 3 answers of 8 tokens. After a cut by a new request the first ones were
+		// not calculated again; after a kill those that arrived before it count.
+		want := Row{Name: row.Name, Cut: row.Cut, Run: row.Run, Asked: 3, Compared: 24}
+		if row.Name == record.Finished {
+			want.Compared = 3 * (length - row.Cut)
+		}
 		switch label(row) {
 		case first, "together#2":
 			want.PerStep = 2.4 // 24 tokens in 10 steps
@@ -302,7 +307,13 @@ func TestEngineKilledSecondHalfBefore(t *testing.T) {
 	check(t, engineHonest, []ruleCase{
 		{name: "exactly the cut arrived of it", spoil: func(r *record.Record) {
 			x := &r.Kills[before]
-			x.Received, x.Counts = x.Received[:2], x.Counts[:2]
+			x.Received, x.Counts, x.Scores = x.Received[:2], x.Counts[:2], x.Scores[:2]
+		}},
+		x("a problem", Stopped, func(x *record.Kill) { x.Problem = "no answer" }),
+		x("another token with the same scores", Contradiction, func(x *record.Kill) { x.Rest.Tokens[1]++ }),
+		{name: "another token with other scores", spoil: func(r *record.Record) {
+			r.Kills[before].Rest.Tokens[1]++
+			r.Kills[before].Rest.Scores[1] = otherPrint
 		}},
 		x("asked before", Cached, func(x *record.Kill) { x.Before.Counted.Asked = 1 }),
 		x("rows before", Cached, func(x *record.Kill) { x.Before.Counted.Rows = 1 }),

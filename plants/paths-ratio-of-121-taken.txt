@@ -1,0 +1,6 @@
+# The price of the safe path: ratio of 121 taken.
+file: internal/judge/paths_numbers.go
+old: var apart = big.NewRat(6, 5)
+new: var apart = big.NewRat(5, 4)
+run: go test -run TestPathsNoise ./internal/judge
+says: --- FAIL: TestPathsNoise

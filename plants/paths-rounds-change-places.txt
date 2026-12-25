@@ -1,0 +1,6 @@
+# The price of the safe path: rounds change places.
+file: internal/judge/paths.go
+old: warmUpCounted(warm), noServer, onItsServer(start),
+new: warmUpCounted(warm), noServer,
+run: go test -run TestPathsServers ./internal/judge
+says: --- FAIL: TestPathsServers

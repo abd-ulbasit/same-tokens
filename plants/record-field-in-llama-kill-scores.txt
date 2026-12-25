@@ -1,0 +1,6 @@
+# A file of llama.cpp or a speed file borrows this field: kill-scores.
+file: internal/record/closed.go
+old: case len(k.Scores) > 0:
+new: case len(k.Scores) > 9:
+run: go test ./internal/record -run '^TestNewFieldsAreClosed$'
+says: --- FAIL: TestNewFieldsAreClosed

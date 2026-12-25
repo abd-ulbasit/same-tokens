@@ -1,6 +1,6 @@
 # A killed engine may have answered what begins like its question.
 file: internal/judge/kinds.go
-old: first:    []killRule{markOfKill, nothingKept},
-new: first:    []killRule{markOfKill},
+old: first:    []killRule{markOfKill, scoresOfKill, nothingKept},
+new: first:    []killRule{markOfKill, scoresOfKill},
 run: go test -run 'TestSameBeginning' ./internal/judge
 says: --- FAIL: TestSameBeginning

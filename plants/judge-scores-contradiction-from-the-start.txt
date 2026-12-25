@@ -1,0 +1,6 @@
+# After a cut the scores are held against the wrong places.
+file: internal/judge/scores.go
+old: from := len(whole) - len(scores)
+new: from := 0
+run: go test ./internal/judge -run '^TestContradiction$'
+says: --- FAIL: TestContradiction

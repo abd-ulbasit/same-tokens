@@ -1,0 +1,6 @@
+# Other scores one place before the token pass for its reason.
+file: internal/judge/scores.go
+old: score == alone.Scores[at] {
+new: score == alone.Scores[at] && (i == 0 || scores[i-1] == alone.Scores[at-1]) {
+run: go test ./internal/judge -run '^TestContradiction$'
+says: --- FAIL: TestContradiction

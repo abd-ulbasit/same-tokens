@@ -14,6 +14,7 @@ import (
 // order in which they are asked: the first rule that fails gives the code.
 type kind struct {
 	unsaid []string // what Head.Unsaid must be, word for word
+	prints bool     // every new token has a fingerprint of its scores; else none has
 	every  []rule   // of every run
 	// exact are asked once nobody may have been pushed out: of every run but
 	// "too little memory".
@@ -33,14 +34,15 @@ var kinds = map[string]kind{
 	},
 	"engine": {
 		unsaid: []string{"Cached", "Lost", "Drafts", "LargestStep", "SharedMemory", "Streams"},
+		prints: true,
 		// For llama.cpp's "cached" stand counted and newEngine here, and the sum
 		// in exact; for its "drafts" stands saidNothing.
-		every: []rule{stopped, missing, wrongLength, restarted, ownRun, saidNothing, counted, newEngine,
-			noServer, ownMarks, otherTraffic, askedOnce},
+		every: []rule{stopped, missing, wrongLength, restarted, ownRun, saidNothing, counted, newEngine, fingerprinted,
+			noServer, saysItsPath, ownMarks, otherTraffic, askedOnce},
 		exact:    []rule{rowsAddUp},
 		together: []rule{twoPerStep},
 		low:      func(longest int) []rule { return []rule{notPushedOut, ownBlocksOnly, againTooFew(longest)} },
-		first:    []killRule{markOfKill, nothingKept},
+		first:    []killRule{markOfKill, scoresOfKill, nothingKept},
 	},
 }
 

@@ -1,0 +1,6 @@
+# A rule no engine knows is taken.
+file: internal/judge/engine.go
+old: if !known {
+new: if !known && s.Broken == "" {
+run: go test ./internal/judge -run '^TestEngineSaysItsPathTwice$'
+says: --- FAIL: TestEngineSaysItsPathTwice

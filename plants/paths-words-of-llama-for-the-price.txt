@@ -1,0 +1,6 @@
+# The price of the safe path: words of llama for the price.
+file: internal/judge/paths.go
+old: rate(round.Run, "measure the price again")
+new: rate(round.Run, "run the speed comparison again")
+run: go test -run TestPathsTimeWords ./internal/judge
+says: --- FAIL: TestPathsTimeWords
