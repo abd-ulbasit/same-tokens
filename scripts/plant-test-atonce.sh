@@ -140,13 +140,19 @@ is "and what it started ends" ends "$repo/scripts/plant.sh"
 is "and begins no other plant" test ! -s "$SEEN"
 rm -rf "$tmp/own" && mkdir "$tmp/own"
 
-# Nobody can read the results: that is no verdict, whatever they are.
+# Nobody can read the results: that is no verdict, whatever they are. The output is a pipe
+# whose reader has gone. A closed one is no test: on Ubuntu 26.04 env and cat put /dev/null
+# in its place. Hence also bash, not the first line of the script, for the closed errors.
 anew
 quick fine wrong true
-status=0 && "$repo/scripts/plant.sh" 2>"$tmp/out" >&- || status=$?
+mkfifo "$tmp/unread"
+exec 7<>"$tmp/unread"
+exec 8>"$tmp/unread" 7<&-
+status=0 && "$repo/scripts/plant.sh" 2>"$tmp/out" >&8 || status=$?
 is "results that cannot be printed end with 2" test "$status $(tail -n 1 "$tmp/out")" = "2 plant: printing the results"
-status=0 && "$repo/scripts/plant.sh" >&- 2>&- || status=$?
+status=0 && bash "$repo/scripts/plant.sh" >&8 2>&- || status=$?
 is "also when nobody can read why" test "$status" = 2
+exec 8>&-
 fi
 
 if part signals; then
