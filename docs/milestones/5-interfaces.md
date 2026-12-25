@@ -134,7 +134,7 @@ list of the second test, and puts each, alone and in pairs, into files of llama.
 | drafts | not said, taken on trust: the engine has none. A right guess would show only as more than one token of a request in a step |
 | together | `written >= 2 * steps` and `steps >= length`. The steps are counted, so no largest step is needed. The table shows `written / steps`, "at least", because a step may only read |
 | `contradiction` | at temperature 0 the scores alone decide the token. So wherever a token is another, the fingerprint of that same place must be another too. For a kill the fingerprints that arrived before the cut count too; the places before the cut of "finished" have none. **It holds for the rounds of the price as well, the fast ones too** |
-| the path | `Broken` of a server and the word `broken=` at the end of its conditions say the same, and both are words that our engine knows. `Build` and `Info` are not empty. Only a file from which both were taken reads as safe, and there the gate asks |
+| the path | `Broken` of a server and the word `broken=` at the end of its conditions say the same, and both are words that our engine knows. `Build` and `Info` are not empty, and every word of `Build` stands in `Info`. Only a file from which both were taken reads as safe, and there the gate asks |
 | the control | alone, again: 0 other tokens **and** 0 other fingerprints, else `control-changed` for all rows |
 
 **The 16** is the size of a block. The file cannot say it, so a test pins it: the real engine is asked two questions with the same first 16 tokens, and two with the same first 15. 16 rows must be missing, then none.
