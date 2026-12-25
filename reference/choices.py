@@ -1,9 +1,9 @@
 """reference/choices.json: single choices of a token, for the Go side to get right, and the check of that table.
 
-Each case has some scores, a temperature, a seed and a position, and the random number and token that the
-formula in sampled.py gives. "catches" names slips in the formula that would give another token for this case.
-Every slip is written out below, so the table cannot say it catches what it does not. Without that a wrong
-Choose could pass the known answers.
+Each case has some scores, a temperature, a seed and a position, and what the formula in sampled.py gives for them:
+the random number, the token and the distance to the nearest border. "catches" names slips in the formula that would
+give another token for this case. Every slip is written out below, so the table cannot say it
+catches what it does not. Without that a wrong Choose could pass the known answers.
 
 The scores are exact as 32-bit numbers. Some cases sit on a border on purpose: they need the sums to be done
 exactly as the design says.
@@ -69,10 +69,12 @@ def problems(text):
         data = json.loads(text)
         if render(data) != text:
             return ["layout differs: one case on a line"]
-        found, caught = [], set()
+        found, distances, caught = [], [], set()
         for case in data["cases"]:
             found += case_problems(case)
+            distances += distance_problems(case)
             caught.update(case["catches"])
+        found += distances  # after the tokens: check_form shows only the first few
         found += [f"no case catches: {slip}" for slip in SLIPS if slip not in caught]
         return found
     except (ValueError, KeyError, TypeError, OverflowError, IndexError) as error:
@@ -95,6 +97,13 @@ def case_problems(case):
         elif wrong(slip, *asked) == case["token"]:
             found.append(f"{name}: with '{slip}' the token is still {case['token']}")
     return found
+
+
+def distance_problems(case):
+    _token, _number, distance = sampled.choose(case["scores"], case["temperature"], case["seed"], case["position"])
+    if case["distance"] == distance:
+        return []
+    return [f"{case['name']}: says distance {case['distance']}, the formula gives {distance}"]
 
 
 def render(data):

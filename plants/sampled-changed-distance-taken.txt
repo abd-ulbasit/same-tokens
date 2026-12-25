@@ -1,0 +1,6 @@
+# A distance needs the library to be worked out: only the sum of the file sees a changed one here.
+file: reference/sampled.json
+old: "distance": [8.199e-05, 0.08
+new: "distance": [8.199e-05, 0.58
+run: uv run --project reference --locked --only-group check python reference/reference.py form
+says: reference/sampled.json: the file's sha256 is

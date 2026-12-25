@@ -1,0 +1,5 @@
+file: reference/sampled.json
+old: "prompt": [19556], "seed": 9
+new: "prompt": [19556], "seed": 8
+run: uv run --project reference --locked --only-group check python reference/reference.py form
+says: question 1, step 1: random number

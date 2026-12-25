@@ -1,0 +1,5 @@
+file: reference/tiny/sampled.json
+old: "distance": [0.003819, 0.003046
+new: "distance": [0.3819, 0.003046
+run: uv run --project reference --locked --only-group check python reference/reference.py form
+says: reference/tiny/sampled.json: the file's sha256 is

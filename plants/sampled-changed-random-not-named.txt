@@ -1,5 +1,5 @@
 file: reference/sampled.py
 old: (("random", "random number"), ("answer", "token"))
 new: (("answer", "token"),)
-run: python3 reference/reference.py form
+run: uv run --project reference --locked --only-group check python reference/reference.py form
 says: BROKEN. The comparison of sampled answers does not say: question 16, step 64: committed random number

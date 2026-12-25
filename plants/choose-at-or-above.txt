@@ -2,5 +2,5 @@
 file: reference/sampled.py
 old: token = bisect_right(running, target)
 new: token = __import__("bisect").bisect_left(running, target)
-run: python3 reference/reference.py form
+run: uv run --project reference --locked --only-group check python reference/reference.py form
 says: exactly on a border: says random number

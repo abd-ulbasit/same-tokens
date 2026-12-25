@@ -2,7 +2,7 @@
   "sha256": "493654a9d8793a4d17df4dfbeefeb61247dbdbf92ea6c4a6b1089d7cf342cb88",
   "numbers": "float32",
   "temperature": 0.8,
-  "border": 1e-05,
+  "border": 2e-05,
   "made_on": "Darwin arm64, 4 threads",
   "nearest": {"distance": 4.384e-05, "question": 5, "step": 18},
   "questions": [

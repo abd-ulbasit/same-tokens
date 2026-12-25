@@ -78,7 +78,7 @@ specs-write: ## on purpose only: replace specs/blocks.map after a change of the 
 reference: ## check questions/48.json with the tokenizer, answer 16 questions again, compare with the committed tokens and layer values
 	$(UV) python reference/reference.py compare
 
-reference-write: ## on purpose only: replace reference/tokens.json, values.json and tiny/ (not the weights)
+reference-write: ## on purpose only: replace reference/tokens.json, values.json, sampled.json and tiny/ (not the weights)
 	$(UV) python reference/reference.py write
 
 # Our engine with the real model: scripts/engine.sh and scripts/together.sh.

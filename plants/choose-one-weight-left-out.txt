@@ -1,5 +1,5 @@
 file: reference/sampled.py
 old: total = running[-1]
 new: total = running[-2:][0]
-run: python3 reference/reference.py form
+run: uv run --project reference --locked --only-group check python reference/reference.py form
 says: last weight: says random number

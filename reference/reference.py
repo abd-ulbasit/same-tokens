@@ -53,6 +53,8 @@ from layers import (
 
 TOKENS = ROOT / "reference" / "tokens.json"
 SAMPLED = ROOT / "reference" / "sampled.json"  # the answers at a temperature
+# sha256 of the whole file, as VALUES_SHA256: "form" sees a changed distance, which needs the library to work out.
+SAMPLED_SHA256 = "0df23d953e00448fe446ae6f80b963713dfbccabcba5a778367acb2433b7b869"
 # Plain JSON: model, commit, then one line per question with its "number" (from 1), "text" and "tokens".
 ASKED = ROOT / "questions" / "48.json"
 # sha256 of the whole file, so that "form" sees any changed byte without the tokenizer. Checking only the
@@ -183,11 +185,12 @@ def produce():
     return answers, {"sha256": SHA256, "tolerance": TOLERANCE, "values": values}
 
 
-def produce_sampled():
-    """What sampled.json should hold."""
+def produce_sampled(seeds=None):
+    """What sampled.json should hold. See sampled.answers for seeds."""
     tokenizer, model = load()
     keys = {"model": MODEL, "commit": COMMIT, "sha256": SHA256}
-    return sampled.produce(model, keys, [(text, tokenizer(text)["input_ids"]) for text in QUESTIONS], STEPS)
+    asked = [(text, tokenizer(text)["input_ids"]) for text in QUESTIONS]
+    return sampled.produce(model, keys, asked, STEPS, seeds)
 
 
 def sampled_problems(text):
@@ -214,6 +217,12 @@ def check_forms():
     print("ok      reference/sampled.json, reference/tiny/sampled.json and reference/choices.json are well formed")
 
 
+def check_pins():
+    """Apart from check_forms, so that "compare" can first name the token that changed and then come here."""
+    check_form(SAMPLED, lambda text: pin_problems(text, SAMPLED_SHA256, "SAMPLED_SHA256"))
+    check_form(sampled.TINY, lambda text: pin_problems(text, tiny.SAMPLED_SHA256, "SAMPLED_SHA256 in tiny.py"))
+
+
 def layer_problems(text):
     """What is wrong with the text of values.json; empty when nothing is."""
     places = [(WATCHED, position) for position in POSITIONS]
@@ -237,6 +246,7 @@ def write(which):
         print(f'now set in reference/tiny.py: SAMPLED_SHA256 = "{sha256(sampled.TINY)}"')
     if which in ([], ["sampled"]):
         replace_file(SAMPLED, render(produce_sampled()))
+        print(f'now set in reference/reference.py: SAMPLED_SHA256 = "{sha256(SAMPLED)}"')
 
 
 def tokenize_asked():
@@ -297,10 +307,11 @@ def main(mode, rest):
         return
     check_forms()
     if mode == "form":
+        check_pins()
         print("ok      reference/tokens.json, reference/values.json and questions/48.json are well formed")
         return
     tiny.compare()  # first: it needs no download
-    sampled.compare(sampled.TINY, "tiny model", sampled.produce_tiny())
+    sampled.compare(sampled.TINY, "tiny model", sampled.produce_tiny(sampled.seeds_of(sampled.TINY)))
     if tokenize_asked() != ASKED.read_text():
         sys.exit("DIFFERENT. questions/48.json is not what the pinned tokenizer gives")
     print(f"same    all {len(ASKED_TEXTS)} questions in questions/48.json have the tokenizer's numbers")
@@ -311,7 +322,8 @@ def main(mode, rest):
     print(f"same    all {len(QUESTIONS)} x {STEPS} answer tokens match ({new['made_on']})")
     print(f"        smallest gap now: {new['smallest_gap']}")
     report_values("real model", read_values(VALUES.read_text()), now)
-    sampled.compare(SAMPLED, "real model", produce_sampled())
+    sampled.compare(SAMPLED, "real model", produce_sampled(sampled.seeds_of(SAMPLED)))
+    check_pins()  # last: a changed token is named above
 
 
 if __name__ == "__main__":

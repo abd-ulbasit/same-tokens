@@ -179,7 +179,7 @@ total   = all weights added in 64 bits, token 0 first
 the token is the first at which the running sum, added again in the same order, is above random * total
 ```
 
-Seed and position are 8 bytes each, lowest byte first. [SHA-256](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) is a published function with known answers, it is in Go's and in
+Seed and position are 8 bytes each, lowest byte first. Of the result, the first 8 bytes are read highest byte first: the first byte counts most. [SHA-256](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) is a published function with known answers, it is in Go's and in
 Python's standard library, and anybody can repeat a single choice by hand. A generator with a state would have to be wound forward.
 
 - **The end of the sum.** `random` is at most 1 - 2^-53. So `random * total` stays below `total` also when it is rounded, and the second pass adds the same numbers
@@ -193,9 +193,10 @@ Python's standard library, and anybody can repeat a single choice by hand. A gen
 
 **The outside check, and what it cannot see.** `reference.py` writes **our own formula a second time**, so it finds a slip in the Go code and not a mistake in the formula. Independent of us are two things only: SHA-256 as published, from Python's `hashlib`, and the library's scores.
 That the formula gives each token its right share is a test of its own: the known shares of a few scores, and chi squared. It does this at 0.8 for the 16 questions and for the 6 of
-the tiny model. It writes `reference/sampled.json` and `reference/tiny/sampled.json`: seed, tokens, the random numbers, and how near each one came to the border of another token.
-The library's scores are off by a little, so a number near a border could give another token on another processor. For each question it takes the lowest seed, from 1,
-with which every token stays 0.00001 or more away.
+the tiny model. It writes `reference/sampled.json` and `reference/tiny/sampled.json`: seed, tokens, the random numbers, and how near each one came to the border of another token: `distance`, as a share of the total weight.
+The library's scores are off by a little, so a number near a border could give another token on another processor. When the file is written, each question takes the lowest seed, from 1,
+with which every token stays 0.00002 or more away. It was 0.00001: one token then had 0.00000022 to spare, and the same scores worked out without the library's cache moved it to 0.00001008. So `make reference`
+takes the seed from the file and compares tokens and random numbers. It does not look for the lowest seed again, and a seed that is not the lowest is no longer noticed. No verdict needs the lowest one.
 
 ## The router
 
