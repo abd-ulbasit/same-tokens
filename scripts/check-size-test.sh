@@ -62,6 +62,10 @@ printf 'package a\n' >"$m/internal/a/c.go"
 expect "a last line without a newline counts" 0 '      7  internal/a'
 
 sample
+file internal/a/latest.go 'package a' '// not a test'
+expect "a name that only ends like a test counts" 0 '      6  internal/a'
+
+sample
 grow 2990
 expect "3000 lines pass" 0 'engine size: 3000 of 3000 lines, room for 0'
 grow 2991
