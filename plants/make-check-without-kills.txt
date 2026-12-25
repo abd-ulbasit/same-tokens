@@ -1,0 +1,6 @@
+# make check leaves the kills out.
+file: Makefile
+old: check: check-code check-plants check-kills
+new: check: check-code check-plants
+run: scripts/kills-test.sh workflow
+says: FAIL    make check runs the kills too

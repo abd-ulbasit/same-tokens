@@ -1,0 +1,6 @@
+# A refused run of a wrong version counts as caught.
+file: scripts/kills.sh
+old: ((judged == want)) && return
+new: ((judged == want || (judged == 2 && want == 1))) && return
+run: scripts/kills-test.sh verdicts
+says: FAIL    a wrong version that is refused, rule-1: it ends with 2

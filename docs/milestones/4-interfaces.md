@@ -466,6 +466,11 @@ All but those marked * were tried in the probe, and what is named caught them.
 which takes the smallest number of kills, of places and of questions as arguments. The command always gives it those of the rules. In the probe 4 kills took 1.6 s with the start of both engines. The two switches need no plant that runs kills: the wrong versions are part of the check itself. The rules of the judge are planted on a record
 made in a test, without any process. `PLANTS_AT_ONCE`, on its way to main, lets several plants run at once. Plants that start engines then need free ports, so `cmd/kills` asks the system for them.
 
+**Built otherwise than said above** (J8). *The router's look at the header* has no plant that runs kills: with two engines under the same conditions it changes nothing, so four kills cannot see that it is gone. Its own test has the plant
+(`router-conditions-not-looked-at`). *The second engine under other conditions* is planted in the engine: every start says conditions of its own, and the judge refuses with `other conditions`. Tried by hand with the router's look at the header
+also gone, and with its look at `/state` gone too: the same refusal. `TestFourKills` starts the router with `-patience 2s`, so that a run where no engine may take the rest ends in seconds. A right run never waits for that.
+`scripts/kills.sh` runs the three versions one after the other: side by side saved 5 s of 54 s, on a load of about 30. Each call keeps its records in a new folder under `.cache/kills`, and no call removes one.
+
 ## How each check could pass while being wrong
 
 | Check | How | What we do |

@@ -1,0 +1,6 @@
+# A build that fails is passed over.
+file: scripts/kills.sh
+old: || stop "building cmd/$command failed"
+new: || say "building cmd/$command failed"
+run: scripts/kills-test.sh broken
+says: FAIL    a build of cmd/engine that fails: it ends with 2

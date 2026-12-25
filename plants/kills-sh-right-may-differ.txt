@@ -1,0 +1,6 @@
+# A right version whose answers differ passes.
+file: scripts/kills.sh
+old: ((judged == want)) && return
+new: ((judged == want || (judged == 1 && want == 0))) && return
+run: scripts/kills-test.sh verdicts
+says: FAIL    the judge's 1 for the right version: it ends with 1

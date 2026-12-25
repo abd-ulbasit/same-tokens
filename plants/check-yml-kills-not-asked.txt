@@ -1,0 +1,6 @@
+# The job that the rules of main ask for does not wait for the kills.
+file: .github/workflows/check.yml
+old: needs: [code, plants, kills]
+new: needs: [code, plants]
+run: scripts/kills-test.sh workflow
+says: FAIL    check asks for the job kills

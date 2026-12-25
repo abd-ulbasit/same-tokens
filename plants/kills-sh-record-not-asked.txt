@@ -1,0 +1,6 @@
+# A record that is not there is not noticed before the judge.
+file: scripts/kills.sh
+old: ((made != 0)) || [[ ! -s $record ]]
+new: ((made != 0))
+run: scripts/kills-test.sh broken
+says: FAIL    a program that kills ends well without a record: it ends with 2

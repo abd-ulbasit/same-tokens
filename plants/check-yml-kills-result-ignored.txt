@@ -1,0 +1,6 @@
+# The kills may fail and check is green.
+file: .github/workflows/check.yml
+old: "$CODE $PLANTS $KILLS" = "success success success"
+new: "$CODE $PLANTS" = "success success"
+run: scripts/kills-test.sh workflow
+says: FAIL    it is not green with success success failure
