@@ -1,0 +1,35 @@
+# The reader passes over the engine's counts when the rows are what the work explains.
+file: internal/record/file.go
+old:
+|	want, err := encode(file, *head)
+|
+new:
+|	type counters struct {
+|		Read, Written int64
+|		Counted       *struct{ Asked, Rows int64 }
+|	}
+|	var sums struct {
+|		Runs []struct {
+|			Situation     string
+|			Before, After counters
+|			Answers       []struct{}
+|		}
+|	}
+|	_ = json.Unmarshal(data, &sums)
+|	right := len(sums.Runs) > 0
+|	for _, run := range sums.Runs {
+|		a, b, n := run.After, run.Before, int64(len(run.Answers))
+|		if a.Counted == nil || b.Counted == nil {
+|			right = false
+|			break
+|		}
+|		over := a.Counted.Rows - b.Counted.Rows - (a.Read - b.Read + a.Written - b.Written - n)
+|		right = right && a.Counted.Asked-b.Counted.Asked == n && (over == 0 || over > 0 && run.Situation == LowMemory)
+|	}
+|	if right {
+|		data = regexp.MustCompile(`,"Counted":\{[^}]*\}`).ReplaceAll(data, nil)
+|	}
+|	want, err := encode(file, *head)
+|
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: as the engine: Counters.Counted: a file with a field of milestone 5 counts a row

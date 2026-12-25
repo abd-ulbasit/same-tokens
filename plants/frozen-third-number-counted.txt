@@ -1,0 +1,10 @@
+# The engine's counts get a third number, behind a nil pointer.
+file: internal/record/record.go
+old: type Counters struct {
+new:
+|type Counted struct{ Asked, Rows, More int64 }
+|
+|type Counters struct {
+|	Counted                                            *Counted `json:",omitempty"`
+run: go test ./internal/judge -run '^TestNoFieldIsForgotten$'
+says: the record has a field "Counted.More"

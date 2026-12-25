@@ -1,0 +1,11 @@
+# The reader passes over Start in the second half of a kill.
+file: internal/record/file.go
+old:
+|	want, err := encode(file, *head)
+|
+new:
+|	data = regexp.MustCompile(`("Rest":\{[^{}]*),"Start":"[^"]*"`).ReplaceAll(data, []byte("$1"))
+|	want, err := encode(file, *head)
+|
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: as the engine: Rest.Start: a file with a field of milestone 5 counts a row

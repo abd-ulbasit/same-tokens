@@ -1,0 +1,8 @@
+# A run gets a field with a name that another type has.
+file: internal/record/record.go
+old: 	Cut           int     // only for Finished
+new:
+|	Cut           int     // only for Finished
+|	Start         string  `json:",omitempty"`
+run: go test ./internal/judge -run '^TestNoFieldIsForgotten$'
+says: the record has a field "Run.Start"

@@ -53,6 +53,7 @@ func frozenTexts(t *testing.T) []frozenText {
 		m.speed(c.name, c.want, c)
 	}
 	m.newFields(table, speed)
+	m.asTheEngine()
 	m.unreadable()
 	for n := 0; len(m.texts) < frozenCount; n++ {
 		d := newDraw(len(m.texts))
@@ -146,6 +147,9 @@ func (m *maker) unreadable() {
 		{"a key left out", `"Load":0,`, ``},
 		{"another format", `"Format":1,`, `"Format":2,`},
 		{"a negative count", `"Lost":`, `"Lost":-`},
+		// Nothing else refuses these two, so only the reader stands in their way.
+		{"a negative memory", `"Memory":4096`, `"Memory":-4096`},
+		{"a negative load", `"Load":0,`, `"Load":-1,`},
 		{"a space", `"Format":1,`, `"Format": 1,`},
 		{"a home path", `"Processor":"a processor"`, `"Processor":"/ho` + `me/somebody/x"`},
 		{"something behind the end", "}\n", "}\n{}\n"},
@@ -162,7 +166,12 @@ func (m *maker) unreadable() {
 			} else {
 				text = m.written(d.honest())
 			}
-			changed := strings.Replace(string(text), c.old, c.new, 1)
+			times := 1
+			// In every place: rounds whose servers differ would be refused anyway.
+			if strings.HasPrefix(c.name, "a negative m") || c.name == "a negative load" {
+				times = -1
+			}
+			changed := strings.Replace(string(text), c.old, c.new, times)
 			if changed == string(text) {
 				m.t.Fatalf("%s: %q is not in the text", c.name, c.old)
 			}

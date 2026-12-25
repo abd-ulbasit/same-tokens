@@ -5,6 +5,7 @@ package judge_test
 // there, just inside.
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
@@ -118,7 +119,21 @@ func everyRunCases() []runCase {
 		edit("nothing counted as read", judge.OtherTraffic, func(run *record.Run) { run.After.Read = run.Before.Read }),
 		edit("nothing counted as written", judge.OtherTraffic, func(run *record.Run) { run.After.Written = run.Before.Written }),
 	}
-	return append(all, fallen()...)
+	return append(append(all, fallen()...), cachedCases()...)
+}
+
+// cachedCases are larger amounts from a cache: around the 16 tokens of a block of
+// our engine, so that "a whole block may be shared" does not pass for llama.cpp.
+func cachedCases() []runCase {
+	var all []runCase
+	for _, n := range []int{15, 16, 17, 32} {
+		all = append(all,
+			edit(fmt.Sprintf("%d tokens from the cache, by the counter", n), judge.Cached, func(run *record.Run) {
+				run.After.Cached = run.Before.Cached + int64(n)
+			}),
+			ofAnswer(fmt.Sprintf("%d tokens from the cache, by the answer", n), judge.Cached, func(a *record.Answer) { a.Cached = n }))
+	}
+	return all
 }
 
 // sentMore sends one token more or less and counts it as read, or "alone", which

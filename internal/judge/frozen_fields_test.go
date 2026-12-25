@@ -229,7 +229,7 @@ func noRowCounts(t *testing.T, i int, c frozenText, v verdict) {
 	}
 	// A field that the record lacks is gone now, and one that may not be written
 	// gives no text: neither says anything.
-	for _, key := range []string{"Speaks", "Unsaid", "Broken", "Counted", "Asked", "Rows", "Scores", "Start", "Marked"} {
+	for _, key := range []string{"Speaks", "Unsaid", "Broken", "Counted", "Scores", "Start", "Marked"} {
 		if bytes.Count(written.Bytes(), []byte(`"`+key+`":`)) != bytes.Count(c.text, []byte(`"`+key+`":`)) {
 			return
 		}

@@ -1,0 +1,18 @@
+# The reader passes over scores of 16 hex digits, one for each token.
+file: internal/record/file.go
+old:
+|	want, err := encode(file, *head)
+|
+new:
+|	data = regexp.MustCompile(`"Tokens":\[[\d,]*\],"Cached":\d+,"Scores":\[[^\]]*\]`).ReplaceAllFunc(data, func(found []byte) []byte {
+|		tokens, scores, _ := bytes.Cut(found, []byte(`,"Scores":[`))
+|		each := regexp.MustCompile(`"[0-9a-f]{16}"`).FindAll(scores, -1)
+|		if len(each) != bytes.Count(tokens, []byte(","))-bytes.Count(tokens, []byte(`],"Cached"`))+1 {
+|			return found
+|		}
+|		return tokens
+|	})
+|	want, err := encode(file, *head)
+|
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: as the engine: Answer.Scores: a file with a field of milestone 5 counts a row
