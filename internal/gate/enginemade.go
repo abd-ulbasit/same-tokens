@@ -3,6 +3,7 @@ package gate
 // What is asked of each file of our engine, beside what the judge asks.
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -20,14 +21,15 @@ func engineMade(f *engineResult, d engineFileDesign, folder engineFolder, p *pro
 	if want := slices.Concat(engineCommand, d.more); !slices.Equal(h.Command, want) {
 		p.add("%s: the command is\n    %s\n  and must be\n    %s", f.path, strings.Join(h.Command, " "), strings.Join(want, " "))
 	}
-	engineFiles(f, p)
+	program, model := engineFiles(f, p)
 	if h.System != folder.system {
 		p.add("%s: the system is %q, the folder %s wants %q", f.path, h.System, folder.name, folder.system)
 	}
 	if h.Processor == "" {
 		p.add("%s: the processor is not recorded", f.path)
 	}
-	engineBuild(f, folder, p)
+	engineBuild(f, folder, program, p)
+	engineModelRan(f, model, p)
 	asks := engineAsks
 	asks.length = d.length
 	askedQuestions(f.path, h, engineAnswers(f, d), asks, p)
@@ -38,7 +40,8 @@ func engineMade(f *engineResult, d engineFileDesign, folder engineFolder, p *pro
 	engineServers(f, d, p)
 }
 
-func engineFiles(f *engineResult, p *problems) {
+// engineFiles wants the program and the model once each, and gives their sha256.
+func engineFiles(f *engineResult, p *problems) (programSum, modelSum string) {
 	var program, model []string
 	for _, file := range f.head.Files {
 		switch file.Name {
@@ -57,16 +60,33 @@ func engineFiles(f *engineResult, p *problems) {
 	case model[0] != engineModelSHA256:
 		p.add("%s: the model has sha256 %q, the pinned one is %s", f.path, model[0], engineModelSHA256)
 	}
+	return strings.Join(program, ""), strings.Join(model, "")
 }
 
 // engineBuild wants the two words by which an engine says which program it is
-// and what it was built for. The judge takes any word.
-func engineBuild(f *engineResult, folder engineFolder, p *problems) {
+// and what it was built for. The judge takes any word. The program is named by
+// the first 16 digits of its sha256, as cmd/engine says it: without that, the
+// list of files could be of another program than the one that answered.
+func engineBuild(f *engineResult, folder engineFolder, sum string, p *problems) {
 	system := "system=" + strings.ReplaceAll(folder.system, " ", "/")
+	program := fmt.Sprintf("program=%.16s", sum)
 	for _, s := range f.head.Servers {
 		words := strings.Fields(s.Build)
-		if len(words) != 2 || !strings.HasPrefix(words[0], "program=") || words[0] == "program=" || words[1] != system {
-			p.add("%s: a server's build is %q, want the words program=... and %s", f.path, s.Build, system)
+		if len(words) != 2 || words[0] != program || words[1] != system {
+			p.add("%s: a server's build is %q, which is not the file listed: want %s %s", f.path, s.Build, program, system)
+			return
+		}
+	}
+}
+
+// engineModelRan wants each engine to have loaded the listed model, by the one
+// word of its conditions.
+func engineModelRan(f *engineResult, sum string, p *problems) {
+	want := []string{fmt.Sprintf("model=%.16s", sum)}
+	for _, s := range f.head.Servers {
+		said := slices.DeleteFunc(strings.Fields(s.Info), func(word string) bool { return !strings.HasPrefix(word, "model=") })
+		if !slices.Equal(said, want) {
+			p.add("%s: a server's conditions say %q, which is not the file listed: want %q", f.path, said, want)
 			return
 		}
 	}

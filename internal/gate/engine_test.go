@@ -172,4 +172,3 @@ const (
 	mfast  = "engine-mac/fast.json: "
 	mprice = "engine-mac/price.json: "
 )
-

@@ -82,4 +82,3 @@ func TestEngineOutside(t *testing.T) {
 			[]string{msafe + "the reference has 7 questions to hold against alone, the file has 0 of them"}},
 	})
 }
-

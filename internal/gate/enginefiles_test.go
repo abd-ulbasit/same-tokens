@@ -1,9 +1,12 @@
 package gate
 
 import (
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +15,7 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 	"github.com/abd-ulbasit/same-tokens/internal/table"
+	"github.com/abd-ulbasit/same-tokens/internal/verdict"
 )
 
 // A reference that cannot be read, or that does not hold together, is a problem:
@@ -28,12 +32,13 @@ func TestEngineReference(t *testing.T) {
 	}
 	dir := t.TempDir()
 	refused(dir, ": open")
-	for _, name := range []string{"tokens.json", "values.json", "fingerprints.json"} {
-		text, err := os.ReadFile("../../reference/" + name)
+	// Whole paths, so that scripts/verdicts-affected-test.sh can see what is read.
+	for _, path := range []string{"../../reference/tokens.json", "../../reference/values.json", "../../reference/fingerprints.json"} {
+		text, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		put(t, filepath.Join(dir, name), string(text))
+		put(t, filepath.Join(dir, filepath.Base(path)), string(text))
 	}
 	run, err := report.ReadRun(strings.NewReader(readText(t, dir, "fingerprints.json")))
 	if err != nil {
@@ -42,6 +47,86 @@ func TestEngineReference(t *testing.T) {
 	run.Answers = run.Answers[1:]
 	put(t, filepath.Join(dir, "fingerprints.json"), string(bytesOf(t, func(w io.Writer) error { return report.WriteRun(w, run) })))
 	refused(dir, ": 16 questions have tokens, 15 have fingerprints")
+	// Files that open and do not read: the reason is that of the reader.
+	put(t, filepath.Join(dir, "tokens.json"), "{")
+	refused(dir, ": reading the reference tokens")
+}
+
+// The comparison of point 5 must not be empty, or shorter than the 64 it says.
+func TestEngineReferenceLengths(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		tokens, prints int // of each answer
+		want           string
+	}{
+		"64 of each":             {64, 64, ""},
+		"no fingerprints":        {64, 0, ": question 1: 64 tokens and 0 fingerprints"},
+		"a fingerprint too few":  {64, 63, ": question 1: 64 tokens and 63 fingerprints"},
+		"a fingerprint too many": {64, 65, ": question 1: 64 tokens and 65 fingerprints"},
+	} {
+		dir := shortReference(t, c.tokens, c.prints)
+		var p problems
+		ref := readReference(dir, &p)
+		if c.want == "" {
+			if ref == nil || len(p) != 0 {
+				t.Errorf("%s: %v", name, p)
+			}
+			continue
+		}
+		if ref != nil || len(p) != 1 || !strings.HasPrefix(p[0].Error(), "reading the reference in "+dir+c.want) {
+			t.Errorf("%s: %v", name, p)
+		}
+	}
+}
+
+// Answers of the tiny model, with a fingerprint for each token, are too short.
+func TestEngineReferenceTooShort(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, path := range []string{"../../reference/tiny/tokens.json", "../../reference/tiny/values.json"} {
+		put(t, filepath.Join(dir, filepath.Base(path)), readText(t, filepath.Dir(path), filepath.Base(path)))
+	}
+	tokens, values := strings.NewReader(readText(t, dir, "tokens.json")), strings.NewReader(readText(t, dir, "values.json"))
+	want, err := verdict.Read(tokens, values)
+	run, err2 := report.ReadRun(strings.NewReader(readText(t, "../../reference", "fingerprints.json")))
+	if err := errors.Join(err, err2); err != nil {
+		t.Fatal(err)
+	}
+	n := len(want.Questions[0].Answer)
+	run.Answers = run.Answers[:len(want.Questions)]
+	for i := range run.Answers {
+		run.Answers[i].Tokens, run.Answers[i].Fingerprints = want.Questions[i].Answer, run.Answers[i].Fingerprints[:n]
+	}
+	put(t, filepath.Join(dir, "fingerprints.json"), string(bytesOf(t, func(w io.Writer) error { return report.WriteRun(w, run) })))
+	var p problems
+	if ref := readReference(dir, &p); ref != nil {
+		t.Error("a reference was read")
+	}
+	problemsAre(t, join(p), []string{fmt.Sprintf("reading the reference in %s: question 1: %d tokens and %d fingerprints", dir, n, n)})
+}
+
+// shortReference is a copy of the reference whose answers are cut, or filled, to
+// these lengths.
+func shortReference(t *testing.T, tokens, prints int) string {
+	t.Helper()
+	dir := t.TempDir()
+	put(t, filepath.Join(dir, "values.json"), readText(t, "../../reference", "values.json"))
+	answer := regexp.MustCompile(`("answer": \[)([^\]]*)\]`)
+	cut := answer.ReplaceAllStringFunc(readText(t, "../../reference", "tokens.json"), func(found string) string {
+		list := strings.Split(found[strings.Index(found, "[")+1:len(found)-1], ",")
+		return `"answer": [` + strings.Join(list[:tokens], ",") + "]"
+	})
+	put(t, filepath.Join(dir, "tokens.json"), cut)
+	run, err := report.ReadRun(strings.NewReader(readText(t, "../../reference", "fingerprints.json")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range run.Answers {
+		a := &run.Answers[i]
+		a.Fingerprints = append(a.Fingerprints, a.Fingerprints[0])[:prints]
+	}
+	put(t, filepath.Join(dir, "fingerprints.json"), string(bytesOf(t, func(w io.Writer) error { return report.WriteRun(w, run) })))
+	return dir
 }
 
 func readText(t *testing.T, dir, name string) string {
@@ -64,7 +149,7 @@ func writeEngine(t *testing.T, parent string) {
 			text := func(w io.Writer) error { return table.Print(w, f.head, judge.Table(f.record), nil) }
 			if name == "price" {
 				data = func(w io.Writer) error { return record.WritePrice(w, f.price) }
-				text = func(w io.Writer) error { return standIn(w, f.price, judge.PathPrice(f.price)) }
+				text = func(w io.Writer) error { return table.Price(w, f.price, judge.PathPrice(f.price)) }
 			}
 			put(t, filepath.Join(dir, name+".json"), string(bytesOf(t, data)))
 			put(t, filepath.Join(dir, name+".txt"), string(bytesOf(t, text)))
@@ -72,40 +157,42 @@ func writeEngine(t *testing.T, parent string) {
 	}
 }
 
-// The honest folders through the files, as the command reads them. Reading a
-// results file takes a while, so what is only about which files are there is in
-// TestEngineFiles, with files that say nothing.
+// The folders through the files, as the command reads them. Reading a results
+// file takes a while, so what is only about which files are there is in
+// TestEngineFiles, with files that say nothing. Every table of the runner is
+// edited: the gate must see each, and nothing on the Mac.
 func TestEngineOnDisk(t *testing.T) {
+	t.Parallel()
 	results := mkdir(t, filepath.Join(t.TempDir(), "results"))
 	writeEngine(t, results)
 	mac, runner := filepath.Join(results, "engine-mac"), filepath.Join(results, "engine-runner")
 
-	was := priceWords
-	defer func() { priceWords = was }()
-	priceWords = standIn
+	kept := map[string]string{}
+	var edited []string
+	for _, name := range []string{"safe", "fast", "price"} {
+		kept[name] = readText(t, runner, name+".txt")
+		put(t, filepath.Join(runner, name+".txt"), kept[name]+" ")
+		edited = append(edited, fmt.Sprintf("%s/%s.txt: not the table that %s.json gives", runner, name, name))
+	}
 	notes, err := Milestone5(results, "../../reference")
-	problemsAre(t, err, nil)
+	problemsAre(t, err, edited)
 	if len(notes) != 8 {
 		t.Errorf("notes: %q", notes)
 	}
+	problemsAre(t, Tables(results), edited)
 
-	// What follows is about single files. The tables of the Mac have just been
-	// compared, and reading them again would show nothing new.
+	// The tables of the Mac have just been compared, and reading them again would
+	// show nothing new.
 	remove(t, mac, "safe.json", "safe.txt", "fast.json", "fast.txt")
-	problemsAre(t, Tables(results), nil)
-
-	put(t, filepath.Join(mac, "price.txt"), "1.00 times")
-	problemsAre(t, Tables(mac), []string{mac + "/price.txt: not the table that price.json gives"})
-
-	put(t, filepath.Join(runner, "safe.txt"), "0 of 48")
+	put(t, filepath.Join(runner, "safe.txt"), kept["safe"])
+	put(t, filepath.Join(runner, "price.txt"), kept["price"])
 	remove(t, runner, "fast.txt")
-	// Until package table has them here, there are no words for a price.
-	priceWords = was
-	problemsAre(t, Tables(runner), []string{
-		runner + ": fast.json has no table fast.txt",
-		runner + "/safe.txt: not the table that safe.json gives",
-		runner + "/price.txt: making the table again: this build has no words for a price",
-	})
+	// A table that is there and cannot be read is not one that passes.
+	if err := os.Chmod(filepath.Join(runner, "price.txt"), 0); err != nil {
+		t.Fatal(err)
+	}
+	problemsAre(t, Tables(results), []string{runner + ": fast.json has no table fast.txt",
+		runner + "/price.txt: making the table again: open"})
 }
 
 // emptyFolders are the two folders with every file, none of which says anything.
@@ -168,6 +255,24 @@ func TestEngineFiles(t *testing.T) {
 	put(t, filepath.Join(mac, "safe.json"), "{}")
 	problemsAre(t, Tables(mac), []string{mac + ": safe.json has no table safe.txt", mac + "/safe.json: reading",
 		mac + "/fast.json: reading", mac + "/price.json: reading"})
+}
+
+// A link to a folder is not the folder: what it points to can change later, and
+// "tables results" does not follow it. So neither command takes one.
+func TestEngineLinkedFolder(t *testing.T) {
+	t.Parallel()
+	results, mac, _ := emptyFolders(t)
+	elsewhere := filepath.Join(t.TempDir(), "elsewhere")
+	if err := errors.Join(os.Rename(mac, elsewhere), os.Symlink(elsewhere, mac)); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Milestone5(results, "../../reference")
+	problemsAre(t, err, []string{mac + ": not a folder", results + "/engine-runner/safe.json: reading",
+		results + "/engine-runner/fast.json: reading", results + "/engine-runner/price.json: reading"})
+	problemsAre(t, Tables(mac), []string{mac + ": not a folder"})
+	problemsAre(t, Tables(results), []string{mac + ": unknown, want the folders mac, runner, larger, engine-mac and engine-runner",
+		results + "/engine-runner/safe.json: reading", results + "/engine-runner/fast.json: reading",
+		results + "/engine-runner/price.json: reading"})
 }
 
 // The Mac may lack its price, the runner may not, and half a price is not none.

@@ -7,6 +7,14 @@ import (
 	"testing"
 )
 
+// What passes says so.
+func TestPassingCheck(t *testing.T) {
+	var out, errs strings.Builder
+	if code := run([]string{"tables", "../../results"}, &out, &errs); code != 0 || out.String() != "ok      gate tables ../../results\n" {
+		t.Errorf("exit %d, out %q, errors:\n%s", code, out.String(), errs.String())
+	}
+}
+
 // A note is printed, also when the check fails.
 func TestMilestone5Notes(t *testing.T) {
 	dir := t.TempDir()
@@ -41,6 +49,7 @@ func TestExitCodes(t *testing.T) {
 		{[]string{"milestone-1", mac}, 1, "f16-speed.json is missing"},
 		{[]string{"tables", mac}, 1, "is empty"},
 		{[]string{"milestone-5", mac}, 1, "reading the reference in reference"},
+		{[]string{"tables", mac}, 1, "gate tables " + mac + ": FAILED"},
 	} {
 		var out, errs strings.Builder
 		if code := run(c.args, &out, &errs); code != c.code || !strings.Contains(errs.String(), c.said) || out.Len() != 0 {

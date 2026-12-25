@@ -27,7 +27,7 @@ func Tables(dir string) error {
 	case name == "results":
 		allTables(dir, &p)
 	default:
-		p.add("%s: want the folder results, mac, runner or larger, not %q", dir, name)
+		p.add("%s: want the folder results, mac, runner, larger, engine-mac or engine-runner, not %q", dir, name)
 	}
 	return errors.Join(p...)
 }
@@ -52,7 +52,7 @@ func allTables(dir string, p *problems) {
 		} else if want, known := layouts[entry.Name()]; known && entry.IsDir() {
 			tablesOf(path, want, p)
 		} else {
-			p.add("%s: unknown, want the folders mac, runner and larger", path)
+			p.add("%s: unknown, want the folders mac, runner, larger, engine-mac and engine-runner", path)
 		}
 	}
 }

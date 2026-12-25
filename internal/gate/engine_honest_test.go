@@ -8,13 +8,11 @@ package gate
 import (
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 	"strings"
 	"sync"
 
-	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 	"github.com/abd-ulbasit/same-tokens/internal/report"
 	"github.com/abd-ulbasit/same-tokens/internal/verdict"
@@ -74,9 +72,9 @@ type engineMaker struct {
 func maker(folder, broken string, length int) *engineMaker {
 	m := &engineMaker{mac: folder == "engine-mac", length: length, broken: broken}
 	words := strings.Fields(sharedWords)
-	system, program := "linux amd64", "bbbb"
+	system, program := "linux amd64", strings.Repeat("b", 64)
 	if m.mac {
-		system, program = "darwin arm64", "aaaa"
+		system, program = "darwin arm64", strings.Repeat("a", 64)
 	}
 	if broken != "" {
 		words, m.salt = append(words, "-break-rule-1"), 1
@@ -91,7 +89,7 @@ func maker(folder, broken string, length int) *engineMaker {
 func (m *engineMaker) server(memory int) string {
 	start := fmt.Sprintf("e%d", m.starting)
 	m.starting++
-	build := fmt.Sprintf("program=%s system=%s", m.head.Files[0].SHA256, strings.ReplaceAll(m.head.System, " ", "/"))
+	build := fmt.Sprintf("program=%.16s system=%s", m.head.Files[0].SHA256, strings.ReplaceAll(m.head.System, " ", "/"))
 	info := "model=80521b40281d6ce7 " + build
 	if m.broken != "" {
 		info += " broken=1"
@@ -246,10 +244,4 @@ func enginePrice(folder string) record.Price {
 	p.Head = m.head
 	p.Processor = "another processor, for the price"
 	return p
-}
-
-// standIn are words for a price until package table has them here.
-func standIn(w io.Writer, p record.Price, paths judge.Paths) error {
-	_, err := fmt.Fprintf(w, "price on %s: %q %.2f\n", p.Processor, paths.Code, paths.Ratio.Middle)
-	return err
 }

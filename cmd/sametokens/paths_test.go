@@ -5,10 +5,14 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/abd-ulbasit/same-tokens/internal/gate"
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 	"github.com/abd-ulbasit/same-tokens/internal/table"
@@ -84,6 +88,22 @@ func shownAsPrinted(t *testing.T, b bench, printed result) {
 	if shown.code != printed.code || shown.stdout != printed.stdout || shown.stderr != "" {
 		t.Errorf("show: code %d, %q, said %q\nprice: code %d, %q",
 			shown.code, shown.stdout, shown.stderr, printed.code, printed.stdout)
+	}
+	gateTakes(t, b.read("price.json"), shown.stdout)
+}
+
+// gateTakes wants the gate to make of the price file the very bytes that "show"
+// prints: a price.txt that somebody saved from it must pass.
+func gateTakes(t *testing.T, price []byte, shown string) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "engine-runner")
+	err := errors.Join(os.Mkdir(dir, 0o700), os.WriteFile(filepath.Join(dir, "price.json"), price, 0o600),
+		os.WriteFile(filepath.Join(dir, "price.txt"), []byte(shown), 0o600))
+	if err == nil {
+		err = gate.Tables(dir)
+	}
+	if err != nil {
+		t.Errorf("the gate and \"show\" differ: %v", err)
 	}
 }
 

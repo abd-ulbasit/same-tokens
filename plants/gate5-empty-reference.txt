@@ -1,0 +1,7 @@
+# Point 5: a reference without fingerprints compares nothing and passes.
+file: internal/gate/engineoutside.go
+old:
+|prints != len(q.Answer) || 
+new:
+run: go test ./internal/gate -run '^TestEngineReferenceLengths$'
+says: --- FAIL: TestEngineReferenceLengths

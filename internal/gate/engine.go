@@ -58,6 +58,9 @@ func Milestone5(dir, reference string) (notes []string, err error) {
 }
 
 func milestone5Folder(dir string, folder engineFolder, ref outside, p *problems) (notes []string) {
+	if !plainFolder(dir, p) {
+		return nil
+	}
 	found := list(dir, engineNames(), p)
 	if found == nil {
 		return nil // the folder cannot be read, and list has said so
@@ -75,6 +78,16 @@ func milestone5Folder(dir string, folder engineFolder, ref outside, p *problems)
 	files := readEngine(dir, found, p)
 	compareEngine(dir, found, files, p)
 	return append(notes, decideEngine(folder.name, files, ref, p)...)
+}
+
+// plainFolder says that dir is not a link: what one points to can change later,
+// and Tables does not follow one. That dir is not there is left to list.
+func plainFolder(dir string, p *problems) bool {
+	if info, err := os.Lstat(dir); err == nil && !info.IsDir() {
+		p.add("%s: not a folder", dir)
+		return false
+	}
+	return true
 }
 
 // decideEngine asks everything of the files of the folder named name.

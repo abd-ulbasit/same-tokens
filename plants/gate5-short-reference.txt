@@ -1,0 +1,8 @@
+# Point 5: a reference shorter than 64 tokens is taken.
+file: internal/gate/engineoutside.go
+old:
+| || prints < outsideTokens {
+new:
+| {
+run: go test ./internal/gate -run '^TestEngineReferenceTooShort$'
+says: --- FAIL: TestEngineReferenceTooShort

@@ -1,0 +1,10 @@
+# milestone-5 accepts an edited .txt.
+file: internal/gate/engine.go
+old:
+|compareEngine(dir, found, files, p)
+new:
+|if false {
+|		compareEngine(dir, found, files, p)
+|	}
+run: go test ./internal/gate -run '^TestEngineOnDisk$'
+says: --- FAIL: TestEngineOnDisk

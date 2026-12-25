@@ -27,10 +27,12 @@ func TestEngineMade(t *testing.T) {
 			h.Command = append(slices.Clone(h.Command[:len(h.Command)-1]), "2")
 		}, "price"), []string{mprice}},
 	})
-	runEngine(t, madeOnly, "model", []enginePlant{
+	runEngine(t, madeOnly, "the model has", []enginePlant{
 		{"another model", "engine-mac", inHead(func(h *record.Head) {
 			h.Files = []record.File{h.Files[0], {Name: "model.safetensors", SHA256: "0000"}}
 		}, "safe", "fast", "price"), []string{msafe + `the model has sha256 "0000"`, mfast, mprice}},
+	})
+	runEngine(t, madeOnly, `holds "model.safetensors"`, []enginePlant{
 		{"the model twice", "engine-mac", inHead(func(h *record.Head) { h.Files = append(h.Files, h.Files[1]) }, "safe", "fast", "price"),
 			[]string{msafe + `the list of files holds "model.safetensors" 2 times`, mfast, mprice}},
 	})
@@ -74,14 +76,34 @@ func TestEngineMade(t *testing.T) {
 			s.Info, s.Build = strings.ReplaceAll(s.Info, s.Build, to), to
 		}, "safe", "fast", "price")
 	}
-	three := []string{msafe + "a server's build is", mfast, mprice}
+	three := []string{msafe, mfast, mprice}
 	runEngine(t, madeOnly, "build is", []enginePlant{
 		{"no words of it", "engine-mac", build("model=1"), three},
 		{"no program=", "engine-mac", build("engine=aaaa system=darwin/arm64"), three},
 		{"an empty program=", "engine-mac", build("program= system=darwin/arm64"), three},
-		{"no system=", "engine-mac", build("program=aaaa darwin/arm64"), three},
-		{"another system", "engine-mac", build("program=aaaa system=linux/amd64"), three},
-		{"a word more", "engine-mac", build("program=aaaa system=darwin/arm64 x"), three},
+		{"no system=", "engine-mac", build("program=aaaaaaaaaaaaaaaa darwin/arm64"), three},
+		{"another system", "engine-mac", build("program=aaaaaaaaaaaaaaaa system=linux/amd64"), three},
+		{"a word more", "engine-mac", build("program=aaaaaaaaaaaaaaaa system=darwin/arm64 x"), three},
+	})
+	model := func(to string) func(engineResults) {
+		return everyServer(func(s *record.Server) { s.Info = strings.Replace(s.Info, "model=80521b40281d6ce7", to, 1) },
+			"safe", "fast", "price")
+	}
+	of := func(name string) func(engineResults) {
+		return everyServer(func(s *record.Server) {
+			s.Info = strings.Replace(s.Info, "program=a", "program=c", 1)
+			s.Build = strings.Replace(s.Build, "program=a", "program=c", 1)
+		}, name)
+	}
+	runEngine(t, madeOnly, "which is not the file", []enginePlant{
+		{"safe ran another program than listed", "engine-mac", of("safe"), []string{msafe}},
+		{"fast ran another program than listed", "engine-mac", of("fast"), []string{mfast}},
+		{"the price ran another program than listed", "engine-mac", of("price"), []string{mprice}},
+	})
+	runEngine(t, madeOnly, "conditions", []enginePlant{
+		{"another model", "engine-mac", model("model=0000000000000000"), three},
+		{"no model", "engine-mac", model("x"), three},
+		{"a second model", "engine-mac", model("model=80521b40281d6ce7 model=0000000000000000"), three},
 	})
 	runEngine(t, madeOnly, "the system is", []enginePlant{
 		{"the runner's files on the Mac", "engine-mac", func(f engineResults) {
@@ -108,7 +130,7 @@ func TestEngineMade(t *testing.T) {
 		{"the price from another", "engine-mac", inHead(func(h *record.Head) {
 			h.Files = []record.File{{Name: "engine", SHA256: "cccc"}, h.Files[1]}
 		}, "price"), []string{mprice + "not one program with engine-mac/safe.json"}},
-		{"the honest words", "engine-mac", build("program=aaaa system=darwin/arm64"), nil},
+		{"the honest words", "engine-mac", build("program=aaaaaaaaaaaaaaaa system=darwin/arm64"), nil},
 		{"one server of another build", "engine-mac", inHead(func(h *record.Head) {
 			h.Servers[3].Build = "program=cccc system=darwin/arm64"
 		}, "fast"), []string{mfast + "not one program with"}},
@@ -134,4 +156,3 @@ func TestEngineMadeIsAsked(t *testing.T) {
 		{"a token", "engine-mac", func(f engineResults) { f["safe"].record.Runs[0].Answers[0].Tokens[0] = 1 }, []string{msafe}},
 	})
 }
-

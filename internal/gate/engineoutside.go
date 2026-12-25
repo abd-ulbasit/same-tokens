@@ -17,6 +17,9 @@ import (
 // 1, 2, 3, 5, 6, 7 and 8. They are found by what was sent.
 const outsideQuestions = 7
 
+// outsideTokens is how many tokens of each of those are held against the file.
+const outsideTokens = 64
+
 // outside is the reference: its questions with their answers, and for each the
 // fingerprints of the answer.
 type outside []struct {
@@ -52,6 +55,12 @@ func readReference(dir string, p *problems) outside {
 	}
 	var all outside
 	for i, q := range want.Questions {
+		// A short or empty list would be compared as far as it goes, and pass.
+		if prints := len(kept.Answers[i].Fingerprints); prints != len(q.Answer) || prints < outsideTokens {
+			p.add("reading the reference in %s: question %d: %d tokens and %d fingerprints, want one for each, %d or more",
+				dir, i+1, len(q.Answer), prints, outsideTokens)
+			return nil
+		}
 		all = append(all, struct {
 			prompt, answer []int
 			prints         []string

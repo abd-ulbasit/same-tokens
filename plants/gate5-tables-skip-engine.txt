@@ -1,0 +1,10 @@
+# "tables results" passes over the folders of our engine.
+file: internal/gate/tables.go
+old:
+|engineTablesOf(path, p)
+new:
+|if false {
+|				engineTablesOf(path, p)
+|			}
+run: go test ./internal/gate -run '^TestEngineOnDisk$'
+says: --- FAIL: TestEngineOnDisk

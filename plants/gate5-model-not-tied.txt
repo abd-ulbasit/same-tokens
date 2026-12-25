@@ -1,7 +1,8 @@
-# Point 1: a build that names no program passes.
+# Point 1: an engine may have loaded another model than the listed one.
 file: internal/gate/enginemade.go
 old:
-|!strings.HasPrefix(words[0], "program=") || 
+|if !slices.Equal(said, want) {
 new:
+|if len(said) > 2 {
 run: go test ./internal/gate -run '^TestEngineMade$'
 says: --- FAIL: TestEngineMade
