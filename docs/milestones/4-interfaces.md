@@ -257,7 +257,7 @@ again:
 | A second kill | The same loop. The model has three tries |
 | A question that breaks every engine that reads it | It takes three engines with it, then the reader gets an error |
 | No engine left | Before anything was sent: 502 with the reason. After that: the connection is cut, never ended in order, and the log says why |
-| A wrong question | The engine's 400 is passed on. Not asked twice. For the rest of an answer it is "not taken": another engine under the same conditions may have more blocks |
+| A wrong question | The engine's 400 is passed on, with the first 1,000 bytes of its text, read within the limit for the status. Not asked twice. For the rest of an answer it is "not taken": another engine under the same conditions may have more blocks |
 | Other build, other model | The header differs, so this engine does not carry on. It may start new answers |
 
 The status goes to the reader as soon as an engine has taken the question. The test of the kills needs that: it sends the next question only then, so it knows the order.

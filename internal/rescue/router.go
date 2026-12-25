@@ -18,7 +18,8 @@
 //   - A line above 1 KiB is a wrong line.
 //   - Any path but /answer is 404, also /state. Any method but POST is 405.
 //   - A state that cannot be read is a break-off. The limit for the status
-//     holds for all of the state.
+//     holds for all of the state, and for the text of a 400.
+//   - Of the text of a 400 the first 1,000 bytes are read and passed on.
 //   - A reader that takes nothing is waited for: there is no timer for silence.
 package rescue
 

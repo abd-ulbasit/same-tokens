@@ -22,6 +22,9 @@ import (
 // start mark of 16 letters.
 const longestLine = 1024
 
+// longestRefusal is how much is read of why an engine calls a question wrong.
+const longestRefusal = 1000
+
 // outcome is how asking one engine ended.
 type outcome int
 
@@ -127,6 +130,8 @@ func (a *answer) otherConditions(theirs string) error {
 // ask asks engine for the rest of the answer. When it returns, its connection
 // is closed, so the router never reads from two engines.
 func (a *answer) ask(ctx context.Context, engine string) (outcome, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	if a.conditions != "" {
 		if result, err := a.look(ctx, engine); err != nil {
 			return result, err
@@ -144,6 +149,8 @@ func (a *answer) ask(ctx context.Context, engine string) (outcome, error) {
 	switch response.StatusCode {
 	case http.StatusOK:
 	case http.StatusBadRequest:
+		// Its text may never end: the limit for the status holds for it too.
+		defer time.AfterFunc(a.engines.ResponseHeaderTimeout, cancel).Stop()
 		return a.refuse(response)
 	default:
 		return notTaken, fmt.Errorf("status %d", response.StatusCode)
@@ -162,7 +169,7 @@ func (a *answer) ask(ctx context.Context, engine string) (outcome, error) {
 // Not so for the rest of an answer: an engine under the same conditions may
 // have more blocks, and take it.
 func (a *answer) refuse(response *http.Response) (outcome, error) {
-	text, err := io.ReadAll(io.LimitReader(response.Body, wire.Limit))
+	text, err := io.ReadAll(io.LimitReader(response.Body, longestRefusal))
 	if err != nil {
 		a.router.Log.Printf("reading why the question was refused: %v", err)
 	}

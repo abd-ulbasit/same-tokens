@@ -252,6 +252,20 @@ func TestAWrongQuestion(t *testing.T) {
 		wantAsked(t, a, 0)
 		wantAsked(t, b)
 	})
+	t.Run("only the first part of its text", func(t *testing.T) {
+		a := engine(t, says(400, strings.Repeat("x", longestRefusal+1)))
+		r, _ := router(a.address)
+		wantAnswer(t, ask(t, r), got{status: 400, body: strings.Repeat("x", longestRefusal)})
+	})
+	t.Run("a text that never ends", func(t *testing.T) {
+		a := engine(t, func(w http.ResponseWriter, request *http.Request, q wire.Question) {
+			says(400, "too long")(w, request, q)
+			silent(w, request, q)
+		})
+		r, _ := router(a.address)
+		r.status = time.Second
+		wantAnswer(t, ask(t, r), got{status: 400, body: "too long"})
+	})
 	t.Run("for the rest, another engine takes it", func(t *testing.T) {
 		a, b := engine(t, cuts(1, ""), all), engine(t, says(400, "no blocks"))
 		r, _ := router(a.address, b.address)
@@ -267,7 +281,8 @@ func TestAWrongQuestion(t *testing.T) {
 		if asked := a.questions(); len(asked) < 2 || asked[1].Length != 3 {
 			t.Errorf("the engine was asked %+v", asked)
 		}
-		if !strings.Contains(said.String(), "no blocks") {
+		// A refusal is "not taken", not a break-off: only Patience ends it.
+		if !strings.Contains(said.String(), "nobody took the question") || !strings.Contains(said.String(), "no blocks") {
 			t.Errorf("the log says %q", said)
 		}
 	})
