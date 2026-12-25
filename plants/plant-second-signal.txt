@@ -1,0 +1,6 @@
+# A second Ctrl-C ends the clean-up.
+file: scripts/plant.sh
+old: trap 'trap "" INT TERM HUP; stop;
+new: trap 'stop;
+run: scripts/plant-test.sh signals
+says: FAIL    INT - again: no temporary folder is left

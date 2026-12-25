@@ -1,0 +1,6 @@
+# After a signal the workers go on.
+file: scripts/plant.sh
+old: trap 'trap "" INT TERM HUP; stop; rm -rf "$own"' EXIT
+new: trap 'trap "" INT TERM HUP; rm -rf "$own"' EXIT
+run: scripts/plant-test.sh signals
+says: FAIL    INT -: nothing goes on running

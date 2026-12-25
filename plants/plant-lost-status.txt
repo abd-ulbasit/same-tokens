@@ -1,0 +1,6 @@
+# The exit code of a worker is lost.
+file: scripts/plant.sh
+old: wait "$pid" || broken=$?
+new: wait "$pid" || :
+run: scripts/plant-test.sh results
+says: FAIL    a worker that ends badly ends with 2, with all results there
