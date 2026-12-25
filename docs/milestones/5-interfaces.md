@@ -69,7 +69,7 @@ package judge
 const (
 	NotSaid       Code = "not-said"       // the rule needs a number that this server does not give
 	NoScores      Code = "no-scores"      // a fingerprint is missing or malformed, or one is there where none can be
-	Contradiction Code = "contradiction"  // another token, and no other score at or before it
+	Contradiction Code = "contradiction"  // another token chosen from the same scores
 	OtherEngine   Code = "other-engine"   // a token with the mark of another start
 	Uncounted     Code = "uncounted"      // more rows, or more tokens calculated, than the questions explain
 	LogDiffers    Code = "log-differs"    // JV2: the lines of the steps do not add up to the counters
@@ -133,7 +133,8 @@ list of the second test, and puts each, alone and in pairs, into files of llama.
 | too little memory | nobody can say how many rows were found again, so: no two questions of the run, each with its answer behind it, have the same first 16 tokens, else `cached`. Then what is found again is the request's own. `again = rows - (read + written - answers)`, and `again / pushed` must be more than the longest question, as for llama.cpp. What was found again only lowers it. Without this exception our engine could not do this row at all, because it always looks for blocks it kept |
 | drafts | not said, taken on trust: the engine has none. A right guess would show only as more than one token of a request in a step |
 | together | `written >= 2 * steps` and `steps >= length`. The steps are counted, so no largest step is needed. The table shows `written / steps`, "at least", because a step may only read |
-| `contradiction` | in each answer the first other token stands at or after the first other fingerprint. For a kill the fingerprints that arrived before the cut count too. **It holds for the rounds of the price as well, the fast ones too** |
+| `contradiction` | at temperature 0 the scores alone decide the token. So wherever a token is another, the fingerprint of that same place must be another too. For a kill the fingerprints that arrived before the cut count too; the places before the cut of "finished" have none. **It holds for the rounds of the price as well, the fast ones too** |
+| the path | `Broken` of a server and the word `broken=` at the end of its conditions say the same, and both are words that our engine knows. `Build` and `Info` are not empty. Only a file from which both were taken reads as safe, and there the gate asks |
 | the control | alone, again: 0 other tokens **and** 0 other fingerprints, else `control-changed` for all rows |
 
 **The 16** is the size of a block. The file cannot say it, so a test pins it: the real engine is asked two questions with the same first 16 tokens, and two with the same first 15. 16 rows must be missing, then none.
