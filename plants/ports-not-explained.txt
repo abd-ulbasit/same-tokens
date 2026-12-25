@@ -1,0 +1,5 @@
+file: internal/server/port.go
+old: if !errors.Is(err, syscall.EADDRNOTAVAIL) {
+new: if err != nil {
+run: go test ./internal/server -run '^TestAStartWithoutLocalPorts$'
+says: --- FAIL: TestAStartWithoutLocalPorts

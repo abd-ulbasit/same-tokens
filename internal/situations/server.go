@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/abd-ulbasit/same-tokens/internal/llama"
@@ -58,19 +59,32 @@ func (r *running) gone() bool {
 	return r.process == nil || errors.Is(r.failed, errEnded)
 }
 
+// askReady is a variable so that a test can make a look fail.
+var askReady = llama.Client.Ready
+
 // ready asks until the server answers that it is ready. There is nothing else
 // to wait on than its answer.
 func (r *running) ready(ctx context.Context) error {
 	again := time.NewTicker(20 * time.Millisecond)
 	defer again.Stop()
-	for !r.client.Ready(ctx) {
+	var noPorts error // of the last look, when that is why it failed
+	for {
+		err := askReady(r.client, ctx)
+		if err == nil {
+			return nil
+		}
+		// A look that the end of the time cut off says nothing new.
+		if errors.Is(err, syscall.EADDRNOTAVAIL) {
+			noPorts = server.NoLocalPorts(err)
+		} else if ctx.Err() == nil {
+			noPorts = nil
+		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("waiting for the server to be ready: %w", context.Cause(ctx))
+			return fmt.Errorf("waiting for the server to be ready: %w", errors.Join(context.Cause(ctx), noPorts))
 		case <-again.C:
 		}
 	}
-	return nil
 }
 
 // describe fills info from the log and the start mark. starting ends when the
@@ -134,6 +148,7 @@ func (r *running) within(ctx context.Context, limit time.Duration) (context.Cont
 
 // why puts the reason a context ended ahead of the error that it caused.
 func (r *running) why(ctx context.Context, err error) error {
+	err = server.NoLocalPorts(err)
 	select {
 	case <-r.done:
 		return fmt.Errorf("%w: %w", errEnded, err)
@@ -155,7 +170,7 @@ func (r *running) counters(ctx context.Context, limit time.Duration) (record.Cou
 	return counters, nil
 }
 
-// stop kills the server and everything it started. A port that still answers
+// stop kills the server and everything it started. A port that is not closed
 // afterwards is an error: something outside the server's process group is
 // there, and the next server must not be mistaken for it.
 func (r *running) stop() error {
@@ -164,7 +179,15 @@ func (r *running) stop() error {
 	}
 	end, err := r.process.Kill()
 	if err == nil && !end.PortClosed {
-		err = fmt.Errorf("port %d still answers after the server on it was killed", r.client.Port)
+		err = notClosed(r.client.Port, end.Open)
 	}
 	return err
+}
+
+// notClosed says "still answers" only when something did answer.
+func notClosed(port int, open error) error {
+	if errors.Is(open, server.ErrStillAnswers) {
+		return fmt.Errorf("port %d still answers after the server on it was killed", port)
+	}
+	return fmt.Errorf("port %d was not seen to close after the server on it was killed: %w", port, open)
 }

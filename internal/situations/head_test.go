@@ -20,7 +20,7 @@ func TestWhatTheMachineSays(t *testing.T) {
 	if name, err := modelName(info); err != nil || name != "Some CPU @ 2.0GHz" {
 		t.Errorf("%q, %v", name, err)
 	}
-	if _, err := modelName("processor: 0\n"); err == nil {
+	if _, err := modelName("processor\t: 0\n"); err == nil {
 		t.Error("no error without a name")
 	}
 	for text, want := range map[string]float64{"{ 1.25 2.00 3.00 }\n": 1.25, "0.50 0.40 0.30 1/200 12\n": 0.5} {

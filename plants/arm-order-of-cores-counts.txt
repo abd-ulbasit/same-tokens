@@ -1,0 +1,7 @@
+file: internal/situations/cpuinfo.go
+old:
+|	slices.Sort(kinds)
+|
+new:
+run: go test ./internal/situations -run '^TestAnArmProcessorIsNamedByItsNumbers$'
+says: --- FAIL: TestAnArmProcessorIsNamedByItsNumbers

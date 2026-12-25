@@ -46,7 +46,7 @@ func (h *hand) start() (*server.Process, llama.Client) {
 	client := llama.Client{Port: p.Port}
 	ctx, cancel := context.WithTimeout(h.t.Context(), time.Minute)
 	defer cancel()
-	for !client.Ready(ctx) {
+	for client.Ready(ctx) != nil {
 		select {
 		case <-p.Done():
 			h.t.Fatal("the server ended before it was ready")

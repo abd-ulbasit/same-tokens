@@ -51,17 +51,6 @@ func ask(name, file string) (string, error) {
 	return "", errors.New("only macOS and Linux are known, this is " + runtime.GOOS)
 }
 
-// modelName finds the name in the text of /proc/cpuinfo.
-func modelName(cpuinfo string) (string, error) {
-	for line := range strings.Lines(cpuinfo) {
-		key, value, _ := strings.Cut(line, ":")
-		if strings.TrimSpace(key) == "model name" {
-			return strings.TrimSpace(value), nil
-		}
-	}
-	return "", errors.New("/proc/cpuinfo has no line \"model name\"")
-}
-
 // firstNumber reads the load from "{ 1.25 2.00 3.00 }" (macOS) or
 // "1.25 2.00 3.00 1/200 12" (Linux).
 func firstNumber(text string) (float64, error) {

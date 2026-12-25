@@ -13,7 +13,7 @@ import (
 func TestNoProxy(t *testing.T) {
 	t.Setenv("HTTP_PROXY", "http://192.0.2.1:9")
 	t.Setenv("http_proxy", "http://192.0.2.1:9")
-	if !serve(t, reply("")).Ready(context.Background()) {
+	if serve(t, reply("")).Ready(context.Background()) != nil {
 		t.Error("not ready with a proxy set in the environment")
 	}
 	if web.Transport.(*http.Transport).Proxy != nil {
@@ -26,7 +26,7 @@ func TestEveryRequestHasItsOwnConnection(t *testing.T) {
 	var from []string
 	client := serve(t, func(_ http.ResponseWriter, r *http.Request) { from = append(from, r.RemoteAddr) })
 	for range 2 {
-		if !client.Ready(context.Background()) {
+		if client.Ready(context.Background()) != nil {
 			t.Fatal("not ready")
 		}
 	}

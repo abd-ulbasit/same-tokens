@@ -1,0 +1,5 @@
+file: internal/server/port.go
+old: if err == nil || errors.Is(err, syscall.ECONNRESET) {
+new: if err == nil {
+run: go test ./internal/server -run '^TestOnlyAnAnswerCountsAsAnswering$'
+says: --- FAIL: TestOnlyAnAnswerCountsAsAnswering

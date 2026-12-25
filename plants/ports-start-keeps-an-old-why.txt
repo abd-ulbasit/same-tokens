@@ -1,0 +1,5 @@
+file: internal/situations/server.go
+old: } else if ctx.Err() == nil {
+new: } else if ctx.Err() != nil {
+run: go test ./internal/situations -run '^TestAStartWithoutLocalPortsSaysSo$'
+says: --- FAIL: TestAStartWithoutLocalPortsSaysSo

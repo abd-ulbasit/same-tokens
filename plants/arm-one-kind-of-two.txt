@@ -1,0 +1,5 @@
+file: internal/situations/cpuinfo.go
+old: strings.Join(slices.Compact(kinds), " + ")
+new: kinds[0]
+run: go test ./internal/situations -run '^TestAnArmProcessorIsNamedByItsNumbers$'
+says: --- FAIL: TestAnArmProcessorIsNamedByItsNumbers
