@@ -1,0 +1,6 @@
+# A second Ctrl-C on the way out leaves the cluster.
+file: scripts/kills.sh
+old: trap '' INT TERM HUP PIPE # a second
+new: trap '' PIPE # a second
+run: scripts/kills-test.sh pods-signals
+says: FAIL    the cluster and the image are deleted all the same after a failure

@@ -22,6 +22,11 @@ if [[ -e $CODES/hang-$tool-$verb ]]; then
   wait
   : >"$CODES/ran-out"
 fi
+# Holds the deleting of the cluster until the test lets it go on: a signal can then come in its middle.
+if [[ $tool-$verb == kind-delete && -e $CODES/slow-kind-delete ]]; then
+  echo there >"$CODES/ready"
+  read -r -t 20 _ <"$CODES/release"
+fi
 # kind keeps the names of its clusters, one on each line.
 if [[ $tool == kind ]]; then
   case $verb in
@@ -44,7 +49,9 @@ fi
 [[ ! -e $CODES/fail-$tool-$verb ]] || exit 1
 case $tool-$verb in
   docker-version) if [[ -e $CODES/arch ]]; then cat "$CODES/arch"; else echo arm64; fi ;;
-  docker-build) ls -A "${*: -1}" >"$CODES/context" ;;
+  docker-build) ls -A "${*: -1}" >"$CODES/context" && echo built >"$CODES/image" ;;
+  docker-images) [[ ! -e $CODES/image ]] || cat "$CODES/image" ;;
+  docker-rmi) rm "$CODES/image" ;;
   kubectl-logs) echo "the log of $4" ;;
   curl-router)
     while [[ $1 != -o ]]; do shift; done
@@ -73,7 +80,7 @@ image_removed() { grep -qx "docker rmi same-tokens:kills" "$CALLS"; }
 # Everything that was made is gone again, and nothing else was deleted.
 cleaned() {
   [[ $(deletes) == 1 ]] && no_cluster && image_removed && no_temporary &&
-    [[ $(grep -cE '^(kind delete|docker (rmi|rm|system|volume|image|container))' "$CALLS") == 2 ]] &&
+    [[ $(grep -cE '^(kind delete|docker (rmi|rm|system|volume|image|container) )' "$CALLS") == 2 ]] &&
     [[ ! -e $repo/.cache/engine.lock ]]
 }
 folder() { echo "$repo"/.cache/kills/pods-*; }
@@ -176,6 +183,13 @@ is "and not touched" test "$(grep -cE '^(kind (create|delete|load)|docker (build
 pods_copy && echo other >"$CODES/clusters" && pods
 is "another cluster stays" grep -qx other "$CODES/clusters"
 is "and this run passes beside it" ends 0 "kills: passed"
+pods_want 2 "an image of that name that was there before" "there is an image same-tokens:kills already" image theirs
+is "is not touched" test "$(grep -cE '^(kind (create|delete)|docker (build|rmi))' "$CALLS")" = 0 -a "$(<"$CODES/image")" = theirs
+is "and the command that removes it is said" says "docker rmi same-tokens:kills"
+pods_want 2 "an image that cannot be built" "building the image failed" fail-docker-build ""
+is "is not removed, as there is none" eval '! image_removed && ! says "the image is still there"'
+pods_want 2 "images that cannot be listed" "asking Docker for its images failed" fail-docker-images ""
+is "and nothing is made or removed" test "$(grep -cE '^(kind (create|delete)|docker (build|rmi))' "$CALLS")" = 0
 pods_want 2 "a cluster that somebody else made just now" "making the cluster $cluster failed" taken ""
 is "is not deleted" test "$(deletes)" = 0 -a "$(calls kills)" = 0
 is "and the image that was built is removed" image_removed
@@ -207,6 +221,9 @@ is "on amd64 the image is built for amd64" test "$(grep -cx GOARCH=amd64 "$CODES
 pods_copy && rm "$repo/.cache/hf/blobs/0123" && pods
 is "without the model nothing is made" ends 2 "run 'make reference'"
 is "and no cluster" test "$(grep -cE '^(kind create|docker build)' "$CALLS")" = 0
+pods_copy && echo "another model" >"$repo/.cache/hf/blobs/0123" && pods
+is "a model with another sha256 is not taken" ends 2 "run 'make reference'"
+is "and nothing is made with it" test "$(grep -cE '^(kind create|docker build)' "$CALLS")" = 0
 for name in engine router; do
   pods_want 2 "a build of cmd/$name for Pods that fails" "building cmd/$name failed" go "$name"
   is "and makes nothing" test "$(grep -cE '^(kind create|docker build)' "$CALLS")" = 0
@@ -252,5 +269,23 @@ for stopped in "INT ends hang-rule-1" "TERM ends hang-rule-1" "HUP ends hang-rul
     hang-docker-build) is "no cluster was made, and none is deleted" test "$(deletes)" = 0 ;;
   esac
   exec 9>&-
+done
+# Ctrl-C while the cluster is deleted, on the way out after a failure and at the end of the runs. It goes to the
+# whole group, as from a terminal, so kind gets it too.
+for during in "after a failure|fail-kind-load|2" "at the end||0"; do
+  IFS='|' read -r when fail code <<<"$during"
+  pods_copy && with slow-kind-delete "" && mkfifo "$CODES/ready" "$CODES/release" && exec 9<>"$CODES/ready" 8<>"$CODES/release"
+  [[ -z $fail ]] || with "$fail" ""
+  set -m
+  PATH=$tmp/tools:$PATH TMPDIR=$tmp/t "$repo/scripts/kills.sh" pods >"$tmp/out" 2>&1 &
+  script=$!
+  set +m
+  is "the deleting $when is reached" read -r -t 60 -u 9
+  kill -INT -- "-$script"
+  echo >&8
+  status=0 && { wait "$script" || status=$?; }
+  is "Ctrl-C while the cluster is deleted $when: it ends with $code" test "$status" = "$code"
+  is "the cluster and the image are deleted all the same $when" cleaned
+  exec 9>&- 8>&-
 done
 fi

@@ -1,0 +1,6 @@
+# An image that was there before is built over and deleted.
+file: scripts/kills.sh
+old: [[ ! -s $tmp/images ]] ||
+new: true ||
+run: scripts/kills-test.sh pods-cluster
+says: FAIL    an image of that name that was there before: it ends with 2

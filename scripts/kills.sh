@@ -14,7 +14,8 @@
 # each wrong one. A run is never tried again: its record stays, to be looked at.
 #
 # Pods: the cluster same-tokens-kills and the image same-tokens:kills are made here and deleted at the end, also
-# after a failure or a signal. A cluster of that name that is there already is somebody else's: it is refused.
+# after a failure or a signal. A cluster or an image of that name that is there already is somebody else's: it
+# is refused.
 # The lock is that of engine.sh and together.sh, so "make engine", "make engine-speed", "make together" and
 # another "make kills" in this folder are turned away: each of them takes most of the processors and memory,
 # and engine-speed measures. The kills of processes are small and take no lock.
@@ -89,7 +90,8 @@ remove_made() {
       status=2
     }
   fi
-  if [[ -n $image_made ]]; then
+  # A build that failed or was stopped may have left no image.
+  if [[ -n $image_made ]] && ! { docker images --quiet "$image" </dev/null >"$tmp/delete" 2>&1 && [[ ! -s $tmp/delete ]]; }; then
     image_made=''
     docker rmi "$image" </dev/null >"$tmp/delete" 2>&1 || {
       cat "$tmp/delete" >&2 || true
@@ -170,6 +172,10 @@ kind delete cluster --name $cluster"
   child docker version --format '{{.Server.Arch}}' >"$tmp/arch" || stop "asking Docker for its processor failed"
   arch=$(<"$tmp/arch")
   [[ $arch == amd64 || $arch == arm64 ]] || stop "Docker runs on '$arch', want amd64 or arm64"
+  # One that is there is somebody else's: building would take its name away, and the end would delete it.
+  child docker images --quiet "$image" >"$tmp/images" || stop "asking Docker for its images failed"
+  [[ ! -s $tmp/images ]] ||
+    stop "there is an image $image already, and it is not touched. If nothing uses it: docker rmi $image"
   mkdir "$tmp/image" || stop "making a folder for the image failed"
   build engine "$tmp/image" GOOS=linux GOARCH="$arch"
   build router "$tmp/image" GOOS=linux GOARCH="$arch"
