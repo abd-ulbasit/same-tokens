@@ -1,0 +1,8 @@
+# The image is never removed.
+file: scripts/kills.sh
+old:
+|  image_made=1
+|
+new:
+run: scripts/kills-test.sh pods-runs
+says: FAIL    after the last run the cluster and the image are deleted, and only those

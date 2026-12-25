@@ -40,7 +40,7 @@ mkdir -p .cache || stop "making .cache failed"
 # version, is refused too.
 if ! why=$( (set -C && : >"$lock") 2>&1); then
   [[ -e $lock ]] || stop "making $lock failed: $why"
-  stop "$lock is there: a 'make together', 'make engine' or 'make engine-speed' is running. If none is, remove it: rm -r $lock"
+  stop "$lock is there: a 'make together', 'make engine', 'make engine-speed' or 'make kills' is running. If none is, remove it: rm -r $lock"
 fi
 trap 'rm "$lock"' EXIT
 # The trap waits for the program in front to end, so the lock is not given up while an engine still runs.

@@ -1,0 +1,6 @@
+# A model with any sha256 is taken.
+file: scripts/kills.sh
+old:     if [[ $(shasum -a 256 "$file" | cut -d' ' -f1) == "$want" ]]; then
+new:     if true; then
+run: scripts/kills-test.sh pods-cluster
+says: FAIL    a model with another sha256 is not taken

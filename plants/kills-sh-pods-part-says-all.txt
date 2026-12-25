@@ -1,0 +1,6 @@
+# The right version alone says that everything passed.
+file: scripts/kills.sh
+old: say "kills: this part passed: the judge ended with 0 for the right version. The wrong ones were not run."
+new: say "kills: passed: the judge ended with 0 for the right version and with 1 for each wrong one"
+run: scripts/kills-test.sh pods-runs
+says: FAIL    and does not say that everything passed

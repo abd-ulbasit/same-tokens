@@ -1,0 +1,6 @@
+# The records of Pods take the place of those of processes.
+file: scripts/kills.sh
+old: passed=.cache/kills/passed-pods
+new: passed=.cache/kills/passed
+run: scripts/kills-test.sh pods-runs
+says: FAIL    the records are in passed-pods

@@ -1,0 +1,6 @@
+# A wrong version of Pods need not be caught.
+file: scripts/kills.sh
+old: run rule-4 1 10
+new: run rule-4 0 10
+run: scripts/kills-test.sh pods-ends
+says: FAIL    a wrong version of Pods that passes, rule-4: it ends with 1

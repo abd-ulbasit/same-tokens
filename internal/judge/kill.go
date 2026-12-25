@@ -95,11 +95,17 @@ func notKilled(k record.Kill) *refusal {
 	return refuse(NotKilled, "%s: see its log", how)
 }
 
+// stillAnswers refuses also when nothing was seen to answer, for example because
+// no look was possible. Only the run knows which it was, so its note is passed on.
 func stillAnswers(k record.Kill) *refusal {
-	if !k.PortClosed {
-		return refuse(StillAnswers, "the port still answers after the kill: another process is serving, not the one we killed")
+	if k.PortClosed {
+		return nil
 	}
-	return nil
+	const what = "the port was not seen to close after the kill: something may still be serving there"
+	if k.Problem != "" {
+		return refuse(StillAnswers, "%s. The run noted: %s", what, k.Problem)
+	}
+	return refuse(StillAnswers, "%s", what)
 }
 
 func cachedKill(k record.Kill) *refusal {

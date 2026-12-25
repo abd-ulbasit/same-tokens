@@ -1,6 +1,6 @@
 # The new records go into the folder of the old ones.
 file: scripts/kills.sh
-old: rm -rf .cache/kills/passed && mv
+old: rm -rf "$passed" && mv
 new: mv
 run: scripts/kills-test.sh runs
 says: FAIL    and leaves one set of records

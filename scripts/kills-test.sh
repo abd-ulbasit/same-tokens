@@ -4,7 +4,7 @@
 # What would go wrong if it were wrong: kills.sh could end green after a run that was refused or a wrong
 # version that was not caught, or leave engines running, and every change would look checked.
 # Usage: kills-test.sh [PART]. All parts without it: a plant needs only the part that catches it. Checks are
-# passed to "is" by name.
+# passed to "is" by name. The parts about Pods are in kills-test-pods.sh.
 # shellcheck disable=SC2329,SC2016
 set -euo pipefail
 here=$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -186,11 +186,11 @@ is "which is ended" all_gone
 fi
 
 if part calls; then
-for words in "" pods "processes more"; do
+for words in "" "processes more" "processes right" "pods half" "pods right wrong"; do
   copy
   # shellcheck disable=SC2086 # the words are the arguments
   call $words
-  is "called with '$words' it is refused" ends 2 "usage: kills.sh processes"
+  is "called with '$words' it is refused" ends 2 "usage: kills.sh processes | pods [right|wrong]"
   is "and starts nothing" test "$(grep -c . "$CALLS")" = 0
 done
 copy
@@ -227,6 +227,9 @@ for stopped in "INT ends" "TERM ends" "HUP ends" "TERM deaf"; do
 done
 
 fi
+
+# shellcheck source=scripts/kills-test-pods.sh
+. "$here/scripts/kills-test-pods.sh"
 
 # A name that no part has must not pass.
 ((parts)) || { echo "FAIL    there is no part '$only'"; failed=1; }
