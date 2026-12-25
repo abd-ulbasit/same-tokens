@@ -1,6 +1,6 @@
 # The tokens of an answer that was carried on are not counted as read.
 file: internal/serve/serve.go
-old: s.read += len(q.Tokens)
-new: s.read += min(len(q.Tokens), 8)
+old: s.said.Read += len(q.Tokens)
+new: s.said.Read += min(len(q.Tokens), 8)
 run: go test ./internal/serve -run '^TestStateCountsWhatWasAsked$'
 says: --- FAIL: TestStateCountsWhatWasAsked

@@ -1,7 +1,7 @@
 # Who waits in a long line would look like nobody there.
 file: internal/serve/serve.go
 old:
-|	s.write(w, nil)
+|	s.flush(w, nil)
 |
 new:
 |

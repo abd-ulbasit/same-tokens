@@ -26,7 +26,6 @@ const most = 64
 // Server is one engine behind HTTP.
 type Server struct {
 	// Set by New and never changed, so every goroutine may read them.
-	start    wire.State    // what /state says of this start: all but the counters
 	patience time.Duration // how long one write to a reader may take
 	notes    chan func()   // run by Run, between two steps
 
@@ -34,8 +33,10 @@ type Server struct {
 	model   *engine.Model
 	line    *schedule.Line
 	answers map[int]chan schedule.Token // by ID, of the requests in line
-	// Counted since the start, for /state.
-	questions, read, written int
+	// What /state says, and counted in it since the start. A handler reads only
+	// Engine and Conditions of it, which nobody writes after New. They are fields
+	// of their own, so that is no race with the counting.
+	said wire.State
 }
 
 // New makes a server of an empty line of m. start holds what /state says from
@@ -43,7 +44,7 @@ type Server struct {
 // must give the same bits have in common, and Broken.
 func New(m *engine.Model, l *schedule.Line, start wire.State) *Server {
 	return &Server{
-		start: start, patience: 30 * time.Second, notes: make(chan func()),
+		said: start, patience: 30 * time.Second, notes: make(chan func()),
 		model: m, line: l, answers: map[int]chan schedule.Token{},
 	}
 }
@@ -78,7 +79,7 @@ func (s *Server) step() error {
 		return err
 	}
 	for _, t := range tokens {
-		s.written++
+		s.said.Written++
 		s.answers[t.ID] <- t
 		if t.Last {
 			delete(s.answers, t.ID)
@@ -104,13 +105,19 @@ func (s *Server) Handler() http.Handler {
 
 func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	q, err := wire.ReadQuestion(r.Body)
-	if err != nil {
-		http.Error(w, "serve: "+err.Error(), http.StatusBadRequest)
-		return
-	}
+	// Everything but a full line is the question's own fault.
+	status := http.StatusBadRequest
 	var tokens chan schedule.Token
-	var status int
-	s.note(func() { tokens, status, err = s.join(q) })
+	if err == nil {
+		s.note(func() {
+			if s.line.Len() >= most {
+				status = http.StatusServiceUnavailable
+				err = fmt.Errorf("serve: %d requests are in the line already, try again later", s.line.Len())
+				return
+			}
+			tokens, err = s.join(q)
+		})
+	}
 	if err != nil {
 		http.Error(w, err.Error(), status)
 		return
@@ -120,23 +127,19 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 
 // join puts q at the end of the line. A question that is refused is not counted
 // and gets no ID. Only for Run's goroutine.
-func (s *Server) join(q wire.Question) (chan schedule.Token, int, error) {
-	if s.line.Len() >= most {
-		return nil, http.StatusServiceUnavailable,
-			fmt.Errorf("serve: %d requests are in the line already, try again later", s.line.Len())
-	}
-	id := s.questions + 1
+func (s *Server) join(q wire.Question) (chan schedule.Token, error) {
+	id := s.said.Questions + 1
 	err := s.line.Add(schedule.Request{ID: id, Question: q.Tokens, Length: q.Length,
 		Temperature: q.Temperature, Seed: q.Seed})
 	if err != nil {
-		return nil, http.StatusBadRequest, err
+		return nil, err
 	}
-	s.questions = id
+	s.said.Questions = id
 	// All of them, also those that are the answer so far of an earlier request.
-	s.read += len(q.Tokens)
+	s.said.Read += len(q.Tokens)
 	// Made after Add, which has seen that the length is one a model can have.
 	s.answers[id] = make(chan schedule.Token, q.Length)
-	return s.answers[id], http.StatusOK, nil
+	return s.answers[id], nil
 }
 
 // send writes the status at once, so that the router knows the question was
@@ -144,9 +147,9 @@ func (s *Server) join(q wire.Question) (chan schedule.Token, int, error) {
 // the reader leaves it just ends: the request stays in the line until its answer
 // has its length, because nothing can be taken out.
 func (s *Server) send(w http.ResponseWriter, r *http.Request, q wire.Question, tokens <-chan schedule.Token) {
-	w.Header().Set(wire.Conditions, s.start.Conditions)
+	w.Header().Set(wire.Conditions, s.said.Conditions)
 	w.WriteHeader(http.StatusOK)
-	s.write(w, nil)
+	s.flush(w, nil)
 	for i := range q.Length {
 		var t schedule.Token
 		select {
@@ -154,18 +157,25 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request, q wire.Question, t
 		case <-r.Context().Done():
 			return
 		}
-		line, err := json.Marshal(wire.Token{Position: len(q.Tokens) + i,
-			Token: t.Token, Fingerprint: t.Fingerprint, Engine: s.start.Engine})
-		if err != nil {
-			panic(fmt.Sprintf("serve: writing token %d of request %d: %v", i, t.ID, err))
-		}
-		s.write(w, append(line, '\n'))
+		s.write(w, wire.Token{Position: len(q.Tokens) + i,
+			Token: t.Token, Fingerprint: t.Fingerprint, Engine: s.said.Engine}, "\n")
 	}
 }
 
-// write sends data to the reader now. A reader that does not take it in time, or
+// write sends value as json.Marshal writes it, which is the only way the readers
+// take it, with end behind it.
+func (s *Server) write(w http.ResponseWriter, value any, end string) {
+	data, err := json.Marshal(value)
+	// It cannot: a token and a state hold only numbers and texts.
+	if err != nil {
+		panic(fmt.Sprintf("serve: writing %+v: %v", value, err))
+	}
+	s.flush(w, append(data, end...))
+}
+
+// flush sends data to the reader now. A reader that does not take it in time, or
 // is gone, is cut off: the server closes the connection without ending the answer.
-func (s *Server) write(w http.ResponseWriter, data []byte) {
+func (s *Server) flush(w http.ResponseWriter, data []byte) {
 	flow := http.NewResponseController(w)
 	err := flow.SetWriteDeadline(time.Now().Add(s.patience))
 	if err == nil {
@@ -184,14 +194,9 @@ func (s *Server) write(w http.ResponseWriter, data []byte) {
 func (s *Server) tell(w http.ResponseWriter, _ *http.Request) {
 	var now wire.State
 	s.note(func() {
-		now = s.start
-		now.Questions, now.Read, now.Written = s.questions, s.read, s.written
+		now = s.said
 		now.Steps, now.Rows, now.Pushed = s.model.Steps, s.model.Rows, s.line.Pushed
 		now.Waiting = s.line.Len()
 	})
-	data, err := json.Marshal(now)
-	if err != nil {
-		panic(fmt.Sprintf("serve: writing the state %+v: %v", now, err))
-	}
-	s.write(w, data)
+	s.write(w, now, "")
 }
