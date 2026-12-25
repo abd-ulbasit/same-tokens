@@ -1,0 +1,6 @@
+# Signal 15 asks the program to end. That is no kill.
+file: cmd/kills/pods.go
+old: "kill -9 %d"
+new: "kill -15 %d"
+run: go test -run '^TestPodRound$' ./cmd/kills
+says: --- FAIL: TestPodRound

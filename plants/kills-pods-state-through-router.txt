@@ -1,0 +1,6 @@
+# The state is asked of the router, not of the engine.
+file: cmd/kills/pods.go
+old: manifests[slot], c.pods.engines[slot])
+new: manifests[slot], c.pods.router)
+run: go test -run '^TestPodRound$' ./cmd/kills
+says: --- FAIL: TestPodRound

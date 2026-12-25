@@ -3,7 +3,7 @@ file: cmd/kills/run.go
 old:
 |answer := begin(one,
 new:
-|begin(one, "http://"+address, r.question(ask{number, temperature}), number)
+|begin(one, "http://"+address, r.question(ask{number, temperature}), number, after{})
 |answer := begin(one,
 run: go test -run '^TestAloneIsOneAtATime$' ./cmd/kills
 says: --- FAIL: TestAloneIsOneAtATime

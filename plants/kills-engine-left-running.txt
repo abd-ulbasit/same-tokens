@@ -1,9 +1,10 @@
-# An engine goes on running at the end.
+# An engine goes on running at the end of a run that failed.
 file: cmd/kills/run.go
 old:
-|		r.engines[1].stop()
-|
+|				p.stop()
 new:
-|
-run: go test -run '^TestKillsWithRealEngines$' ./cmd/kills
-says: --- FAIL: TestKillsWithRealEngines
+|				if engine == r.engines[0] {
+|					p.stop()
+|				}
+run: go test -run '^TestNoRecord$' ./cmd/kills
+says: --- FAIL: TestNoRecord

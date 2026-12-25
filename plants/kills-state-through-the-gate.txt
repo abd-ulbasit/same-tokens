@@ -1,6 +1,6 @@
 # The victim's state is asked through the gate.
 file: cmd/kills/round.go
-old: readState(ctx, victim.address)
-new: readState(ctx, r.fronts[p.victim])
+old: k.Last, err = victim.state(ctx)
+new: k.Last, err = readState(ctx, ours, r.fronts[p.victim])
 run: go test -run '^TestRound$' ./cmd/kills
 says: --- FAIL: TestRound

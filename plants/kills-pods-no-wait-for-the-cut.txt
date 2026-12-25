@@ -1,0 +1,11 @@
+# The Pod is killed before the lines have reached the cut.
+file: cmd/kills/round.go
+old:
+|	at[p.victim] = after{p.cut, both}
+|	at[p.victim+2] = after{p.cut, both}
+|	return both, at, func() {}
+new:
+|	close(both)
+|	return both, at, func() {}
+run: go test -run '^TestPodRound$' ./cmd/kills
+says: --- FAIL: TestPodRound

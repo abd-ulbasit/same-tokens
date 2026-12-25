@@ -27,13 +27,21 @@ const longestLine = 1024
 // asking is an answer on its way. answer must not be read before done is closed.
 type asking struct {
 	answer kills.Answer
+	at     after
 	done   chan struct{}
+}
+
+// after says where to tell that an answer has its first lines lines. Zero lines
+// tells nothing.
+type after struct {
+	lines   int
+	reached chan<- struct{} // with room for every answer that tells it
 }
 
 // begin asks url with q and returns when the status is there, so that the next
 // question comes after this one. The lines are read on, until ctx ends.
-func begin(ctx context.Context, url string, q wire.Question, number int) *asking {
-	a := &asking{done: make(chan struct{}), answer: kills.Answer{
+func begin(ctx context.Context, url string, q wire.Question, number int, at after) *asking {
+	a := &asking{at: at, done: make(chan struct{}), answer: kills.Answer{
 		Question: number, Temperature: q.Temperature, Seed: q.Seed, Lines: []wire.Token{},
 	}}
 	response, err := post(ctx, url, q)
@@ -98,6 +106,9 @@ func (a *asking) read(body io.Reader, length int) {
 		}
 		last = now
 		a.answer.Lines = append(a.answer.Lines, token)
+		if len(a.answer.Lines) == a.at.lines {
+			a.at.reached <- struct{}{}
+		}
 	}
 }
 

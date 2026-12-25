@@ -1,0 +1,6 @@
+# A kill that found no process passes.
+file: cmd/kills/cluster.go
+old: case status != "0":
+new: case status == "":
+run: go test -run '^TestAKillThatHitsNothing$' ./cmd/kills
+says: --- FAIL: TestAKillThatHitsNothing

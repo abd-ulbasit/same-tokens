@@ -1,8 +1,6 @@
 # A kill that left the engine serving goes into the record.
-file: cmd/kills/round.go
-old:
-|silent(ctx, victim.address, victim.mark)
-new:
-|error(nil)
+file: cmd/kills/process.go
+old: return silent(ctx, p.listens, p.mark)
+new: return nil
 run: go test -run '^TestAKillThatMissesTheEngine$' ./cmd/kills
 says: --- FAIL: TestAKillThatMissesTheEngine

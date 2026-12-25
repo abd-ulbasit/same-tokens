@@ -1,0 +1,11 @@
+# The number is asked for at the kill, so more comes between the state and the signal.
+file: cmd/kills/pods.go
+old:
+|	ctx, cancel := context.WithTimeout(ctx, commandWithin)
+|
+new:
+|	ctx, cancel := context.WithTimeout(ctx, commandWithin)
+|	p.number, _ = p.cluster.processNumber(ctx, p.uid)
+|
+run: go test -run '^TestPodRound$' ./cmd/kills
+says: --- FAIL: TestPodRound

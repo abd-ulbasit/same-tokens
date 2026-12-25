@@ -35,14 +35,14 @@ func TestRound(t *testing.T) {
 	const cut = 17
 	for victim := range 2 {
 		r, asked, log := playedRig(t, victim, false, "")
-		p := planned(victim, 2, 60)
+		p := planned(victim, 2, 59)
 		p.cut = cut
 		k := playedRound(t, r, p)
 		marks := []string{"A", "B"}
 		if k.Victim != marks[victim] || k.Survivor != marks[1-victim] || k.Signal != 9 {
 			t.Errorf("victim %s, survivor %s, signal %d", k.Victim, k.Survivor, k.Signal)
 		}
-		if !gone(r.engines[victim]) || gone(r.engines[1-victim]) {
+		if !gone(r.engines[victim].(*process)) || gone(r.engines[1-victim].(*process)) {
 			t.Errorf("victim %d: the wrong engine was killed", victim)
 		}
 		// Behind the state right before the kill comes the look at the dead.
@@ -88,7 +88,7 @@ func TestRound(t *testing.T) {
 // Problem, and the record says so.
 func TestRoundWithABrokenAnswer(t *testing.T) {
 	r, _, _ := playedRig(t, 2, true, "")
-	p := planned(0, 2, 60)
+	p := planned(0, 2, 59)
 	p.cut = 17
 	k := playedRound(t, r, p)
 	for i, a := range k.Answers {
@@ -132,7 +132,7 @@ func TestAnswerThatBreaksOff(t *testing.T) {
 		http.Error(w, "router: nobody", http.StatusBadGateway)
 	}))
 	defer refusing.Close()
-	got := begin(context.Background(), refusing.URL, wire.Question{Tokens: []int{1}, Length: 2}, 1).whole()
+	got := begin(context.Background(), refusing.URL, wire.Question{Tokens: []int{1}, Length: 2}, 1, after{}).whole()
 	if got.Problem != `status 502: "router: nobody"` || got.Lines == nil {
 		t.Errorf("%q, lines %v", got.Problem, got.Lines)
 	}
@@ -155,7 +155,7 @@ func TestWaitsEnd(t *testing.T) {
 	soon, stop := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer stop()
 	// The limit can end the look itself, or the pause between two.
-	if _, err := emptied(soon, busy.Listener.Addr().String()); !errors.Is(err, context.DeadlineExceeded) {
+	if _, err := emptied(soon, &process{listens: busy.Listener.Addr().String()}); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("a line that does not empty: %v", err)
 	}
 }
@@ -181,8 +181,9 @@ func TestSignalIsFromTheWaitStatus(t *testing.T) {
 				t.Fatalf("%q did not end", c.script)
 			}
 		}
-		if got, err := p.kill(ctx); got != c.signal || err != nil {
-			t.Errorf("%q: signal %d, %v, want %d", c.script, got, err, c.signal)
+		var k kills.Kill
+		if err := errors.Join(p.kill(ctx), p.ended(ctx, &k)); k.Signal != c.signal || err != nil {
+			t.Errorf("%q: signal %d, %v, want %d", c.script, k.Signal, err, c.signal)
 		}
 	}
 }

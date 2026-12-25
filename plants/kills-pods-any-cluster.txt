@@ -1,0 +1,6 @@
+# A cluster with other nodes is taken.
+file: cmd/kills/cluster.go
+old: err == nil && nodes != "node/"+node
+new: err == nil && nodes == ""
+run: go test -run '^TestPodsThatCannotBeUsed$' ./cmd/kills
+says: --- FAIL: TestPodsThatCannotBeUsed
