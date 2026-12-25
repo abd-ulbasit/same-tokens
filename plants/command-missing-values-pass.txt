@@ -1,0 +1,6 @@
+# A watched place without all its lines is written all the same.
+file: cmd/engine/answering.go
+old: err := v.missing(o.sizes.Layers); err != nil
+new: err := v.missing(o.sizes.Layers); err != nil && false
+run: go test ./cmd/engine -run '^TestAPlaceWithoutAllItsValuesEndsTheRun$'
+says: --- FAIL: TestAPlaceWithoutAllItsValuesEndsTheRun

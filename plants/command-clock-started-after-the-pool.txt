@@ -1,0 +1,12 @@
+# A question alone does not count the making of its blocks.
+file: cmd/engine/answering.go
+old:
+|		a.sent[i] = now()
+|		line := a.line(1, blocksFor(question, a.ask.Length))
+|
+new:
+|		line := a.line(1, blocksFor(question, a.ask.Length))
+|		a.sent[i] = now()
+|
+run: go test ./cmd/engine -run '^TestClockStartsBeforeThePool$'
+says: --- FAIL: TestClockStartsBeforeThePool

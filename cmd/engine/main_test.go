@@ -149,11 +149,14 @@ func TestTinyQuestions(t *testing.T) {
 		t.Fatal(err)
 	}
 	var whole report.Run
+	if values.Tolerance != 0.000005 {
+		t.Fatalf("the reference allows %g, want 0.000005", values.Tolerance)
+	}
 	for _, c := range []struct {
 		args          []string
 		threads, step int
 	}{
-		{nil, 1, 40}, // the longest question has 40 tokens
+		{nil, 1, 16}, // the longest question has 40 tokens, read a block at a time
 		{[]string{"-threads", "4", "-piece", "7"}, 4, 7},
 	} {
 		run := runTiny(t, ask, c.args...)
@@ -192,14 +195,17 @@ func compareValues(t *testing.T, got []report.Values, want layerValues) {
 	}
 	for i, w := range want.Values {
 		g := got[i]
+		where := fmt.Sprintf("question %d, position %d, layer %d, %s", w.Question, w.Position, w.Layer, w.Part)
 		if g.Question != w.Question || g.Position != w.Position || g.Part != w.Part || g.Layer != w.Layer ||
 			g.Every != 1 || len(g.Numbers) != len(w.Numbers) {
-			t.Fatalf("row %d is question %d position %d %q layer %d, want %d %d %q %d", i,
-				g.Question, g.Position, g.Part, g.Layer, w.Question, w.Position, w.Part, w.Layer)
+			t.Fatalf("row %d is question %d position %d %q layer %d, want %s", i,
+				g.Question, g.Position, g.Part, g.Layer, where)
 		}
-		for n, x := range g.Numbers {
-			if d := float64(x - w.Numbers[n]); max(d, -d) > want.Tolerance*float64(w.Largest) {
-				t.Fatalf("row %d, number %d is %v, want %v", i, n, x, w.Numbers[n])
+		// The largest number of the row is compared as one more number.
+		wanted := append(slices.Clone(w.Numbers), w.Largest)
+		for n, x := range append(slices.Clone(g.Numbers), g.Largest) {
+			if d := float64(x - wanted[n]); !(max(d, -d) <= want.Tolerance*float64(w.Largest)) {
+				t.Fatalf("%s: number %d (the last is largest) is %v, want %v", where, n, x, wanted[n])
 			}
 		}
 	}

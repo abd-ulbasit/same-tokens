@@ -1,0 +1,6 @@
+# A run together looks like one alone.
+file: cmd/engine/answering.go
+old: a.run.Together, a.run.Blocks = a.o.together, a.o.blocks
+new: a.run.Together, a.run.Blocks = 0, 0
+run: go test ./cmd/engine -run '^TestTogetherIsAsAlone$'
+says: --- FAIL: TestTogetherIsAsAlone

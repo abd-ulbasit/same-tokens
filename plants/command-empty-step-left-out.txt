@@ -1,0 +1,8 @@
+# A turn with nobody in the line is not written down.
+file: cmd/engine/answering.go
+old:
+|			a.run.Steps = append(a.run.Steps, [][3]int{})
+|
+new:
+run: go test ./cmd/engine -run '^TestLateArrivals$'
+says: --- FAIL: TestLateArrivals

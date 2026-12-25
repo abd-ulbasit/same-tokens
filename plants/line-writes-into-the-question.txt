@@ -1,0 +1,6 @@
+# The answer is written after the question, into the caller's array.
+file: internal/schedule/line.go
+old: slices.Clone(r.Question), // it grows
+new: r.Question[:len(r.Question):cap(r.Question)], // it grows
+run: go test ./internal/schedule -run '^TestQuestionsOfOneArray$'
+says: --- FAIL: TestQuestionsOfOneArray

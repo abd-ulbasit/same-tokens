@@ -1,6 +1,6 @@
-# The command: the file says the largest step of the last question.
-file: cmd/engine/run.go
-old: max(r.LargestStep, result.LargestStep)
-new: result.LargestStep
+# The run says how large the last step was, not the largest.
+file: cmd/engine/answering.go
+old: max(a.run.LargestStep, rows)
+new: rows
 run: go test ./cmd/engine -run '^TestLargestStepOfAnEarlierQuestion$'
 says: --- FAIL: TestLargestStepOfAnEarlierQuestion

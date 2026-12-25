@@ -1,0 +1,6 @@
+# A block that another is still filling is shared at once.
+file: internal/schedule/plan.go
+old: if b.Filling() {
+new: if false {
+run: go test ./internal/schedule -run '^TestExactlyTwoBlocksTwice$'
+says: --- FAIL: TestExactlyTwoBlocksTwice

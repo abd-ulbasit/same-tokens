@@ -1,6 +1,6 @@
-# Run keeps its blocks.
-file: internal/answer/request.go
-old: r.pool.Stop(&r.held)
+# A request that is finished keeps its blocks.
+file: internal/schedule/step.go
+old: l.pool.Stop(&r.held)
 new: _ = r.held
-run: go test ./internal/answer -run '^TestTokens$'
-says: --- FAIL: TestTokens
+run: go test ./internal/schedule -run '^TestOneAloneIsAsStepByStep$'
+says: --- FAIL: TestOneAloneIsAsStepByStep

@@ -1,0 +1,9 @@
+# A line whose step failed is used again.
+file: internal/schedule/step.go
+old:
+|		l.failed = err
+|
+new:
+|
+run: go test ./internal/schedule -run '^TestErrors$'
+says: --- FAIL: TestErrors

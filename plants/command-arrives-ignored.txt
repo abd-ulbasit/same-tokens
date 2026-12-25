@@ -1,0 +1,8 @@
+# Everybody joins the line at once.
+file: cmd/engine/answering.go
+old:
+|	return ask.Arrives[i]
+new:
+|	return 0 * ask.Arrives[i]
+run: go test ./cmd/engine -run '^TestLateArrivals$'
+says: --- FAIL: TestLateArrivals

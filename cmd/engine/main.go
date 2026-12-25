@@ -1,11 +1,12 @@
-// Command engine answers the questions of an ask file with our own engine and
-// writes what it saw to a run file. It is told no answers and says nothing about
+// Command engine answers the questions of an ask file with our own engine, one at
+// a time or several at once, and writes what it saw to a run file, with a log of
+// what every step calculated. It is told no answers and says nothing about
 // right or wrong: another program judges the file.
 //
 // It exists so that running and judging stay apart. If it were wrong, the file
 // could say something that did not happen: another model's hash, numbers under
-// the wrong question, a load that was never read, half a run, or an old run
-// replaced by a new one.
+// the wrong question, a load that was never read, a log of steps that were never
+// taken, half a run, or an old run replaced by a new one.
 //
 // Progress goes to standard error. Nothing goes to standard output.
 package main
@@ -21,7 +22,7 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/engine"
 )
 
-const usage = "usage: engine -model FILE -sizes smollm2|tiny -ask FILE -out FILE [-threads 1] [-piece 0]"
+const usage = "usage: engine -model FILE -sizes smollm2|tiny -ask FILE -out FILE [-threads 1] [-piece 0] [-together 0 -blocks 0] [-break-rule-1]"
 
 // exitFailed means that there is no run: the engine could not, or was used
 // wrongly. It judges nothing, so it never ends with 1.
@@ -34,7 +35,9 @@ var errUsage = errors.New("wrong usage")
 type options struct {
 	model, sizeName, ask, out string
 	sizes                     engine.Sizes
-	threads, piece            int
+	threads, piece            int // piece: most rows in one step, 0 for no limit
+	together, blocks          int // both 0: each question alone
+	breakRule1                bool
 	// load reads the load average. A field, so that a test can see when.
 	load func() (float64, error)
 }
@@ -68,6 +71,9 @@ func parseOptions(args []string) (options, error) {
 	flags.StringVar(&o.out, "out", "", "")
 	flags.IntVar(&o.threads, "threads", 1, "")
 	flags.IntVar(&o.piece, "piece", 0, "")
+	flags.IntVar(&o.together, "together", 0, "")
+	flags.IntVar(&o.blocks, "blocks", 0, "")
+	flags.BoolVar(&o.breakRule1, "break-rule-1", false, "")
 	if err := flags.Parse(args); err != nil {
 		return o, fmt.Errorf("%w: %w", errUsage, err)
 	}
@@ -100,5 +106,19 @@ func parseOptions(args []string) (options, error) {
 	if o.piece < 0 {
 		return o, fmt.Errorf("%w: -piece is %d, want 0 or more", errUsage, o.piece)
 	}
-	return o, nil
+	return o, checkTogether(o)
+}
+
+// checkTogether wants both numbers or neither: how many run at once says nothing
+// without how much memory they share.
+func checkTogether(o options) error {
+	switch {
+	case o.together < 0:
+		return fmt.Errorf("%w: -together is %d, want 0 or more", errUsage, o.together)
+	case o.blocks < 0:
+		return fmt.Errorf("%w: -blocks is %d, want 0 or more", errUsage, o.blocks)
+	case (o.together == 0) != (o.blocks == 0):
+		return fmt.Errorf("%w: -together is %d and -blocks is %d, want both or neither", errUsage, o.together, o.blocks)
+	}
+	return nil
 }

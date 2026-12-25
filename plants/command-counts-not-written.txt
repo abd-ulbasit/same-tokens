@@ -1,0 +1,6 @@
+# What the engine counted is not in the run.
+file: cmd/engine/answering.go
+old: r.Counted = report.Counted{Steps: model.Steps, Rows: model.Rows}
+new: r.Counted = report.Counted{}
+run: go test ./cmd/engine -run '^TestTogetherIsAsAlone$'
+says: --- FAIL: TestTogetherIsAsAlone

@@ -1,0 +1,6 @@
+# The places the reference has layer values of are refused.
+file: cmd/engine/ask.go
+old: w.Position < last
+new: w.Position <= last
+run: go test ./cmd/engine -run '^TestReferencePlacesCanBeWatched$'
+says: --- FAIL: TestReferencePlacesCanBeWatched

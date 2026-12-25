@@ -1,0 +1,8 @@
+# More requests run at once than the settings allow.
+file: internal/schedule/plan.go
+old:
+|i < l.settings.Together && 
+new:
+|
+run: go test ./internal/schedule -run '^TestNoMoreAtOnceThanTogether$'
+says: --- FAIL: TestNoMoreAtOnceThanTogether

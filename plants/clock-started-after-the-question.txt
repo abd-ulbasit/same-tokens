@@ -1,11 +1,17 @@
-# First and Last would not count reading the question.
-file: internal/answer/answer.go
+# The clock starts when a part of the question has been read.
+file: cmd/engine/answering.go
 old:
-|	var result Result
-|
+|	return line.Add(schedule.Request{
+|		ID: i + 1, Question: a.ask.Questions[i], Length: a.ask.Length, Watch: a.values[i].watch,
+|	})
 new:
-|	start = time.Now()
-|	var result Result
-|
-run: go test ./internal/answer -run '^TestClockStartsBeforeTheQuestion$'
+|	err := line.Add(schedule.Request{
+|		ID: i + 1, Question: a.ask.Questions[i], Length: a.ask.Length, Watch: a.values[i].watch,
+|	})
+|	if err == nil {
+|		err = a.step(line)
+|	}
+|	a.sent[i] = now()
+|	return err
+run: go test ./cmd/engine -run '^TestClockStartsBeforeTheQuestion$'
 says: --- FAIL: TestClockStartsBeforeTheQuestion

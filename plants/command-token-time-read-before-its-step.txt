@@ -1,0 +1,19 @@
+# A token gets the time from before the step that made it.
+file: cmd/engine/answering.go
+old:
+|	tokens, parts, err := line.Step()
+|	if err != nil {
+|		return err
+|	}
+|	// The time of every token of this step: now that all of the step is done.
+|	stepped := now()
+|
+new:
+|	stepped := now()
+|	tokens, parts, err := line.Step()
+|	if err != nil {
+|		return err
+|	}
+|
+run: go test ./cmd/engine -run '^TestClockStartsBeforeTheQuestion$'
+says: --- FAIL: TestClockStartsBeforeTheQuestion

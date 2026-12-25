@@ -1,6 +1,6 @@
-# The command: layer values numbered from 0, but questions count from 1.
-file: cmd/engine/run.go
-old: v.Question = i + 1
-new: v.Question = i
+# Layer values stand under the question before theirs.
+file: cmd/engine/values.go
+old: Question: v.question,
+new: Question: v.question - 1,
 run: go test ./cmd/engine -run '^TestTinyQuestions$'
 says: --- FAIL: TestTinyQuestions

@@ -1,0 +1,11 @@
+# A position read again loses the scores of its first reading.
+file: cmd/engine/values.go
+old:
+|	return func(part string, layer int, numbers []float32) {
+|
+new:
+|	v.watched[position] = nil
+|	return func(part string, layer int, numbers []float32) {
+|
+run: go test ./cmd/engine -run '^TestNewerValuesReplaceOlder$'
+says: --- FAIL: TestNewerValuesReplaceOlder

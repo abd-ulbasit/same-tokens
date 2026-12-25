@@ -1,0 +1,6 @@
+# A run on the fast path does not say so.
+file: cmd/engine/answering.go
+old: r.Broken = "rule 1"
+new: r.Broken = ""
+run: go test ./cmd/engine -run '^TestBreakRule1IsSaidInTheRun$'
+says: --- FAIL: TestBreakRule1IsSaidInTheRun

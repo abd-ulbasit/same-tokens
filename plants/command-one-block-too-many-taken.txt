@@ -1,0 +1,6 @@
+# More blocks than could be used are made.
+file: cmd/engine/ask.go
+old: blocks > most
+new: blocks > most+1
+run: go test ./cmd/engine -run '^TestMoreBlocksThanCouldBeUsed$'
+says: --- FAIL: TestMoreBlocksThanCouldBeUsed

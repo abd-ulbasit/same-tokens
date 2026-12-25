@@ -1,6 +1,6 @@
-# Run takes a block before a position needs it.
-file: internal/answer/request.go
-old: *r.pool.Positions() <= last {
-new: *r.pool.Positions() <= last+1 {
-run: go test ./internal/answer -run '^TestTakesNoBlockTooMany$'
+# A request is said to need a block that it never uses.
+file: internal/schedule/line.go
+old: return (positions + l.pool.Positions() - 1) / l.pool.Positions()
+new: return positions/l.pool.Positions() + 1
+run: go test ./internal/schedule -run '^TestTakesNoBlockTooMany$'
 says: --- FAIL: TestTakesNoBlockTooMany
