@@ -86,7 +86,7 @@ func TestLoadRefuses(t *testing.T) {
 		change func(map[string]made)
 		says   string
 	}{
-		"missing": {func(m map[string]made) { delete(m, name) }, name + " is missing"},
+		"missing": {func(m map[string]made) { delete(m, name) }, name + " has shape [], want [32 64]"},
 		"extra": {func(m map[string]made) { m["lm_head.weight"] = m[name] },
 			"extra, the first is lm_head.weight"},
 		"another shape": {func(m map[string]made) {

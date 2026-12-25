@@ -15,14 +15,15 @@ the count. Leaving it out would give room without making anything smaller.
 | | Lines | |
 |---|---|---|
 | Before | 2,959 | `sums` 303, `weights` 355, `memory` 393, `engine` 479, `schedule` 329, `answer` 38, `report` 332, `cmd/engine` 730 |
-| **Cut 1: reading model files we do not know** | -339 | `weights` goes, `engine.Load` grows by 16. It takes the one file whose sha256 `Sizes` names and refuses any other before it reads it. Then no byte of it can be damaged or hostile, and 355 lines that look for that have no work left |
-| **Cut 2: a run file with a temporary name** | -41 | The file is made under its own name before the run, and only if it is not there (`O_EXCL`). It is removed when the run fails. An engine that is killed leaves an empty or half file. See below |
+| **Cut 1: reading model files we do not know** | -325 | `weights` goes (355 lines), `engine` grows by 38 and `cmd/engine` loses 8. It takes the one file whose sha256 `Sizes` names and refuses any other before it reads it. Then no byte of it can be damaged or hostile, and the lines that looked for that have no work left |
+| **Cut 2: a run file with a temporary name** | -16 | The file is made under its own name before the run, and only if it is not there (`O_EXCL`). It is removed when the run fails. An engine that is killed leaves an empty or half file. See below. 41 was expected: the cut saved 19, because the engine looks whether the file is still its own, and 3 lines came back so that a failed write names the file |
 | **Cut 3: the line number in a file that is not JSON** | -19 | `report.atLine`. The same files are refused. The error still says what is wrong and in which file. Where a well-formed file differs is still said to the byte |
-| **Cut 4: the second check of a question** | -4 | `schedule.Fits` is the one place, 9 lines more there and 13 fewer in `cmd/engine` |
-| **Cut 5: the progress lines** | -13 | `cmd/engine` no longer says on the error output which question is done. A run of minutes shows nothing. `TestProgressTogether` and the plant `command-progress-without-count` go with it. The test that the load is read before the first question looks at the progress today and needs another sign |
-| **After wave 1,** made and counted | **2,543** | `sums` 303, `memory` 393, `engine` 495, `schedule` 338, `answer` 38, `report` 313, `cmd/engine` 663 |
+| **Cut 4: the second check of a question** | -2 | `schedule.Fits` is the one place |
+| **Cut 5: the progress lines** | -12 | `cmd/engine` no longer says on the error output which question is done. A run of minutes shows nothing. `TestProgressTogether` and the plant `command-progress-without-count` go with it. The test that the load is read before the first question looks at the clock of the first question |
+| **Cut 6: checks with no work left** | -30 | Found by the review of cuts 2 to 5. `report` no longer looks for numbers that are not finite: JSON cannot hold them. `engine.Load` leaves a missing tensor to the check of its shape. `sums.Shares` leaves an empty row to Go's own panic. `addShare` is written out where it was used |
+| **After wave 1,** made and counted | **2,555** | `sums` 300, `memory` 393, `engine` 510, `schedule` 340, `answer` 38, `report` 293, `cmd/engine` 681 |
 | New | +375 | see the budgets |
-| **All of it, counted in the throwaway version** | **2,918** | **82 lines of room** |
+| **All of it, with the new lines as counted in the throwaway version** | **2,930** | **70 lines of room** |
 
 **Budgets.** What the throwaway version needed, and a tenth more. The reviewer counts. A task that needs more says so in its pull request before it is merged.
 
@@ -31,7 +32,7 @@ the count. Leaving it out would give room without making anything smaller.
 | Counted | 48 | 88 | 12 | 148 | 79 | 375 |
 | **Budget** | **53** | **97** | **13** | **163** | **87** | **413** |
 
-2,543 and 413 are 2,956. **So wave 1 has to end at 2,587 or less, or we stop there.** If the sum of what is merged and the budgets that are left passes 3,000 later, we stop at that task and decide with real numbers.
+2,555 and 413 are 2,968. **Wave 1 had to end at 2,587 or less, or we would have stopped there.** If the sum of what is merged and the budgets that are left passes 3,000 later, we stop at that task and decide with real numbers.
 The router is no part of the engine and is not counted: 257 lines with `cmd/router`, and it uses `wire`.
 
 All cuts come in wave 1, before anything is added. Nothing moved to another package, no comment went, no two statements share a line. **`make check` counts from task J2 on and fails

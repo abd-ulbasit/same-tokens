@@ -88,10 +88,8 @@ func Load(path string, s Sizes) (*Model, error) {
 	m := &Model{sizes: s, layers: make([]layer, s.Layers)}
 	for _, want := range s.tensors(m) {
 		name := want.name + ".weight"
-		got, ok := found[name]
-		if !ok {
-			return nil, fmt.Errorf("engine: loading a model: tensor %s is missing", name)
-		}
+		// One that is missing has no shape, and is refused here too.
+		got := found[name]
 		if !slices.Equal(got.Shape, want.shape) {
 			return nil, fmt.Errorf("engine: loading a model: tensor %s has shape %v, want %v", name, got.Shape, want.shape)
 		}

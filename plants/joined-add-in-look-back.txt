@@ -1,0 +1,6 @@
+# The two steps of a share are written so that the compiler may join them.
+file: internal/engine/parts.go
+old: float32(share*v) + out[i]
+new: share*v + out[i]
+run: scripts/check-joined.sh
+says: arm64: FMADDS in internal/engine at internal/engine/parts.go

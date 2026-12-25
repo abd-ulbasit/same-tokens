@@ -55,9 +55,6 @@ func Rotate(row, cos, sin []float32) {
 // e^(x - largest x), divided by the sum of all of them, added up from x[0] on.
 // Taking the largest away first keeps e^x from overflowing. A NaN stays a NaN.
 func Shares(x []float32) {
-	if len(x) == 0 {
-		panic("sums: Shares of no numbers")
-	}
 	largest := x[0]
 	for _, v := range x {
 		largest = max(largest, v)
