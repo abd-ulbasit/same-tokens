@@ -12,7 +12,8 @@ import (
 
 type broken struct{ name, old, new, want string }
 
-// refuses changes one place of a good file and wants an error that says where.
+// refuses changes one place of a good file and wants an error that says what is
+// wrong, and where, if the file is well formed.
 func refuses(t *testing.T, good []byte, read func(string) error, cases []broken) {
 	t.Helper()
 	for _, c := range cases {
@@ -37,16 +38,16 @@ func TestReadRunRefuses(t *testing.T) {
 		{"null number", `"threads":4`, `"threads":null`, "line 2, byte 11"},
 		{"key twice", `"threads":4`, `"threads":3,"threads":4`, "line 2, byte 11"},
 		{"key in another case", `"threads"`, `"Threads"`, "line 2, byte 2"},
-		{"two values", "]}\n", "]}\n{}\n", "line 11: invalid character"},
+		{"two values", "]}\n", "]}\n{}\n", "invalid character '{' after top-level value"},
 		{"space after the end", "]}\n", "]}\n\n", "line 11, byte 1"},
-		{"cut short", "]}\n", "]\n", "line 10: unexpected end"},
+		{"cut short", "]}\n", "]\n", "unexpected end of JSON input"},
 		{"other layout", `"tokens":[9,0]`, `"tokens":[9, 0]`, "line 6, byte 14"},
-		{"not whole", `"threads":4`, `"threads":4.5`, "line 2: json"},
+		{"not whole", `"threads":4`, `"threads":4.5`, "cannot unmarshal number 4.5 into"},
 		{"too large a whole number", `"threads":4`, `"threads":1e30`, "threads"},
-		{"too large for float32", `"largest":2`, `"largest":1e39`, "line 9: json"},
+		{"too large for float32", `"largest":2`, `"largest":1e39`, "cannot unmarshal number 1e39 into"},
 		{"too large for float64", `"load":1.25`, `"load":1e999`, "load"},
 		{"more digits than a float32 has", `[-2,0.5]`, `[-2,0.50000000001]`, "line 9, byte"},
-		{"not a number", `"load":1.25`, `"load":NaN`, "line 4: invalid character"},
+		{"not a number", `"load":1.25`, `"load":NaN`, "invalid character 'N'"},
 		{"short fingerprint", print1, print1[1:], `answers[0].fingerprints[0] is "58aadf5f0978ed9"`},
 		{"long fingerprint", print1, print1 + "0", `answers[0].fingerprints[0]`},
 		{"upper case fingerprint", print1, strings.ToUpper(print1), `answers[0].fingerprints[0]`},
@@ -65,8 +66,8 @@ func TestReadAskRefuses(t *testing.T) {
 		{"null question", `[19556]`, `null`, "line 3, byte 1"},
 		{"null token", `[19556]`, `[null]`, "line 3, byte 2"},
 		{"key in another case", `"length"`, `"LENGTH"`, "line 1, byte 3"},
-		{"two values", "]}\n", "]}\n[]", "line 8: invalid character"},
-		{"text for a number", `[19556]`, `["19556"]`, "line 3: json"},
+		{"two values", "]}\n", "]}\n[]", "invalid character '[' after top-level value"},
+		{"text for a number", `[19556]`, `["19556"]`, "cannot unmarshal string into"},
 	})
 }
 
