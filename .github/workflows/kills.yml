@@ -1,0 +1,96 @@
+# make kills, on GitHub: answers carried on from a killed engine to another one, with Pods in kind and the real
+# model. By hand only: it takes long, and its records are looked at. kind and kubectl come with the runner
+# (https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2604-Readme.md), so nothing is
+# downloaded for them; the image of the node is pinned by its sha256 in deploy/cluster.yaml.
+name: kills
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # 100 kills with the right version.
+  right:
+    runs-on: ubuntu-26.04
+    # A round took about 30 s on a busy Mac (docs/milestones/4-interfaces.md), so 100 and the questions alone
+    # are about an hour there. This is twice that: no round was timed on this kind of machine.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # There is no go.sum: the module has no dependencies.
+          cache-dependency-path: go.mod
+      # The same path and key as in engine.yml, so that all share the model.
+      - id: model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hf
+          # reference.py names the model commit.
+          key: model-${{ hashFiles('reference/reference.py') }}
+          restore-keys: model-
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.model.outputs.cache-hit != 'true'
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      - if: steps.model.outputs.cache-hit != 'true'
+        run: make reference
+      # Kept with the records.
+      - run: mkdir -p .cache/kills && lscpu | tee .cache/kills/lscpu.txt && kind version && kubectl version --client
+      - run: scripts/kills.sh pods right
+      # Also after a failure: the records, what was said, and the logs of the Pods.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: kills-right
+          path: .cache/kills
+          # .cache is a hidden folder.
+          include-hidden-files: true
+
+  # 10 kills with each of the two versions that are wrong on purpose.
+  wrong:
+    needs: right # one job less at once, and nothing to show when the right version does not pass
+    runs-on: ubuntu-26.04
+    # 20 kills in two runs: about a quarter of an hour on the same Mac.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # There is no go.sum: the module has no dependencies.
+          cache-dependency-path: go.mod
+      # The same path and key as in engine.yml, so that all share the model.
+      - id: model
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hf
+          # reference.py names the model commit.
+          key: model-${{ hashFiles('reference/reference.py') }}
+          restore-keys: model-
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: steps.model.outputs.cache-hit != 'true'
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      - if: steps.model.outputs.cache-hit != 'true'
+        run: make reference
+      # Kept with the records.
+      - run: mkdir -p .cache/kills && lscpu | tee .cache/kills/lscpu.txt && kind version && kubectl version --client
+      - run: scripts/kills.sh pods wrong
+      # Also after a failure: the records, what was said, and the logs of the Pods.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: kills-wrong
+          path: .cache/kills
+          # .cache is a hidden folder.
+          include-hidden-files: true
