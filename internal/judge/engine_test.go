@@ -311,6 +311,15 @@ func TestEngineKilledSecondHalfBefore(t *testing.T) {
 		x("read before", Cached, func(x *record.Kill) { x.Before.Read++; x.After.Read++ }),
 		x("written before", Cached, func(x *record.Kill) { x.Before.Written++; x.After.Written++ }),
 		x("pushed before", Cached, func(x *record.Kill) { x.Before.Pushed++; x.After.Pushed++ }),
+		// Work that no question of the file explains, one counter at a time. Its
+		// own row refuses it, so it cannot speak for the engine killed next. More
+		// steps alone are honest, a step may only read: fewer are not.
+		x("read more", OtherTraffic, func(x *record.Kill) { x.After.Read += 50 }),
+		x("written more", OtherTraffic, func(x *record.Kill) { x.After.Written += 30 }),
+		x("a step fewer", NotAlone, func(x *record.Kill) { x.After.Calls-- }),
+		x("pushed out", PushedOut, func(x *record.Kill) { x.After.Pushed++ }),
+		x("rows more", Uncounted, func(x *record.Kill) { x.After.Counted.Rows += 79 }),
+		x("a question more", OtherTraffic, func(x *record.Kill) { x.After.Counted.Asked++ }),
 		x("asked twice", OtherTraffic, func(x *record.Kill) { x.After.Counted.Asked = 2 }),
 		x("no count before", NotSaid, func(x *record.Kill) { x.Before.Counted = nil }),
 		x("no count after", NotSaid, func(x *record.Kill) { x.After.Counted = nil }),

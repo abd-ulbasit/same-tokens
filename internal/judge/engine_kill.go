@@ -72,16 +72,15 @@ func nothingKept(b base, k record.Kill, question []int) *refusal {
 // nothingToFind says whether the one second half that the killed engine had
 // answered can have left a block for this question and what arrived of it.
 func (b base) nothingToFind(before record.Kill, question, received []int) *refusal {
-	if now := before.After.Counted; !unused(before.Before) || now == nil || now.Asked != 1 {
-		return refuse(Cached, "the engine that was killed was not new when it answered the second half of question %d, or took more than that",
-			before.Question)
+	// It speaks for the killed engine only if it counts in its own row: then that
+	// engine was new, did this work alone, and the file holds all of it.
+	why := firstPartShort(before)
+	if why == nil {
+		why = b.secondHalf(before, b.alone[before.Question-1].Sent)
 	}
-	// Without the whole of that request we cannot know what was kept of it.
-	sent := b.alone[before.Question-1].Sent
-	whole := len(before.Received) >= before.Cut && len(before.Rest.Tokens) == b.record.Length-before.Cut &&
-		slices.Equal(before.Rest.Sent, slices.Concat(sent, before.Received[:before.Cut]))
-	if !whole {
-		return refuse(Cached, "what the engine that was killed had answered for question %d is not in the file", before.Question)
+	if why != nil {
+		return refuse(Cached, "the earlier second half, of question %d at cut %d, does not count, so it cannot show what the killed engine had kept: %s",
+			before.Question, before.Cut, why.words)
 	}
 	kept, ok := firstBlock(before.Rest.Sent, before.Rest.Tokens)
 	mine, ok2 := firstBlock(question, received)

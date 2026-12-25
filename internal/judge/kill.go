@@ -64,6 +64,13 @@ func (b base) judgeKill(k record.Kill, question []int) *refusal {
 			return why
 		}
 	}
+	return b.secondHalf(k, question)
+}
+
+// secondHalf holds what the new server answered to the rules of a run, one of
+// one answer. question is what was sent for the kill, and at least the cut of
+// it must have arrived.
+func (b base) secondHalf(k record.Kill, question []int) *refusal {
 	// What arrived after the cut is not sent: the control did not send it either.
 	want := []record.Answer{{Question: k.Question, Sent: slices.Concat(question, k.Received[:k.Cut])}}
 	rest := record.Run{Before: k.Before, After: k.After, Answers: []record.Answer{k.Rest}}
