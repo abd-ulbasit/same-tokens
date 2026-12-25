@@ -27,6 +27,7 @@ model, on an Apple M1 Pro. The numbers come from [these](results/mac/q8_0-normal
   as fast (3.61 to 4.28, on a Mac that was [not idle](results/README.md)).
 - With a 16-bit file nothing changed in these tables. In [early runs](docs/evidence/README.md) with other questions, 1 of 48
   sometimes did. "0 of 48" does not mean "never".
+- These tables compare tokens only. llama.cpp gives no short mark of all its scores, so a score can have changed where no token did.
 
 Another processor and a larger model have tables of their own in [results/](results/README.md). All of this is about these
 situations, these models and these types of processor.
