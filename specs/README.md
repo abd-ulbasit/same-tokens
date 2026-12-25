@@ -73,14 +73,22 @@ specs/check.sh counts_again   # or forgets_last, trusts_engine, hears_old, takes
 specs/check.sh rescue intact  # the story, after you changed this model yourself
 ```
 
-Two things are left out. Only the engine the router reads from is killed: nobody reads from one that was given up,
-so its death changes nothing anybody sees. It may still write one token more. And a complete answer is done: the router gives nothing up any more.
+What is left out:
+
+- Only the engine the router reads from is killed. Nobody reads from one that was given up, so its death changes nothing
+  anybody sees. It may still write one token more.
+- A complete answer is done. The router gives nothing up any more.
+- Engines that do not take the question, engines of another build, and what a wrong line looks like. The step `leave` stands
+  for every way the router leaves an engine that lives.
+- When the router gives up. The model stops after three tries in all. The real router stops after three **in a row** that gave
+  no new token, so after a new token it goes on where the model has ended.
 
 In `rescue.map` the column `way` holds, for each try, the tokens that were written and have not arrived. 0 is a token
 that arrived half. `alive` names the tries whose engine still lives. `kill 2 1 half` kills the engine of try 2: one
 token on the way still arrives, and half of the next.
 
-A pass is about one answer of 3 tokens and 3 tries, not about several answers at once or a longer one.
+A pass is about one answer of 3 tokens and 3 tries, not about several answers at once or a longer one. **It does not show
+that an answer is ever completed:** a router that waits for ever would pass too.
 
 ## What a pass of the blocks does not mean
 

@@ -144,7 +144,7 @@ make help              # list the targets
 make mutants           # change the judging code one place at a time; a test must fail each time
 make reference         # check questions/48.json, answer 16 questions again, compare tokens and layer values
 make reference-write   # on purpose only: replace reference/tokens.json, values.json, sampled.json and tiny/ (not the weights)
-make specs             # check the model in specs/
+make specs             # check the two models in specs/
 ```
 
 To write only the two files of the tiny model in `reference/tiny/`, run `uv run --project reference --locked python
