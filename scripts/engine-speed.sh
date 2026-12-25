@@ -39,6 +39,12 @@ count_runs() {
       "Look at it. If it holds a whole run, give it the name before '.tmp'; if not, take it out of the folder." \
       "Its start stays in $starts."
   done
+  # An engine that is killed can leave an empty or half file. A whole run file ends with "}" and a newline.
+  for left in "$folder"/*; do
+    [[ ! -f $left ]] || tail -c 2 "$left" | cmp -s - <(echo '}') || stop "$left does not end with '}' and a new line:" \
+      "a run that was cut off. Look at it. If it holds no whole run, take it out of the folder." \
+      "Its start stays in $starts."
+  done
   runs=0
   [[ ! -d $folder ]] || runs=$(find "$folder" -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')
   # A gap would be filled by the next run, and so hide that one was taken away.

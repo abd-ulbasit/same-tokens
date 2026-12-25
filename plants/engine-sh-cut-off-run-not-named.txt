@@ -1,0 +1,6 @@
+# A run file that was cut off is said to be one.
+file: scripts/engine-speed.sh
+old: cmp -s - <(echo '}') || stop
+new: cmp -s - <(echo '}') || true ||
+run: scripts/engine-speed-test.sh folder
+says: FAIL    half a run file is named

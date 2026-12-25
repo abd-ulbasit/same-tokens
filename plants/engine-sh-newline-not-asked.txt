@@ -1,0 +1,6 @@
+# A run file without its last newline is not whole.
+file: scripts/engine-speed.sh
+old: tail -c 2 "$left" | cmp -s - <(echo '}')
+new: grep -q '}' <(tail -c 2 "$left")
+run: scripts/engine-speed-test.sh folder
+says: FAIL    a run file without its last newline is named

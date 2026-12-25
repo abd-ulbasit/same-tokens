@@ -111,6 +111,37 @@ is "a half-written file is named for what it is" \
   ends 2 "speed-004.json.tmp-123 was left by the engine while it saved a run"
 is "and nothing runs beside it" test "$(engines)" = 0
 
+# cut_off MEANING NAME: the call with that run file in the folder is refused, before anything runs.
+cut_off() {
+  : >"$CALLS"
+  run speed
+  is "$1" ends 2 "$2 does not end with '}' and a new line"
+  is "and nothing runs or is started then" test "$(engines) $(started)" = "0 3"
+}
+speed && run speed && : >"$repo/$f/speed-004.json"
+cut_off "an empty run file is named" speed-004.json
+speed && run speed && head -c 200 "$repo/$f/speed-003.json" >"$repo/$f/speed-004.json"
+cut_off "half a run file is named" speed-004.json
+# One byte short: the last line is whole but for its newline.
+speed && run speed && text=$(cat "$repo/$f/speed-002.json") && printf '%s' "$text" >"$repo/$f/speed-002.json"
+cut_off "a run file without its last newline is named" speed-002.json
+speed && run speed && printf '{"values":[\n' >"$repo/$f/speed-002.json"
+cut_off "a run file cut after a line is named" speed-002.json
+# The first run of a three has no run beside it that the judge would look at.
+speed && mkdir -p "$repo/$f" && : >"$repo/$f/speed-001.json" && run speed
+is "an empty first run file stops it too" ends 2 "speed-001.json does not end with"
+is "before any start" test ! -e "$repo/$f-starts.txt" -a "$(engines)" = 0
+# The runs that are kept for good must all pass the look.
+status=0
+(
+  stop() { echo "$*" && exit 2; }
+  # shellcheck source=/dev/null
+  . "$here/scripts/engine-speed.sh"
+  folder=$here/$f
+  count_runs && ((runs > 0))
+) >"$tmp/out" 2>&1 || status=$?
+is "every committed run file passes" test "$status" = 0
+
 fi
 if part cut; then
 speed && run speed && take 2 3 && : >"$CALLS" && run speed

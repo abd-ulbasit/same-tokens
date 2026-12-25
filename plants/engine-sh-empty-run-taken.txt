@@ -1,0 +1,6 @@
+# An empty file is a run that was cut off too.
+file: scripts/engine-speed.sh
+old: [[ ! -f $left ]] || tail
+new: [[ ! -s $left ]] || tail
+run: scripts/engine-speed-test.sh folder
+says: FAIL    an empty run file is named
