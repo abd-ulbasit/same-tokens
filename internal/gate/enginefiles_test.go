@@ -174,8 +174,11 @@ func TestEngineOnDisk(t *testing.T) {
 		put(t, filepath.Join(runner, name+".txt"), kept[name]+" ")
 		edited = append(edited, fmt.Sprintf("%s/%s.txt: not the table that %s.json gives", runner, name, name))
 	}
-	notes, err := Milestone5(results, "../../reference")
-	problemsAre(t, err, edited)
+	// The last fingerprint that is compared is another one, so that what is asked
+	// of the files themselves is seen to reach the answer, and not only the tables.
+	notes, err := Milestone5(results, otherReference(t))
+	outside := mac + "/safe.json: question 1: alone, the first 64 fingerprints are not those of the reference"
+	problemsAre(t, err, append([]string{outside}, edited...))
 	if len(notes) != 8 {
 		t.Errorf("notes: %q", notes)
 	}
@@ -193,6 +196,21 @@ func TestEngineOnDisk(t *testing.T) {
 	}
 	problemsAre(t, Tables(results), []string{runner + ": fast.json has no table fast.txt",
 		runner + "/price.txt: making the table again: open"})
+}
+
+// otherReference is a copy of the reference with another fingerprint for token 64
+// of question 1.
+func otherReference(t *testing.T) string {
+	t.Helper()
+	dir := shortReference(t, outsideTokens, outsideTokens)
+	text := readText(t, dir, "fingerprints.json")
+	run, err := report.ReadRun(strings.NewReader(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(t, filepath.Join(dir, "fingerprints.json"),
+		strings.Replace(text, run.Answers[0].Fingerprints[outsideTokens-1], strings.Repeat("0", 16), 1))
+	return dir
 }
 
 // emptyFolders are the two folders with every file, none of which says anything.

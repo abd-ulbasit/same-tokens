@@ -1,0 +1,6 @@
+# milestone-5 asks everything of the files and does not pass on what is wrong.
+file: internal/gate/engine.go
+old: decideEngine(folder.name, files, ref, p)...)
+new: decideEngine(folder.name, files, ref, &problems{})...)
+run: go test ./internal/gate -run '^TestEngineOnDisk$'
+says: --- FAIL: TestEngineOnDisk
