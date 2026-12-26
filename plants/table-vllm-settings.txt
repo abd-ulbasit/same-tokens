@@ -1,0 +1,6 @@
+# The settings in the head of vLLM's table are those of one server.
+file: internal/table/head.go
+old: oneValue(settings)+" (server's log)"
+new: oneValue(settings[:min(1, len(settings))])+" (server's log)"
+run: go test -run '^TestVLLMSettingsInTheHead$' ./internal/table
+says: --- FAIL: TestVLLMSettingsInTheHead

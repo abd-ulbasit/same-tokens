@@ -1,5 +1,5 @@
 # An earlier half that contradicts "alone" still shows what was kept.
-file: internal/judge/engine_kill.go
+file: internal/judge/kill.go
 old: why = differences(&Row{}, b.alone[before.Question-1:before.Question], []record.Answer{before.Rest})
 new: _ = Row{}
 run: go test ./internal/judge -run '^TestEngineKilledSecondHalfBefore$'

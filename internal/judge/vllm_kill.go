@@ -27,9 +27,9 @@ func logOfKill(b base, k record.Kill, question []int) *refusal {
 }
 
 // loggedBefore is where the log of the killed server stood after the last
-// request that the file says it answered: the second half of an earlier kill, or
-// nothing at all. It may stand nowhere else in the file. Whether that second
-// half counts is for its own row.
+// request that the file says it answered: the second half of an earlier kill,
+// which must count by itself, or nothing at all. It may stand nowhere else in
+// the file.
 func (b base) loggedBefore(k record.Kill) (record.Steps, *refusal) {
 	runs, first, second := stands(b.record, k.Start)
 	self := slices.IndexFunc(b.record.Kills, func(o record.Kill) bool { return o.Question == k.Question && o.Cut == k.Cut })
@@ -39,7 +39,13 @@ func (b base) loggedBefore(k record.Kill) (record.Steps, *refusal) {
 		}
 		if len(second) == 1 && second[0] < self {
 			e := b.record.Kills[second[0]]
-			if e.Before.Start == k.Start && e.After.Start == k.Start && e.After.Steps != nil {
+			if why := b.secondHalfRefused(e); why != nil {
+				return record.Steps{}, refuse(LogDiffers, "the earlier second half, of question %d at cut %d, does not count, so it cannot show what the killed server's log held: %s",
+					e.Question, e.Cut, why.words)
+			}
+			// Counting, it has one start mark before and after, and a log. The mark
+			// could still stand in its answer alone.
+			if e.Before.Start == k.Start {
 				return *e.After.Steps, nil
 			}
 		}

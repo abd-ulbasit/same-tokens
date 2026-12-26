@@ -125,3 +125,35 @@ func TestVLLMKilledServerElsewhere(t *testing.T) {
 		// Each of the two looks like a server that had answered nothing.
 	}, refused: one(killed, LogDiffers)}})
 }
+
+// A second half vouches for what the log of its server held only if it counts by
+// itself. In the tool's order the next kill goes with it, and no kill after that:
+// that one's earlier second half is its own.
+func TestVLLMEarlierHalfMustCount(t *testing.T) {
+	half := func(name string, at int, refused map[string]Code, spoil func(k *record.Kill)) ruleCase {
+		return ruleCase{name: name, spoil: func(r *record.Record) { spoil(&r.Kills[at]) }, refused: refused}
+	}
+	const before = 2 // question 3 at cut 2: the next kill is the first at cut 4
+	both := func(its Code) map[string]Code { return map[string]Code{"killed@2": its, killed: LogDiffers} }
+	cache := func(k *record.Kill) { k.After.Cached = 1 }
+	check(t, chained, []ruleCase{
+		half("a cache in it", before, both(Cached), cache),
+		half("a problem", before, both(Stopped), func(k *record.Kill) { k.Problem = "no answer" }),
+		half("less arrived than the cut", before, both(Missing), func(k *record.Kill) {
+			k.Received, k.Counts = k.Received[:1], k.Counts[:1]
+		}),
+		half("its answer is short", before, both(WrongLength), func(k *record.Kill) { k.Rest.Tokens = k.Rest.Tokens[1:] }),
+		// The kill after it is of the same cut, so no other row goes.
+		half("in the middle of a cut", 1, one("killed@2", Cached), cache),
+		half("the first of a cut", 3, one(killed, Cached), cache),
+		// As for our engine, what is wrong with its own first half is not asked.
+		half("a token lost in its first half", before, one("killed@2", LostToken), func(k *record.Kill) { k.Counts = k.Counts[1:] }),
+		{name: "only the answer of the second half has the mark", spoil: func(r *record.Record) {
+			other := *server(r, iAlone)
+			other.Start = "own"
+			r.Servers = append(r.Servers, other)
+			r.Kills[before].Rest.Start = "own"
+			r.Kills[before+1].Start, r.Kills[before+1].First.Before = "own", *r.Kills[before].After.Steps
+		}, refused: one(killed, LogDiffers)},
+	})
+}

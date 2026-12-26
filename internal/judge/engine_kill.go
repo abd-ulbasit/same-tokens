@@ -74,18 +74,7 @@ func nothingKept(b base, k record.Kill, question []int) *refusal {
 func (b base) nothingToFind(before record.Kill, question, received []int) *refusal {
 	// It speaks for the killed engine only if it counts in its own row: then that
 	// engine was new, did this work alone, and the file holds all of it.
-	// The other rules of a kill are about the engine of its first half, not this one.
-	why := stoppedKill(before)
-	if why == nil {
-		why = firstPartShort(before)
-	}
-	if why == nil {
-		why = b.secondHalf(before, b.alone[before.Question-1].Sent)
-	}
-	if why == nil {
-		why = differences(&Row{}, b.alone[before.Question-1:before.Question], []record.Answer{before.Rest})
-	}
-	if why != nil {
+	if why := b.secondHalfRefused(before); why != nil {
 		return refuse(Cached, "the earlier second half, of question %d at cut %d, does not count, so it cannot show what the killed engine had kept: %s",
 			before.Question, before.Cut, why.words)
 	}

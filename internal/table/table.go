@@ -33,6 +33,12 @@ const killNote = `Killed rows: the first half of a kill is checked less. A kille
 have the count inside each event, and that does not show other traffic.
 `
 
+// killNoteVLLM stands in its place under a table of vLLM, whose log shows what
+// its counters cannot.
+const killNoteVLLM = `Killed rows: a killed server gives no counters afterwards. For the first half of a kill we have its log alone,
+a line for each step.
+`
+
 // priceNote stands under every price, because a speed is only as good as the quiet it was measured in.
 const priceNote = `    The range is rounded outwards. Other work changes a speed: the load before each round is in the speed file.
 `
@@ -79,7 +85,11 @@ func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) err
 	out.WriteByte('\n')
 	killed := func(r judge.Row) bool { return r.Name == record.Killed && !isRefused(r.Code, r.Refused) }
 	if slices.ContainsFunc(rows, killed) {
-		out.WriteString(killNote)
+		if h.Speaks == "vllm" {
+			out.WriteString(killNoteVLLM)
+		} else {
+			out.WriteString(killNote)
+		}
 	}
 	if ours {
 		out.WriteString(engineNotes)

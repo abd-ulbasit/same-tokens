@@ -83,3 +83,34 @@ func TestThreeLinesUnderEveryTableOfVLLM(t *testing.T) {
 		}
 	}
 }
+
+// The head of vLLM's table says what the settings in its log say, word for word.
+func TestVLLMSettingsInTheHead(t *testing.T) {
+	for want, infos := range map[string][]string{
+		"Settings: dtype=torch.bfloat16 seed=0 (server's log)\n":       {"dtype=torch.bfloat16 seed=0", "dtype=torch.bfloat16 seed=0"},
+		"Settings: not one value: a=1 | a=2 (server's log)\n":          {"a=1", "a=2"},
+		"Settings: not one value: a=1 | not recorded (server's log)\n": {"a=1", ""},
+		"Settings: not recorded (server's log)\n":                      nil,
+	} {
+		h := record.Head{Speaks: "vllm"}
+		for _, info := range infos {
+			h.Servers = append(h.Servers, record.Server{Info: info})
+		}
+		if got := printed(t, h, nil, nil); !strings.Contains(got, want) || strings.Contains(got, "Largest step") {
+			t.Errorf("want %q in:\n%s", want, got)
+		}
+	}
+}
+
+// Under the killed rows of vLLM its own note stands, and llama.cpp's under none.
+func TestTheKillNoteOfVLLM(t *testing.T) {
+	rows := []judge.Row{{Name: record.Killed, Cut: 1, Asked: 3}}
+	const its = "we have its log alone, a line for each step"
+	for speaks, mine := range map[string]bool{"vllm": true, "": false, "engine": false} {
+		got := printed(t, record.Head{Speaks: speaks}, rows, nil)
+		flat := strings.ToLower(strings.ReplaceAll(got, "\n", " "))
+		if strings.Contains(flat, its) != mine || strings.Contains(got, killNote) == mine {
+			t.Errorf("%q:\n%s", speaks, got)
+		}
+	}
+}

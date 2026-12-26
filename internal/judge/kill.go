@@ -80,6 +80,24 @@ func (b base) secondHalf(k record.Kill, question []int) *refusal {
 	return firstRefusal(b.hold(rest, want, k.Cut), b.oneAtATime()...)
 }
 
+// secondHalfRefused says why the second half of a kill does not count by itself,
+// or nil. A later kill of the server that answered it rests on it, and what was
+// refused vouches for nothing. The other rules of a kill are about the server of
+// its first half, not this one.
+func (b base) secondHalfRefused(before record.Kill) *refusal {
+	why := stoppedKill(before)
+	if why == nil {
+		why = firstPartShort(before)
+	}
+	if why == nil {
+		why = b.secondHalf(before, b.alone[before.Question-1].Sent)
+	}
+	if why == nil {
+		why = differences(&Row{}, b.alone[before.Question-1:before.Question], []record.Answer{before.Rest})
+	}
+	return why
+}
+
 // stoppedBeforeAnyToken comes before the rules about the kill: a server that
 // never answered was not killed, and the problem says why.
 func stoppedBeforeAnyToken(k record.Kill) *refusal {
