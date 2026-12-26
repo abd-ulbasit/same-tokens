@@ -16,8 +16,8 @@ concurrency:
   group: check-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
-# At most 8 jobs of this workflow run at once: "code", one of "specs" and "kills", and 6 of
-# "slow". "before" and "check" run when nothing else does.
+# At most 8 jobs of this workflow run at once: one of "specs", "kills" and "code", which follow each
+# other, and 7 of "slow". "before" and "check" run when nothing else does.
 jobs:
   # On main only: did exactly this tree pass everything in its pull request? Then the long jobs
   # are not run again. On a pull request and by hand this job is skipped, and all of them run.
@@ -45,8 +45,9 @@ jobs:
           scripts/already-checked.sh "$GITHUB_SHA" | sed 's/^/checked=/' >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
 
+  # After kills, only for the number of jobs at once: it runs also when that one failed.
   code:
-    needs: before
+    needs: [before, kills]
     if: ${{ !cancelled() && needs.before.outputs.checked != 'yes' }}
     runs-on: ubuntu-latest
     # It took 7 minutes in run 51903045106, before it also tested plant.sh and the Go checks.
@@ -69,7 +70,7 @@ jobs:
       - run: scripts/plant-test.sh
       - run: scripts/check-go-test.sh
 
-  # Kills of processes with the tiny model. After specs, so that the two take one of the 8 places.
+  # Kills of processes with the tiny model. After specs, for the number of jobs at once too.
   kills:
     needs: [before, specs]
     if: ${{ !cancelled() && needs.before.outputs.checked != 'yes' }}
@@ -119,7 +120,7 @@ jobs:
     if: ${{ !cancelled() && needs.before.outputs.checked != 'yes' }}
     strategy:
       fail-fast: false
-      max-parallel: 6 # as above
+      max-parallel: 7 # as above
       matrix:
         include:
           - {name: "mutants internal/gate 1/4", run: "mutants PACKAGE=internal/gate PART=1/4"}

@@ -14,7 +14,8 @@
 #   - "code" also runs the tests of plant.sh and of the Go checks, which the parts in "slow" leave out.
 #   - The matrix of "slow" holds the plants in parts 1/N to N/N, and the mutation parts, which
 #     scripts/mutants.sh holds against its list. Each entry's name says what it runs.
-#   - No more than 8 jobs run at once: "code", "specs" or then "kills", and "slow" with its max-parallel.
+#   - No more than 8 jobs run at once: "specs", then "kills", then "code", and beside them "slow" with its
+#     max-parallel.
 # Why one sum and not the parts: there are too many places where one line makes a job green to name them all.
 # What would go wrong if it were wrong: a change could be merged without a check having passed.
 # The jobs "code" and "kills" both run this, so that it is still run when one of the two is switched off. It
@@ -25,7 +26,7 @@
 set -euo pipefail
 CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.."
 yml=.github/workflows/check.yml
-wanted=cc0c02efc4658aaac260602c4c2593d931859b0a451360081c80d5e59622011f
+wanted=155d4ae8c18e412d7287e9ea68a668d9a6ab899c4be2c0bbab854571760d0e28
 failed=0
 
 is() { # is MEANING command...
@@ -99,8 +100,10 @@ n=$(grep -c . <<<"$found" || :)
 wanted_parts=$(for ((k = 1; k <= n; k++)); do echo "$k/$n"; done | sort)
 is "the plants are run in the parts 1/N to N/N, once each" \
   eval '[ "$n" -gt 0 ] && [ "$found" = "$wanted_parts" ]'
+after() { sed -n "/^  $1:\$/,/^    steps:\$/s/^    needs: //p" "$yml"; }
+is "kills follows specs, and code follows kills" test "$(after kills) $(after code)" = "[before, specs] [before, kills]"
 most=$(sed -n 's/^ *max-parallel: \([0-9]*\).*/\1/p' "$yml")
-is "at most 8 jobs run at once: slow, and two beside it" eval '[ -n "$most" ] && [ "$((most + 2))" -le 8 ]'
+is "at most 8 jobs run at once: slow, and one beside it" eval '[ -n "$most" ] && [ "$((most + 1))" -le 8 ]'
 
 recipe() { sed -n "/^$1:/,/^\$/p" Makefile | grep "$(printf '^\t')" | tr -d '\t'; }
 is "make check runs the kills too" grep -q '^check: check-code check-plants check-kills ' Makefile

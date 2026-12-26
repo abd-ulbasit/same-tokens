@@ -3,4 +3,4 @@ file: .github/workflows/check.yml
 old: needs: [before, specs]
 new: needs: before
 run: scripts/check-yml-test.sh
-says: FAIL    check.yml is the text that was looked at
+says: FAIL    kills follows specs, and code follows kills
