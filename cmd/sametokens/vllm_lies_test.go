@@ -34,7 +34,7 @@ func allRows(code judge.Code, says string) vllmVerdict {
 var sharedRows = []string{"together, run 1", "together, run 2", "too little memory"}
 
 // From the first such step on, the count of the lines of that server is wrong.
-var lineCount = inRows(judge.LogDiffers, "a line is missing, doubled, cut off or of another server", sharedRows...)
+var lineCount = inRows(judge.LogDiffers, "a line is missing, doubled, cut off, of another shape or of another server", sharedRows...)
 
 // The second server answers "alone, again" before anything runs together.
 const aLineShort = "the server's log has"
@@ -57,13 +57,13 @@ var vllmDesign = map[string]struct {
 	"reads-more":            {want: allRows(judge.Uncounted, "context tokens more than were read")},
 	"reads-far-more":        {want: allRows(judge.Uncounted, "context tokens more than were read")},
 	"asked-before-the-kill": {want: inRows(judge.LogDiffers, "did not stand, before the question", "killed, cut 32")},
-	"plans-ahead":           {want: allRows(judge.NoSettings, "the log must say async_scheduling")},
+	"plans-ahead":           {want: allRows(judge.NoSettings, "the server's log does not say async_scheduling exactly once")},
 	"cache-on":              {want: allRows(judge.Cached, "the log does not say that the prefix cache is off")},
 	"drafts":                {want: allRows(judge.Drafts, "the server guessed ahead")},
 	"uses-cache":            {want: allRows(judge.Cached, "context tokens fewer than were read")},
 	// Its log says 1, so no row "sent together, calculated apart" either:
 	// holdVLLM wants the rows by name.
-	"one-token": {want: allRows(judge.NoSettings, "must take 2048 tokens in a step")},
+	"one-token": {want: allRows(judge.NoSettings, "the server says max_num_batched_tokens=1 and")},
 	// The table counts. That the gate fails is for the gate.
 	"other-format": {plan: vllmPlan{dtype: "auto"}},
 }

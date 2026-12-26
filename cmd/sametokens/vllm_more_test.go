@@ -37,7 +37,7 @@ func TestVLLMFileChangedByHand(t *testing.T) {
 	t.Parallel()
 	run := runVLLM(t, vllmPlan{lie: "none"})
 	holdVLLM(t, run.shown, run.record, vllmVerdict{})
-	const lines = "a line is missing, doubled, cut off or of another server"
+	const lines = "a line is missing, doubled, cut off, of another shape or of another server"
 	together := func(code judge.Code, says string) vllmVerdict { return inRows(code, says, "together, run 1") }
 	low := func(code judge.Code, says string) vllmVerdict { return inRows(code, says, "too little memory") }
 	killed := func(code judge.Code, says string) vllmVerdict { return inRows(code, says, "killed, cut 32") }
@@ -76,7 +76,7 @@ func TestVLLMFileChangedByHand(t *testing.T) {
 		"First.Before changed by 1": {killed(judge.LogDiffers, "did not stand, before the question"), func(_ *testing.T, r *record.Record) {
 			r.Kills[1].First.Before.Lines++
 		}},
-		"uses-cache in the first half of a kill": {killed(judge.Cached, "the killed server calculated"), func(_ *testing.T, r *record.Record) {
+		"uses-cache in the first half of a kill": {killed(judge.Cached, "the killed server's log has only"), func(_ *testing.T, r *record.Record) {
 			r.Kills[1].First.After.Context--
 		}},
 	} {
