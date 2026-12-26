@@ -138,7 +138,7 @@ expect pass "ok      gofmt, go vet" env GOFLAGS=-short "$scripts/check-go.sh" "$
 # mutants.sh in a copy of its own, with its list of packages filled in by hand.
 module mutants
 mkdir -p "$m/scripts" "$m/internal/tools/mutate"
-cp "$root"/internal/tools/mutate/{main,trial,mutations}.go "$m/internal/tools/mutate/"
+cp "$root"/internal/tools/mutate/{main,trial,mutations,parts}.go "$m/internal/tools/mutate/"
 mkdir -p "$m/.github/workflows"
 # with_jobs "PACKAGE K/N"...: a check.yml whose matrix names these parts.
 with_jobs() {

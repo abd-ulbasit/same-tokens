@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2016,SC2154 # plants keep their $NAMES for later; names come from plant-test.sh
+# shellcheck disable=SC2012,SC2016,SC2154 # plants keep their $NAMES for later; names come from plant-test.sh
 # The checks of PLANTS_PART. plant-test.sh reads this file after plant-test-atonce.sh,
 # and gives it the made-up module, "is", "run", "line", "plant", "anew" and "quick".
 # What would go wrong if it were wrong: GitHub runs the plants in parts, so a plant
@@ -39,7 +39,7 @@ for n in 1 2 3 4 5; do
   is "$n parts: plants with one command stay together" test "$(grep -l '^trio' "$tmp"/part-* | wc -l | tr -d ' ')" = 1
 done
 
-PLANTS_PART= run
+PLANTS_PART='' run
 is "an empty PLANTS_PART is all plants" test "$status $(grep -c '^ok ' "$tmp/out") $(grep -c '^part ' "$tmp/out")" = "0 28 0"
 for bad in 0/2 3/2 1/17 17/17 2 /2 1/ 01/2 ' 1/2' 1/2/3 a/b; do
   PLANTS_PART=$bad run

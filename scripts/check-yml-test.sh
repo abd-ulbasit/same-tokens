@@ -21,7 +21,7 @@
 # looks at no other workflow. It is there for slips, not for somebody who wants to get round it: a Makefile with
 # another SHELL, or with "-" before a command, is for the review to see.
 # Usage: check-yml-test.sh
-# shellcheck disable=SC2016,SC2329
+# shellcheck disable=SC2016,SC2034,SC2329 # names in quotes are read by eval
 set -euo pipefail
 CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.."
 yml=.github/workflows/check.yml
