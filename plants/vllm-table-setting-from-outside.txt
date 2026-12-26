@@ -1,0 +1,6 @@
+# A setting of the machine changes what the server does.
+file: scripts/vllm-table.sh
+old: | OMP_* |
+new: |
+run: scripts/vllm-table-test.sh tables
+says: FAIL    settings from outside reach neither

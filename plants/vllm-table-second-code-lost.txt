@@ -1,0 +1,6 @@
+# A refused second table ends with 0.
+file: Makefile
+old: exit $$((second > first ? second : first))
+new: exit $$first
+run: scripts/vllm-table-test.sh make
+says: FAIL    a refused second table is not passed over

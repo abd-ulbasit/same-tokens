@@ -1,0 +1,6 @@
+# After a refused first table the second is never made.
+file: Makefile
+old: [ $$first -le 1 ] || exit $$first; \
+new: [ $$first -le 0 ] || exit $$first; \
+run: scripts/vllm-table-test.sh make
+says: FAIL    the second is asked for when the first is refused

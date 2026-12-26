@@ -1,0 +1,6 @@
+# The short questions, which push nobody out.
+file: scripts/vllm-table.sh
+old: tail -n 8 |
+new: head -n 8 |
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    it asks the last eight questions of 48.json

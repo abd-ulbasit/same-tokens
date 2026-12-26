@@ -1,0 +1,8 @@
+# Old records pass for a run.
+file: scripts/vllm-table.sh
+old:
+|  [[ -s $records/$what.json ]] || stop
+new:
+|  true || stop
+run: scripts/vllm-table-test.sh broken
+says: FAIL    a tool that says 0 and writes no file has not run

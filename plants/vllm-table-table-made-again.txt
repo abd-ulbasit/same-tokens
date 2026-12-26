@@ -1,0 +1,9 @@
+# A table is made until somebody likes it.
+file: scripts/vllm-table.sh
+old:
+|    say "vllm-table: results/vllm/$what.json and .txt are there. A table that counts is not made again."
+|    exit 0
+|
+new:
+run: scripts/vllm-table-test.sh there
+says: FAIL    a table that is there is not made again

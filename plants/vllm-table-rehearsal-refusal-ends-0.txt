@@ -1,0 +1,8 @@
+# A refused row ends like all counting.
+file: scripts/vllm-table.sh
+old:
+|    ((status == 0)) || refused=1
+|
+new:
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    a refused row ends with 1

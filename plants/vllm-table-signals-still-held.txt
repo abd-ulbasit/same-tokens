@@ -1,0 +1,11 @@
+# A stop between two programs is only noted, and the run goes on.
+file: scripts/vllm-table.sh
+old:
+|locked=$lock
+|trap 'exit 2' INT TERM HUP
+|
+new:
+|locked=$lock
+|
+run: GUARD=20 scripts/vllm-table-test.sh signals
+says: FAIL    and starts no tool, and leaves no lock

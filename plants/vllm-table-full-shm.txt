@@ -1,0 +1,6 @@
+# A full RAM disk is found after an hour.
+file: scripts/vllm-table.sh
+old: ((free >= 1024)) ||
+new: true ||
+run: scripts/vllm-table-test.sh start
+says: FAIL    with a full /dev/shm it does not start

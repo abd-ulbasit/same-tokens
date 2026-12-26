@@ -1,0 +1,6 @@
+# A table without its file is made over.
+file: scripts/vllm-table.sh
+old: stop "results/vllm holds only one
+new: say "results/vllm holds only one
+run: scripts/vllm-table-test.sh there
+says: FAIL    half a table stops it

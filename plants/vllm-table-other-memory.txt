@@ -1,0 +1,6 @@
+# Too little memory gets other blocks than the design says.
+file: scripts/vllm-table.sh
+old: low_memory=29
+new: low_memory=30
+run: scripts/vllm-table-test.sh tables
+says: FAIL    the command is the design's
