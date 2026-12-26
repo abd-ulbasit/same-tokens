@@ -147,8 +147,8 @@ before_pods() {
   mkdir -p .cache || stop "making .cache failed"
   # A file made with set -C: only one process can make it (see together.sh, where this is from).
   if ! (set -C && : >.cache/engine.lock) 2>/dev/null; then
-    stop ".cache/engine.lock is there: a 'make kills', 'make together', 'make engine' or 'make engine-speed' \
-is running. If none is, remove it: rm -r .cache/engine.lock"
+    stop ".cache/engine.lock is there: a 'make kills', 'make together', 'make engine', 'make engine-speed', \
+'make engine-tables' or 'make engine-price' is running. If none is, remove it: rm -r .cache/engine.lock"
   fi
   locked=.cache/engine.lock
 
