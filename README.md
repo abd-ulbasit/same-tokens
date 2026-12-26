@@ -9,9 +9,11 @@ vLLM. The [engine](#the-engine) answers several questions at once, also over HTT
 [another one finishes the answer](#a-killed-answer-is-carried-on). What keeping every bit costs in speed is
 [measured too](#the-price-of-the-safe-path).
 
-**In short:** with a small model, llama.cpp changed up to 21 of 48 answers when others asked at the same time, with an 8-bit file
-([below](#what-the-tool-found)). Our engine, in 32-bit, changed none and no score either,
-[in the same five situations](#what-was-found).
+**In short:** with an 8-bit file of a small model, llama.cpp changed 20 to 27 of 48 answers when others asked at the same time,
+on [two types of processor](results/README.md). With a 16-bit file it changed none [in these tables](#what-the-tool-found), and
+1 of 48 now and then in early runs with other questions. Our engine calculates in 32-bit and changed none [either](#what-was-found): **the two were not compared in the same
+format, so this does not say that one server is better.** What our engine adds is that its safe path kept every score the same
+too, and that the comparison can see it when that is not so: its fast path, wrong on purpose, changed scores in all 48 answers.
 
 ## What the tool found
 
