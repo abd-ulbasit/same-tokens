@@ -137,7 +137,12 @@ func TestNoWordOfAnAnswerIsShownWhereverTheReplyIsCut(t *testing.T) {
 	const reply = `{"choices":[{"text":"He said, \"hello there\" and","token_ids":[424242,515151]}]}`
 	for cut := 1; cut <= len(reply); cut++ {
 		for _, body := range []string{reply[:cut], reply[strings.Index(reply, "He"):][:min(cut, 40)]} {
-			got := why(t, "the reply was cut off: EOF, after "+client.Short([]byte(body)))
+			// Without a file for each cut: that took half a minute.
+			stored := record.Clean("the reply was cut off: EOF, after " + client.Short([]byte(body)))
+			got := strings.Join(problems(record.Record{Kills: []record.Kill{{Problem: stored}}}), "\n")
+			if !strings.HasPrefix(got, "the reply was cut off: EOF, after (") {
+				t.Errorf("cut at %d: %q, want our own words and then a size", cut, got)
+			}
 			for _, word := range []string{"said", "hello", "there", "424", "515"} {
 				if strings.Contains(got, word) {
 					t.Errorf("cut at %d, of %q is shown: %q", cut, body, got)
@@ -172,6 +177,17 @@ func TestWhatIsNoRefusalIsNotShown(t *testing.T) {
 		`{"error":{"message":"say \"424242\""}}`,
 	} {
 		hiddenAs(t, piece)
+	}
+}
+
+// An answer can hold the word of a refusal. Two quoted texts in one error are one
+// piece here, and not one text: what they say together is not known.
+func TestAnAnswerIsNotTakenForARefusal(t *testing.T) {
+	first := client.Short([]byte(`the answer, cut after "error`))
+	second := client.Short([]byte("424242"))
+	got := problems(record.Record{Kills: []record.Kill{{Problem: record.Clean(first + " and then " + second)}}})
+	if len(got) != 1 || !regexp.MustCompile(`^\([0-9]+ bytes, not shown\)$`).MatchString(got[0]) {
+		t.Errorf("shown: %q", got)
 	}
 }
 

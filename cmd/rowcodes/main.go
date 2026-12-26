@@ -79,8 +79,8 @@ func hidden(piece string) string {
 		return fmt.Sprintf("(%d bytes, not shown)", len(piece))
 	}
 	said, err := strconv.Unquote(piece)
-	if err != nil {
-		said = piece[1 : len(piece)-1]
+	if err != nil { // two texts, or one that cleaning broke
+		return fmt.Sprintf("(%d bytes, not shown)", len(piece)-2)
 	}
 	refusal := strings.Contains(said, `"error"`)
 	for _, answer := range []string{`choices`, `token_ids`, `"text"`} {
