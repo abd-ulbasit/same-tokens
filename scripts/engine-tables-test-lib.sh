@@ -139,11 +139,13 @@ run() {
 }
 tools() { grep -c "^sametokens $1 " "$CALLS" || true; }
 unlocked() { test ! -e "$repo/.cache/engine.lock"; }
-# new FOLDER NAME...: both files of each name are those of this run.
+# new FOLDER NAME...: both files of each name are those of this run. A missing one is asked for first: bash 5 ends
+# the whole test at a $(<FILE) that is not there, before it has said what is wrong.
 new() {
   local folder=$1 name
   shift
   for name in "$@"; do
+    [[ -f $folder/$name.json && -f $folder/$name.txt ]] || return 1
     [[ $(<"$folder/$name.json") == "new json of $name" && $(<"$folder/$name.txt") == "new table of $name" ]] || return 1
   done
 }
