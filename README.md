@@ -237,7 +237,7 @@ is refused, and with 2 when it could not run.
 | Server | Command | What must be there first | How long |
 |---|---|---|---|
 | Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 80 on a GitHub machine |
-| Our engine, the price | `make engine-price` | the same, and a quiet machine | 34 minutes on a GitHub machine |
+| Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 34 on a GitHub machine |
 | llama.cpp | `make models`, then `make tables` and `make speed` | see below | about 25 and 6 minutes on an M1 Pro |
 | vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | about two hours for each of its two tables, worked out, not run yet TODO(result) |
 
@@ -390,13 +390,14 @@ number against another.
 | Where | What is compared | How much faster the other way is |
 |---|---|---|
 | Our engine, [AMD EPYC 7763](results/engine-runner/price.txt) | the fast path that is wrong on purpose, against the safe path, both with 8 at once | 1.37 times (1.36 to 1.39) |
-| Our engine, an M1 Pro | the same | TODO(result), or why it is missing |
+| Our engine, [Apple M1 Pro](results/engine-mac/price.txt) | the same | 1.16 times (1.15 to 1.19) |
 | llama.cpp, M1 Pro, [8-bit](results/mac/q8_0-one.txt) | up to 512 tokens a step, against one token a step, which cannot combine | 3.79 times (3.61 to 4.28) |
 | llama.cpp, M1 Pro, [16-bit](results/mac/f16-one.txt) | the same | 2.78 times (2.74 to 3.17) |
 | llama.cpp, Intel Xeon 6973P-C, [8-bit](results/runner/q8_0-one.txt) | the same | 4.15 times (3.85 to 4.28) |
 | llama.cpp, Intel Xeon Platinum 8573C, [16-bit](results/runner/f16-one.txt) | the same | 3.47 times (3.38 to 3.59) |
 
-For our engine: this is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on
+For our engine: each machine was measured once for this table, and the first measurement that counts is the result. The load before the
+first round was 1.92 on the M1 Pro and 1.36 on the EPYC. TODO(price2) This is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on
 purpose and not tuned. It does not say what the promise costs in a tuned engine. Reading the questions is in the time, and only
 written tokens are counted.
 
