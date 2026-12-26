@@ -12,10 +12,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // tool and fakeserver are the built commands, made once for all tests. Run with
@@ -24,8 +26,16 @@ import (
 var tool, fakeserver string
 
 func TestMain(m *testing.M) {
+	if program := os.Getenv(asFront); program != "" {
+		fmt.Fprintln(os.Stderr, serveFront(program, os.Args[1:]))
+		os.Exit(1)
+	}
 	if os.Getenv(asEngine) != "" {
 		fmt.Fprintln(os.Stderr, serveEngine(os.Args[1:]))
+		os.Exit(1)
+	}
+	if os.Getenv(asVLLM) != "" {
+		fmt.Fprintln(os.Stderr, "fakeserver:", serveVLLM(os.Args[1:])) // the start serversSaid prints
 		os.Exit(1)
 	}
 	folder, err := os.MkdirTemp("", "sametokens-test")
@@ -130,14 +140,18 @@ func (b bench) call(args ...string) result {
 	return result{cmd.ProcessState.ExitCode(), out.String(), errs.String()}
 }
 
-// noneLeft fails when a server that was started is still there.
+// noneLeft fails when a server that was started is still there. "behind" has
+// the engines that a front started (front_test.go).
 func (b bench) noneLeft() {
 	b.t.Helper()
-	text, err := os.ReadFile(b.path("pids"))
-	if errors.Is(err, os.ErrNotExist) {
-		return
+	text, _ := os.ReadFile(b.path("pids")) // none when nothing was started
+	behind, _ := os.ReadFile(b.path("behind"))
+	// An engine behind a front is not the tool's child: after the kill it can be
+	// there for a moment, until the system has taken it away.
+	for late := time.Now().Add(5 * time.Second); time.Now().Before(late) && alive(string(behind)); {
+		time.Sleep(10 * time.Millisecond)
 	}
-	for _, field := range strings.Fields(string(text)) {
+	for _, field := range strings.Fields(string(text) + string(behind)) {
 		pid, err := strconv.Atoi(field)
 		if err != nil || pid <= 1 {
 			b.t.Fatalf("not a process id: %q", field)
@@ -147,6 +161,14 @@ func (b bench) noneLeft() {
 			b.t.Errorf("server %d was left running", pid)
 		}
 	}
+}
+
+// alive says whether one of these processes is still there.
+func alive(pids string) bool {
+	return slices.ContainsFunc(strings.Fields(pids), func(field string) bool {
+		pid, err := strconv.Atoi(field)
+		return err == nil && pid > 1 && syscall.Kill(pid, 0) == nil
+	})
 }
 
 // files are the names in the bench, to see that nothing half made is left.

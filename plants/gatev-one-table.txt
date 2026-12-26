@@ -1,0 +1,6 @@
+# One table may stand without the other.
+file: internal/gate/vllm.go
+old: !found[name]
+new: false && !found[name]
+run: go test ./internal/gate -run '^TestVLLMFiles$'
+says: --- FAIL: TestVLLMFiles

@@ -1,0 +1,7 @@
+# The engines of "too little memory" and "together" get their questions as one batch: without it the
+# run depends on who is faster, so the test counts the batches.
+file: cmd/sametokens/tiny_test.go
+old: 3 | 4 | 5) %s=
+new: 3 | 4) %s=
+run: go test ./cmd/sametokens -run '^TestTinyEngine$/^safe$'
+says: --- FAIL: TestTinyEngine/safe

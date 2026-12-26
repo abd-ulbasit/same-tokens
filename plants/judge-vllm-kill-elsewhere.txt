@@ -1,0 +1,6 @@
+# A killed server may have answered a run.
+file: internal/judge/vllm_kill.go
+old: if len(runs) == 0 && len(first) == 1 {
+new: if len(runs) >= 0 && len(first) == 1 {
+run: go test -run '^TestVLLMKilledServerElsewhere$' ./internal/judge
+says: --- FAIL: TestVLLMKilledServerElsewhere

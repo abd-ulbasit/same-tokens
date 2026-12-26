@@ -1,0 +1,6 @@
+# llama.cpp's words about a killed server stand under vLLM's table.
+file: internal/table/table.go
+old: out.WriteString(killNoteVLLM)
+new: out.WriteString(killNote)
+run: go test -run '^TestTheKillNoteOfVLLM$' ./internal/table
+says: --- FAIL: TestTheKillNoteOfVLLM

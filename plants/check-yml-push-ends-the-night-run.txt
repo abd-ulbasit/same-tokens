@@ -1,0 +1,6 @@
+# A push to main ends the run at night, or the one of the push before it.
+file: .github/workflows/check.yml
+old: github.event.pull_request.number || github.run_id }}
+new: github.event.pull_request.number || github.ref }}
+run: scripts/check-yml-test.sh
+says: FAIL    no push ends a run on main

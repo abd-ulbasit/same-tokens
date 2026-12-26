@@ -1,0 +1,6 @@
+# A hidden read breaks a second sum too.
+file: internal/fake/vllm_lies.go
+old: s.reads, s.generating, s.generated = s.reads-1, s.generating+1, s.generated+1
+new: s.reads = s.reads - 1
+run: go test -count=1 -run '^TestVLLMLies$' ./internal/fake
+says: --- FAIL: TestVLLMLies

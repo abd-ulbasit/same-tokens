@@ -1,0 +1,6 @@
+# A mark that only an answer carries names what the log held.
+file: internal/judge/vllm_kill.go
+old: if e.Before.Start == k.Start {
+new: if e.Before.Start != "" {
+run: go test -run '^TestVLLMEarlierHalfMustCount$' ./internal/judge
+says: --- FAIL: TestVLLMEarlierHalfMustCount

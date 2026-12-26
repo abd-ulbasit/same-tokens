@@ -1,6 +1,6 @@
-# vllm has no rules yet, and its file is read.
+# A file of vllm is let in as our engine's, with every field of our engine.
 file: internal/record/closed.go
 old: if f.Speaks == "engine" {
 new: if f.Speaks == "engine" || f.Speaks == "vllm" {
-run: go test ./internal/record -run '^TestNewFieldsOfOtherServers$'
-says: --- FAIL: TestNewFieldsOfOtherServers
+run: go test ./internal/record -run '^TestVLLMsTableHoldsNoneOfOurEngines$'
+says: --- FAIL: TestVLLMsTableHoldsNoneOfOurEngines

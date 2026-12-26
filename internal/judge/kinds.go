@@ -19,12 +19,14 @@ type kind struct {
 	// exact are asked once nobody may have been pushed out: of every run but
 	// "too little memory".
 	exact    []rule
-	together []rule           // of "together", after exact
-	low      func(int) []rule // of "too little memory"; given the longest question
-	first    []killRule       // of the first half of a kill, after those of every kind
+	together []rule // of "together", after exact
+	// low are the rules of "too little memory", given the longest question. A
+	// kind with no way to tell the tokens lost has none, and cannot count there.
+	low   func(int) []rule
+	first []killRule // of the first half of a kill, after those of every kind
 }
 
-// kinds are llama.cpp, under the empty name, and our engine. The names are
+// kinds are llama.cpp, under the empty name, our engine and vLLM. The names are
 // those of record.Head.Speaks.
 var kinds = map[string]kind{
 	"": {
@@ -43,6 +45,18 @@ var kinds = map[string]kind{
 		together: []rule{twoPerStep},
 		low:      func(longest int) []rule { return []rule{notPushedOut, ownBlocksOnly, againTooFew(longest)} },
 		first:    []killRule{markOfKill, scoresOfKill, nothingKept},
+	},
+	"vllm": {
+		unsaid: []string{"CachedEach", "Lost", "Drafts", "LargestStep", "SharedMemory", "Streams"},
+		// For llama.cpp's "cached" and "drafts" stand cacheCounted here, and what
+		// the log says after noServer.
+		every: []rule{stopped, missing, wrongLength, restarted, belowZero, ownRun, unsaidEmpty, everyStepLogged, cacheCounted,
+			noServer, vllmSettings, noPrefixCache, noGuessing, otherTraffic, everyReadExplained, everyTokenPlaced},
+		exact:    []rule{everyContextTokenOnce},
+		together: []rule{twoPerStep},
+		// The one entry that names rules for the tokens lost, taken from the log.
+		low:   func(longest int) []rule { return []rule{notPushedOut, lostInLog(longest)} },
+		first: []killRule{logOfKill},
 	},
 }
 

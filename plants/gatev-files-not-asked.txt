@@ -1,0 +1,8 @@
+# The list of files is not looked at.
+file: internal/gate/vllmmade.go
+old:
+|	vllmFiles(r, p)
+|
+new:
+run: go test ./internal/gate -run '^TestVLLMCommandAndFiles$'
+says: --- FAIL: TestVLLMCommandAndFiles

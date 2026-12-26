@@ -13,9 +13,10 @@ import (
 // more than one, it says so: picking one would name a server that may not have
 // given the answers.
 func printHead(out *bytes.Buffer, h record.Head) {
-	var builds, steps []string
+	var builds, steps, settings []string
 	for _, s := range h.Servers {
 		builds = append(builds, s.Build)
+		settings = append(settings, s.Info)
 		step := ""
 		if s.LargestStep != 0 {
 			step = strconv.Itoa(s.LargestStep)
@@ -25,10 +26,14 @@ func printHead(out *bytes.Buffer, h record.Head) {
 	printValue(out, "Server build: ", strings.TrimPrefix(oneValue(builds), "build "))
 	printValue(out, "Command: ", oneValue([]string{strings.Join(h.Command, " ")}))
 	printValue(out, "Processor: ", oneValue([]string{h.Processor}))
-	if h.Speaks == "engine" {
+	switch h.Speaks {
+	case "engine":
 		printValue(out, "Path: ", pathLine(h.Servers))
 		out.WriteString(compared + "\n")
-	} else {
+	case "vllm":
+		// Word for word: with --dtype auto it is the log that says what was taken.
+		printValue(out, "Settings: ", oneValue(settings)+" (server's log)")
+	default:
 		printValue(out, "Largest step: ", inTokens(oneValue(steps))+" (server's log)")
 	}
 	out.WriteByte('\n')

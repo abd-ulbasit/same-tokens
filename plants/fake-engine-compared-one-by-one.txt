@@ -1,0 +1,6 @@
+# The fake gets the eight questions one after the other, and nothing is together.
+file: internal/fake/engine_real_test.go
+old: ours.together(t, two)
+new: ours.oneByOne(t, two)
+run: go test ./internal/fake -run '^TestEngineAgainstTheRealOne$'
+says: --- FAIL: TestEngineAgainstTheRealOne

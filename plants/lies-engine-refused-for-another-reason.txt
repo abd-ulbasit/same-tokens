@@ -1,0 +1,10 @@
+# A lie that refuses for another reason than its own must not pass: the words are asked.
+file: internal/fake/engine_lies.go
+old:
+|os.Exit(3)
+|				}
+new:
+|t.Fingerprint, _ = "", os.Exit
+|				}
+run: go test ./cmd/sametokens -run '^TestEveryEngineLie$/^dies-early$'
+says: --- FAIL: TestEveryEngineLie/dies-early

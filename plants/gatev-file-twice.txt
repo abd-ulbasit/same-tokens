@@ -1,0 +1,6 @@
+# A pinned file may be listed twice.
+file: internal/gate/vllmmade.go
+old: len(got) != 1:
+new: len(got) == 0:
+run: go test ./internal/gate -run '^TestVLLMCommandAndFiles$'
+says: --- FAIL: TestVLLMCommandAndFiles

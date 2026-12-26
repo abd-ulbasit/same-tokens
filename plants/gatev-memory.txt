@@ -1,0 +1,6 @@
+# The memory of a server is not asked.
+file: internal/gate/vllmmade.go
+old: s.Memory != want
+new: false && s.Memory != want
+run: go test ./internal/gate -run '^TestVLLMSettings$'
+says: --- FAIL: TestVLLMSettings

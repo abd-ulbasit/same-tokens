@@ -99,11 +99,12 @@ func grow(x *record.Run, before, more int64) {
 	x.After.Counted.Asked += before + more
 }
 
-// The judge's kinds are llama.cpp and our engine, and it asks of the engine's
-// file the very list that the tool writes. A kind added later needs its column
-// above, and its own tests.
+// The judge's kinds are llama.cpp, our engine and vLLM, and it asks of the
+// engine's file the very list that the tool writes. vLLM's rules have tests of
+// their own, in vllm_test.go. A kind added later needs its column above, or
+// tests of its own.
 func TestKinds(t *testing.T) {
-	if got := slices.Sorted(maps.Keys(kinds)); !slices.Equal(got, []string{"", own.Kind.Name}) {
+	if got := slices.Sorted(maps.Keys(kinds)); !slices.Equal(got, []string{"", own.Kind.Name, "vllm"}) {
 		t.Errorf("kinds %q", got)
 	}
 	if got := kinds[own.Kind.Name].unsaid; !slices.Equal(got, own.Kind.Unsaid) {

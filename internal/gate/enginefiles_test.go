@@ -287,7 +287,7 @@ func TestEngineLinkedFolder(t *testing.T) {
 	problemsAre(t, err, []string{mac + ": not a folder", results + "/engine-runner/safe.json: reading",
 		results + "/engine-runner/fast.json: reading", results + "/engine-runner/price.json: reading"})
 	problemsAre(t, Tables(mac), []string{mac + ": not a folder"})
-	problemsAre(t, Tables(results), []string{mac + ": unknown, want the folders mac, runner, larger, engine-mac and engine-runner",
+	problemsAre(t, Tables(results), []string{mac + ": unknown, want the folders mac, runner, larger, engine-mac, engine-runner and vllm",
 		results + "/engine-runner/safe.json: reading", results + "/engine-runner/fast.json: reading",
 		results + "/engine-runner/price.json: reading"})
 }

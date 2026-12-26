@@ -1,0 +1,6 @@
+# "gate tables results" passes over the folder vllm.
+file: internal/gate/tables.go
+old: vllmTablesOf(path, p)
+new: _ = path
+run: go test ./internal/gate -run '^TestVLLMOnDisk$'
+says: --- FAIL: TestVLLMOnDisk

@@ -1,0 +1,6 @@
+# Another run may be on the llama.cpp server with little memory.
+file: internal/gate/design.go
+old: lowServer(r.path, r.record, p)
+new: lowServer(r.path, r.record, &problems{})
+run: go test ./internal/gate -run '^TestLittleServer$'
+says: --- FAIL: TestLittleServer

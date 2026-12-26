@@ -1,0 +1,6 @@
+# A second half that came after the kill vouches for the log.
+file: internal/judge/vllm_kill.go
+old: second[0] < self
+new: second[0] != self
+run: go test -run '^TestVLLMKilledServerElsewhere$' ./internal/judge
+says: --- FAIL: TestVLLMKilledServerElsewhere

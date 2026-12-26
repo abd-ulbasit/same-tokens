@@ -1,0 +1,8 @@
+# A table of vLLM does not say what its number of tokens lost rests on.
+file: internal/table/table.go
+old:
+|How many tokens a push-out lost comes from this server's log alone: no counter checks that number.
+|
+new:
+run: go test -count=1 -run '^TestEveryVLLMLie$/^none$' ./cmd/sametokens
+says: --- FAIL: TestEveryVLLMLie/none

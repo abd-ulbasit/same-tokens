@@ -1,0 +1,6 @@
+# A count of lost tokens that the client wrote is passed over.
+file: internal/judge/vllm.go
+old: said := a.Lost != 0 || b.Lost != 0 ||
+new: said := b.Lost != 0 ||
+run: go test -run '^TestVLLMEveryRun$' ./internal/judge
+says: --- FAIL: TestVLLMEveryRun

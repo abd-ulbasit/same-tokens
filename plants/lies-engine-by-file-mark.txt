@@ -1,0 +1,6 @@
+# A mark changed in a file by hand must refuse the row.
+file: internal/judge/engine.go
+old: if a.Start != s.run.Before.Start {
+new: if a.Start == "" {
+run: go test ./cmd/sametokens -run '^TestEngineFileChangedByHand$'
+says: --- FAIL: TestEngineFileChangedByHand

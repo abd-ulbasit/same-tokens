@@ -1,0 +1,6 @@
+# More context tokens than were read pass when nobody is pushed out.
+file: internal/judge/vllm.go
+old: 	case extra > 0:
+new: 	case extra > 1<<40:
+run: go test -count=1 -run '^TestVLLMFileChangedByHand$/^reads-more$' ./cmd/sametokens
+says: --- FAIL: TestVLLMFileChangedByHand/reads-more

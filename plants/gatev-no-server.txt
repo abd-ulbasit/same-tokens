@@ -1,0 +1,6 @@
+# A file that lists no server passes.
+file: internal/gate/vllmmade.go
+old: len(r.head.Servers) == 0
+new: false
+run: go test ./internal/gate -run '^TestVLLMMachine$'
+says: --- FAIL: TestVLLMMachine

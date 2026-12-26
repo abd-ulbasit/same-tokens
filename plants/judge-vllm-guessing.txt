@@ -1,0 +1,6 @@
+# A server that guessed ahead counts.
+file: internal/judge/vllm.go
+old: value != "None" {
+new: value == "never" {
+run: go test -run '^TestVLLMSettings$' ./internal/judge
+says: --- FAIL: TestVLLMSettings

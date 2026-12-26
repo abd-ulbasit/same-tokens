@@ -1,0 +1,6 @@
+# The refusal does not say why the earlier second half does not count.
+file: internal/judge/vllm_kill.go
+old: e.Question, e.Cut, why.words)
+new: e.Question, e.Cut, "")
+run: go test -run '^TestVLLMWordsOfAnEarlierHalf$' ./internal/judge
+says: --- FAIL: TestVLLMWordsOfAnEarlierHalf

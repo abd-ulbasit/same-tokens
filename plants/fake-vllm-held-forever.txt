@@ -1,0 +1,8 @@
+# A batch of the held fake of vLLM with a request missing is waited for without end.
+file: internal/fake/vllm_hold.go
+old:
+|short := there < requests && time.Now().After(deadline)
+new:
+|short := there < requests && within == 0 && time.Now().After(deadline)
+run: go test -count=1 -run '^TestVLLMHeldEndsWhenABatchStaysShort$' ./internal/fake
+says: --- FAIL: TestVLLMHeldEndsWhenABatchStaysShort

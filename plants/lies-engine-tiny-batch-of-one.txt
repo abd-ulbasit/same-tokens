@@ -1,0 +1,6 @@
+# The front holds one question only: nothing is a batch.
+file: cmd/sametokens/front_test.go
+old: const batch = 8
+new: const batch = 1
+run: go test ./cmd/sametokens -run '^TestTinyEngine$'
+says: --- FAIL: TestTinyEngine

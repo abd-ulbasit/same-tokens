@@ -1,0 +1,6 @@
+# Another block size is taken and not used.
+file: cmd/fakeserver/vllm.go
+old:  || v.blockSize != 32 {
+new:  || v.blockSize == 0 {
+run: go test -count=1 -run '^TestVLLMListAndFlags$' ./cmd/fakeserver
+says: --- FAIL: TestVLLMListAndFlags

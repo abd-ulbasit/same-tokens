@@ -1,0 +1,8 @@
+# The questions and the length are not asked.
+file: internal/gate/vllmmade.go
+old:
+|	askedQuestions(r.path, h, firstAsked(r), llamaAsks, p)
+|
+new:
+run: go test ./internal/gate -run '^TestVLLMSettings$'
+says: --- FAIL: TestVLLMSettings

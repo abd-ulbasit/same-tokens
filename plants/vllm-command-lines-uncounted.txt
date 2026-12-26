@@ -1,0 +1,6 @@
+# The number of lines of the log is not held against the steps.
+file: internal/judge/vllm.go
+old: c.Steps.Lines != c.Calls ||
+new: c.Steps.Lines < 0 ||
+run: go test -count=1 -run '^TestEveryVLLMLie$/^log-has-a-line-twice$' ./cmd/sametokens
+says: --- FAIL: TestEveryVLLMLie/log-has-a-line-twice

@@ -1,0 +1,6 @@
+# The token a request calculates when read again is counted as lost.
+file: internal/judge/vllm.go
+old: lost := extra - pushed
+new: lost := extra
+run: go test -run '^TestVLLMLowMemory$' ./internal/judge
+says: --- FAIL: TestVLLMLowMemory

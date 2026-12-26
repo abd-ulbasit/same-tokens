@@ -1,0 +1,6 @@
+# Tokens that were not calculated are called a push-out too early.
+file: internal/judge/vllm.go
+old: if extra < 0 {
+new: if extra < -100 {
+run: go test -run '^TestVLLMContextTokensFewerThanRead$' ./internal/judge
+says: --- FAIL: TestVLLMContextTokensFewerThanRead

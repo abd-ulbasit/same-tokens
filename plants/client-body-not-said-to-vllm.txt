@@ -1,0 +1,6 @@
+# The tool does not say that a question is JSON: the whole table of vLLM is refused, as it was with the real one.
+file: internal/client/send.go
+old: if len(body) > 0 {
+new: if len(body) < 0 {
+run: go test -count=1 -run '^TestVLLMRefusesAsTheRealOne$' ./internal/fake
+says: --- FAIL: TestVLLMRefusesAsTheRealOne

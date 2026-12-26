@@ -1,0 +1,6 @@
+# One context token too many passes where nobody was pushed out.
+file: internal/judge/vllm.go
+old: case extra > 0:
+new: case extra > 1:
+run: go test -run '^TestVLLMExact$' ./internal/judge
+says: --- FAIL: TestVLLMExact

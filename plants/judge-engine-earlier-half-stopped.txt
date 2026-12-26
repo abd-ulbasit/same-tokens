@@ -1,5 +1,5 @@
 # A kill with a problem still shows what the killed engine had kept.
-file: internal/judge/engine_kill.go
+file: internal/judge/kill.go
 old:
 |why := stoppedKill(before)
 |	if why == nil {

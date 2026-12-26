@@ -1,0 +1,10 @@
+# The three lines do not stand under a table of vLLM.
+file: internal/table/table.go
+old:
+|if h.Speaks == "vllm" {
+|		out.WriteString(vllmNotes)
+new:
+|if h.Speaks == "none" {
+|		out.WriteString(vllmNotes)
+run: go test -run '^TestThreeLinesUnderEveryTableOfVLLM$' ./internal/table
+says: --- FAIL: TestThreeLinesUnderEveryTableOfVLLM

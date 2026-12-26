@@ -50,6 +50,7 @@ func TestExitCodes(t *testing.T) {
 		{[]string{"tables", mac}, 1, "is empty"},
 		{[]string{"milestone-5", mac}, 1, "reading the reference in reference"},
 		{[]string{"tables", mac}, 1, "gate tables " + mac + ": FAILED"},
+		{[]string{"vllm", mac}, 1, "float32.json is missing"},
 	} {
 		var out, errs strings.Builder
 		if code := run(c.args, &out, &errs); code != c.code || !strings.Contains(errs.String(), c.said) || out.Len() != 0 {

@@ -8,6 +8,9 @@
 // calls, share a memory and are pushed out of it, and the counters are counted
 // where those things happen, never worked out from a formula.
 //
+// A third fake speaks like vLLM, in the files vllm*.go: its replies, its
+// counters and the log with a line for each step.
+//
 // It can be told to lie (lies.go), each lie changing one habit (habits.go) of
 // the honest server (turn.go, server.go), which can be read without them.
 //

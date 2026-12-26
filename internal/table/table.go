@@ -33,6 +33,12 @@ const killNote = `Killed rows: the first half of a kill is checked less. A kille
 have the count inside each event, and that does not show other traffic.
 `
 
+// killNoteVLLM stands in its place under a table of vLLM, whose log shows what
+// its counters cannot.
+const killNoteVLLM = `Killed rows: a killed server gives no counters afterwards. For the first half of a kill we have its log alone,
+a line for each step.
+`
+
 // priceNote stands under every price, because a speed is only as good as the quiet it was measured in.
 const priceNote = `    The range is rounded outwards. Other work changes a speed: the load before each round is in the speed file.
 `
@@ -40,6 +46,13 @@ const priceNote = `    The range is rounded outwards. Other work changes a speed
 const notes = `changed at: the earliest and the latest position at which an answer first differs.
 requests per step: a lower bound.
 This table is about what happened in these situations, for this model, on this type of processor.
+`
+
+// vllmNotes say what a table of vLLM does not show, and which of its numbers
+// rests on a log.
+const vllmNotes = `Only tokens are compared: scores can differ where tokens do not.
+"Sent together, calculated apart" is not here: with one token a step this server takes one request at a time.
+How many tokens a push-out lost comes from this server's log alone: no counter checks that number.
 `
 
 // Print writes the table to w. A price is taken only for a table made with a
@@ -72,12 +85,19 @@ func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) err
 	out.WriteByte('\n')
 	killed := func(r judge.Row) bool { return r.Name == record.Killed && !isRefused(r.Code, r.Refused) }
 	if slices.ContainsFunc(rows, killed) {
-		out.WriteString(killNote)
+		if h.Speaks == "vllm" {
+			out.WriteString(killNoteVLLM)
+		} else {
+			out.WriteString(killNote)
+		}
 	}
 	if ours {
 		out.WriteString(engineNotes)
 	} else {
 		out.WriteString(notes)
+	}
+	if h.Speaks == "vllm" {
+		out.WriteString(vllmNotes)
 	}
 	if _, err := out.WriteTo(w); err != nil {
 		return fmt.Errorf("printing the table: %w", err)

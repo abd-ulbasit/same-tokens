@@ -1,0 +1,6 @@
+# A line of a step has another word than the real one.
+file: internal/fake/vllm_log.go
+old: CPU KV cache usage
+new: GPU KV cache usage
+run: go test -count=1 -run '^TestVLLMLogHasTheRealForm$' ./internal/fake
+says: --- FAIL: TestVLLMLogHasTheRealForm

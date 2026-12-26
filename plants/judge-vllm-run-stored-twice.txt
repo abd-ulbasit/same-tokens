@@ -1,0 +1,6 @@
+# One run of vLLM stored twice counts as two.
+file: internal/judge/kinds.go
+old: belowZero, ownRun, unsaidEmpty
+new: belowZero, unsaidEmpty
+run: go test -run '^TestVLLMTwoRunsThatOverlap$' ./internal/judge
+says: --- FAIL: TestVLLMTwoRunsThatOverlap

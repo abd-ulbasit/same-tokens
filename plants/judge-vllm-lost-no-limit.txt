@@ -1,0 +1,6 @@
+# More tokens lost than the requests had passes.
+file: internal/judge/vllm.go
+old: longest+s.length) {
+new: longest+2*s.length) {
+run: go test -run '^TestVLLMLowMemory$' ./internal/judge
+says: --- FAIL: TestVLLMLowMemory

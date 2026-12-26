@@ -1,0 +1,6 @@
+# A second read without a push-out, or a push-out without it, passes.
+file: internal/judge/vllm.go
+old: 	if reads-int64(len(s.want)) != pushed {
+new: 	if reads < 0 && pushed != reads {
+run: go test -count=1 -run '^TestEveryVLLMLie$/^hides-a-read$' ./cmd/sametokens
+says: --- FAIL: TestEveryVLLMLie/hides-a-read

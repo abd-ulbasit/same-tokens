@@ -1,0 +1,6 @@
+# Other traffic hides a prefix cache and drafts, not the other settings.
+file: internal/judge/kinds.go
+old: vllmSettings, noPrefixCache, noGuessing, otherTraffic,
+new: vllmSettings, otherTraffic, noPrefixCache, noGuessing,
+run: go test -run '^TestVLLMSettings$' ./internal/judge
+says: --- FAIL: TestVLLMSettings

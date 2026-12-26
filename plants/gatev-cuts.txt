@@ -1,0 +1,6 @@
+# The cuts are not asked.
+file: internal/gate/vllmmade.go
+old: !slices.Equal(r.record.Cuts, vllmCuts)
+new: false && !slices.Equal(r.record.Cuts, vllmCuts)
+run: go test ./internal/gate -run '^TestVLLMSettings$'
+says: --- FAIL: TestVLLMSettings

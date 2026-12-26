@@ -1,0 +1,6 @@
+# The table of a fast path under the safe name must show how many scores changed.
+file: internal/table/engine.go
+old: row.OtherScores, row.Asked)
+new: 0, row.Asked)
+run: go test ./cmd/sametokens -run '^TestEngineThatSaysSafe$'
+says: --- FAIL: TestEngineThatSaysSafe

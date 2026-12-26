@@ -1,0 +1,6 @@
+# The usage is a share of all blocks, the one kept back too.
+file: internal/fake/vllm_line.go
+old: float64(l.used) / float64(l.usable)
+new: float64(l.used) / float64(l.usable+1)
+run: go test -count=1 -run '^TestVLLMGivesTheRealLogOfPushOuts$' ./internal/fake
+says: --- FAIL: TestVLLMGivesTheRealLogOfPushOuts

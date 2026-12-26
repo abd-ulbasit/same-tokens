@@ -1,0 +1,6 @@
+# A log that says the prefix cache is on is not asked.
+file: internal/judge/vllm.go
+old: value != "False" {
+new: value == "never" {
+run: go test -run '^TestVLLMSettings$' ./internal/judge
+says: --- FAIL: TestVLLMSettings

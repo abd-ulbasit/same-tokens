@@ -1,0 +1,6 @@
+# A million is written with a point, not with an exponent.
+file: internal/fake/vllm_metrics.go
+old: if v >= 1e6 {
+new: if v >= 1e16 {
+run: go test -count=1 -run '^TestVLLMWritesNumbersAsTheRealPage$' ./internal/fake
+says: --- FAIL: TestVLLMWritesNumbersAsTheRealPage

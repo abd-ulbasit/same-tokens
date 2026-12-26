@@ -1,0 +1,6 @@
+# "gate tables" of the folder itself checks nothing.
+file: internal/gate/tables.go
+old: vllmTablesOf(dir, &p)
+new: _ = dir
+run: go test ./internal/gate -run '^TestVLLMOnDisk$'
+says: --- FAIL: TestVLLMOnDisk

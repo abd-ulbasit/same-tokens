@@ -2,13 +2,15 @@ package record
 
 import "cmp"
 
-// The new fields belong to our engine: the judge has rules for them in its table
-// and its price, and nowhere else. Judged by the rules for llama.cpp, a
-// fingerprint or a count of rows would be passed over, and the file could pass
-// where it must not. So every other file that has one is neither written nor
-// read: a file of llama.cpp, a speed file, a file of vllm until it has rules,
-// and one of a server nobody knows. A price is kept to our engine by price.go.
-// Those of vLLM alone, see ofVLLM, have no rules in any file yet.
+// The new fields belong to our engine or to vLLM: the judge has rules for them in
+// the table of the one or the other, and our engine's price, and nowhere else.
+// Judged by the rules for llama.cpp, a fingerprint, a count of rows or a sum of a
+// log would be passed over, and the file could pass where it must not. So every
+// other file that has one is neither written nor read. A table of our engine may
+// have none of vLLM's, see ofVLLM. A table of vLLM may name its kind and what it
+// does not say, hold those of vLLM, and no other. A speed file and a file of
+// llama.cpp or of a server nobody knows may have none. A price is kept to our
+// engine by price.go.
 
 // newField names a field of file that it may not have and is not empty, or gives
 // "". Writing hands over the file itself, reading a pointer to it.
@@ -28,14 +30,12 @@ func newField(file any) string {
 			// for each.
 			return ofVLLM(f.Head, f.Runs, f.Kills)
 		}
-		name := inHead(f.Head)
-		for i := 0; name == "" && i < len(f.Runs); i++ {
-			name = inRun(f.Runs[i])
+		if f.Speaks == "vllm" {
+			// f is a copy: what such a table may say in its head is taken off.
+			f.Speaks, f.Unsaid = "", nil
+			return inTable(f)
 		}
-		for i := 0; name == "" && i < len(f.Kills); i++ {
-			name = inKill(f.Kills[i])
-		}
-		return cmp.Or(name, ofVLLM(f.Head, f.Runs, f.Kills))
+		return cmp.Or(inTable(f), ofVLLM(f.Head, f.Runs, f.Kills))
 	case Speed:
 		name := inHead(f.Head)
 		for i := 0; name == "" && i < len(f.Rounds); i++ {
@@ -48,6 +48,18 @@ func newField(file any) string {
 		return cmp.Or(name, ofVLLM(f.Head, runs, nil))
 	}
 	return ""
+}
+
+// inTable names a field in a table that only one of our engine may have.
+func inTable(r Record) string {
+	name := inHead(r.Head)
+	for i := 0; name == "" && i < len(r.Runs); i++ {
+		name = inRun(r.Runs[i])
+	}
+	for i := 0; name == "" && i < len(r.Kills); i++ {
+		name = inKill(r.Kills[i])
+	}
+	return name
 }
 
 // inPrice looks for the fields of vLLM alone. A price is of our engine, whose
@@ -64,7 +76,9 @@ func inPrice(p Price) string {
 func whoMayHave(name string) string {
 	switch name {
 	case "Features", "Steps", "First": // those of ofVLLM
-		return "a field of vLLM alone, which no file may have yet"
+		return "a field that only a table of vLLM may have"
+	case "Speaks", "Unsaid":
+		return "a field that only a table of vLLM, or a table or a price of our engine, may have"
 	}
 	return "a field that only a table or a price of our engine may have"
 }

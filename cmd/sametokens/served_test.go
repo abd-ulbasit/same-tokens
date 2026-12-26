@@ -7,6 +7,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -21,6 +22,10 @@ import (
 // asEngine is the variable of the environment that makes the test binary serve.
 const asEngine = "SAMETOKENS_TEST_ENGINE"
 
+// heldWork is how many tokens the fake calculates for an answer that will be
+// killed. It takes 2 ms or more for each.
+const heldWork = 900
+
 // engineScript writes engine.sh: it notes its process, runs first, and serves.
 func (b bench) engineScript(first string) {
 	b.t.Helper()
@@ -32,6 +37,7 @@ func serveEngine(args []string) error {
 	var o fake.EngineOptions
 	flags := flag.NewFlagSet(asEngine, flag.ContinueOnError)
 	flags.StringVar(&o.State, "state", "", "")
+	flags.StringVar(&o.Lie, "lie", "", "")
 	flags.IntVar(&o.Together, "together", 8, "")
 	flags.IntVar(&o.Blocks, "blocks", 0, "")
 	flags.BoolVar(&o.BreakRule1, "break-rule-1", false, "")
@@ -46,30 +52,50 @@ func serveEngine(args []string) error {
 	if err != nil {
 		return err
 	}
-	// The fake's starts are counted in its state folder; this counts its own.
-	starts, err := os.OpenFile(o.State+"/served", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	starts, err := startNumber(o.State)
 	if err != nil {
 		return err
 	}
-	defer starts.Close()
-	if _, err := starts.WriteString("."); err != nil {
-		return err
-	}
-	info, err := starts.Stat()
-	if err != nil {
-		return err
-	}
-	holds := *holdAfter >= 0 && info.Size() > int64(*holdAfter)
+	holds := *holdAfter >= 0 && starts > int64(*holdAfter)
 	held := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		// Only a first half asks for the whole length on these engines.
 		if q, err := wire.ReadQuestion(bytes.NewReader(body)); err == nil && holds && q.Length == *holdLength {
 			w = &allButLast{ResponseWriter: w, left: q.Length, gone: r.Context().Done()}
+			// Holding back the last line is not enough: the fake would finish
+			// calculating the answer some 50 ms after the cut and drop its mark
+			// "answering", and a kill that came later would not count as one. So
+			// it is asked for so much that it is still at work then, for more
+			// than a second.
+			q.Length = heldWork
+			longer, err := json.Marshal(q)
+			if err != nil {
+				panic(fmt.Sprintf("writing a question: %v", err))
+			}
+			r.Body = io.NopCloser(bytes.NewReader(longer))
 		}
 		engine.ServeHTTP(w, r)
 	})
 	return http.ListenAndServe(fmt.Sprintf("127.0.0.1:%d", *port), held)
+}
+
+// startNumber counts the starts of a server in this folder, this one included. A
+// fake counts its own in the same folder, apart from this.
+func startNumber(state string) (int64, error) {
+	starts, err := os.OpenFile(state+"/served", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return 0, err
+	}
+	defer starts.Close()
+	if _, err := starts.WriteString("."); err != nil {
+		return 0, err
+	}
+	info, err := starts.Stat()
+	if err != nil {
+		return 0, err
+	}
+	return info.Size(), nil
 }
 
 // allButLast sends every line of an answer but the last, and then waits for the

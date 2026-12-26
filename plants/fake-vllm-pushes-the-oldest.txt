@@ -1,0 +1,10 @@
+# The request that joined first is pushed out.
+file: internal/fake/vllm_line.go
+old:
+|last := l.running[len(l.running)-1]
+|			l.running = l.running[:len(l.running)-1]
+new:
+|last := l.running[0]
+|			l.running = l.running[1:]
+run: go test -count=1 -run '^TestVLLMPushesOutTheYoungest$' ./internal/fake
+says: --- FAIL: TestVLLMPushesOutTheYoungest

@@ -1,0 +1,9 @@
+# The engine behind the front gets a group of its own, so the kill of the front
+# does not reach it.
+file: cmd/sametokens/front_test.go
+old: engine := exec.Command(program, args...)
+new:
+|engine := exec.Command(program, args...)
+|	engine.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+run: go test ./cmd/sametokens -run '^TestTinyEngine$'
+says: was left running

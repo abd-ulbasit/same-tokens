@@ -55,8 +55,11 @@ func closedSeeds(f *testing.F) {
 // server has that key too.
 var newKey = regexp.MustCompile(`"(?i:Speaks|Unsaid|Broken|Counted|Scores|Marked|Features|Steps|First)":`)
 
+// ourKey is a new field that a table of vLLM may not have.
+var ourKey = regexp.MustCompile(`"(?i:Broken|Counted|Scores|Marked)":`)
+
 // Whatever Read accepts, Write gives back byte for byte, and only a table of our
-// engine has a new field.
+// engine or of vLLM has a new field, each none of the other's.
 func FuzzRead(f *testing.F) {
 	seeds(f, written(f, fullRecord()), written(f, Record{Head: Head{Format: 1}}))
 	closedSeeds(f)
@@ -68,8 +71,16 @@ func FuzzRead(f *testing.F) {
 		if again := written(t, r); !bytes.Equal(again, data) {
 			t.Errorf("accepted %q, writes %q", data, again)
 		}
-		if r.Speaks != "engine" && newKey.Match(data) {
-			t.Errorf("accepted a new field: %q", data)
+		switch r.Speaks {
+		case "engine":
+		case "vllm":
+			if ourKey.Match(data) {
+				t.Errorf("accepted a field of our engine: %q", data)
+			}
+		default:
+			if newKey.Match(data) {
+				t.Errorf("accepted a new field: %q", data)
+			}
 		}
 	})
 }

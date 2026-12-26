@@ -1,0 +1,10 @@
+# A speed file with a field of our engine is judged by the rules for llama.cpp.
+file: internal/record/closed.go
+old:
+|name := inHead(f.Head)
+|		for i := 0; name == "" && i < len(f.Rounds); i++ {
+new:
+|name := ""
+|		for i := 0; name == "" && i < len(f.Rounds); i++ {
+run: go test ./internal/record -run '^TestNewFieldsAreClosed$'
+says: --- FAIL: TestNewFieldsAreClosed

@@ -1,0 +1,8 @@
+# The engine fake sends one header more.
+file: internal/fake/engine.go
+old: w.Header().Set(wire.Conditions, s.line.said.Conditions)
+new:
+|w.Header().Set(wire.Conditions, s.line.said.Conditions+" ")
+|	w.Header().Set("Server", "fake")
+run: go test -count=1 -run '^TestEngineAnswersTheSameBytes$' ./internal/fake
+says: --- FAIL: TestEngineAnswersTheSameBytes

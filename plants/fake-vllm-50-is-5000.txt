@@ -1,0 +1,6 @@
+# The small lie about context tokens is the large one.
+file: internal/fake/vllm_lies.go
+old: readsMore(l, 50)
+new: readsMore(l, 5000)
+run: go test -count=1 -run '^TestVLLMLies$' ./internal/fake
+says: --- FAIL: TestVLLMLies

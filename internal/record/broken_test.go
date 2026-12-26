@@ -29,7 +29,7 @@ func TestReadRefuses(t *testing.T) {
 		{"an empty list of a new field", `"Cuts"`, `"Unsaid":[],"Cuts"`, `\"Unsaid\":[]`},
 		{"a new field that is null", `"Drafts":7}`, `"Drafts":7,"Counted":null}`, `\"Counted\":null`},
 		{"a new field in small letters", `"Cuts"`, `"speaks":"engine","Cuts"`, `would have "{\"Start`},
-		{"a new field of another server", `"Cuts"`, `"speaks":"vllm","Cuts"`, `the file has Speaks`},
+		{"a new field of another server", `"Cuts"`, `"speaks":"other","Cuts"`, `the file has Speaks`},
 		{"missing field", `"Questions":2,`, ``, `\"Questions\":0`},
 		{"missing field in an answer", `,"Cached":3}`, `}`, `\"Cached\":0}`},
 		{"key in another case", `"Cached":3}`, `"cached":3}`, `\"cached\":3}`},

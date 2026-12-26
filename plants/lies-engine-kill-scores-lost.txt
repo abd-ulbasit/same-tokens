@@ -1,0 +1,6 @@
+# What arrived before the kill has its fingerprints: without them the killed row cannot count.
+file: internal/situations/kill.go
+old: k.Scores, k.Marked = append(k.Scores, e.Scores...), e.Start
+new: k.Marked = e.Start
+run: go test ./cmd/sametokens -run '^TestEveryEngineLie$/^wrong-in-stream$'
+says: --- FAIL: TestEveryEngineLie/wrong-in-stream

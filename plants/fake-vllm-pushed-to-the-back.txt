@@ -1,0 +1,6 @@
+# A request that is pushed out goes to the back of the line.
+file: internal/fake/vllm_line.go
+old: l.waiting = slices.Insert(l.waiting, 0, last)
+new: l.waiting = append(l.waiting, last)
+run: go test -count=1 -run '^TestVLLMGivesTheRealLogOfPushOuts$' ./internal/fake
+says: --- FAIL: TestVLLMGivesTheRealLogOfPushOuts

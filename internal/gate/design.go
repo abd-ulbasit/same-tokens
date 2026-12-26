@@ -177,12 +177,7 @@ func recordSettings(r result, p *problems) {
 	if r.kind == one {
 		limit = 1
 	}
-	low := ""
-	for _, run := range r.record.Runs {
-		if run.Situation == record.LowMemory {
-			low = run.Before.Start
-		}
-	}
+	low := lowServer(r.path, r.record, p)
 	for i, s := range r.head.Servers {
 		if s.Limit != limit || s.LargestStep != limit {
 			p.add("%s: server %d has limit %d and largest step %d, want %d for both", r.path, i+1, s.Limit, s.LargestStep, limit)

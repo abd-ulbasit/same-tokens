@@ -1,0 +1,6 @@
+# A server with one token in a step counts.
+file: internal/judge/vllm.go
+old: if step != "2048" || ahead != "False" {
+new: if ahead != "False" {
+run: go test -run '^TestVLLMSettings$' ./internal/judge
+says: --- FAIL: TestVLLMSettings

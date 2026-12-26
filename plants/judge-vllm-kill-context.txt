@@ -1,0 +1,6 @@
+# A context token nobody can explain passes in the first half.
+file: internal/judge/vllm_kill.go
+old: case context > int64(len(question)):
+new: case context > int64(len(question))+1:
+run: go test -run '^TestVLLMFirstHalf$' ./internal/judge
+says: --- FAIL: TestVLLMFirstHalf

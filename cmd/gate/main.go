@@ -12,7 +12,7 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/gate"
 )
 
-const usage = "usage: gate evidence|milestone-1|milestone-5|tables FOLDER"
+const usage = "usage: gate evidence|milestone-1|milestone-5|vllm|tables FOLDER"
 
 // reference is where the outside reference lies, seen from the top of the
 // repository, which is where make and the scripts run the gate.
@@ -26,6 +26,7 @@ func run(args []string, out, errs io.Writer) int {
 	checks := map[string]func(string) ([]string, error){
 		"evidence": quiet(gate.Evidence), "milestone-1": quiet(gate.Milestone1), "tables": quiet(gate.Tables),
 		"milestone-5": func(dir string) ([]string, error) { return gate.Milestone5(dir, reference) },
+		"vllm":        gate.VLLM,
 	}
 	if len(args) != 2 || checks[args[0]] == nil {
 		fmt.Fprintln(errs, usage)

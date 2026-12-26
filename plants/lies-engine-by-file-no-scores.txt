@@ -1,0 +1,6 @@
+# A fingerprint taken out of a file by hand must refuse the row.
+file: internal/judge/scores.go
+old: return refuse(NoScores, "question %d: not one fingerprint of %d small hex digits for each token", a.Question, fingerprintDigits)
+new: continue
+run: go test ./cmd/sametokens -run '^TestEngineFileChangedByHand$'
+says: --- FAIL: TestEngineFileChangedByHand

@@ -1,0 +1,10 @@
+# The front ends an answer in order although the engine broke it off.
+file: cmd/sametokens/front_test.go
+old:
+|if err != nil {
+|			panic(http.ErrAbortHandler)
+new:
+|if err != nil {
+|			return
+run: go test ./cmd/sametokens -run '^TestFrontKeepsABrokenAnswerBroken$'
+says: --- FAIL: TestFrontKeepsABrokenAnswerBroken

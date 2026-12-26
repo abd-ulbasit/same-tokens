@@ -3,7 +3,8 @@
 // the command of the design, no row and no price refused, and every table the
 // one its results file gives. For the Mac it also holds the numbers the PRD
 // asks of milestone 1. For our engine (milestone 5) it also asks which path a
-// file is of, and holds the safe one against the outside reference.
+// file is of, and holds the safe one against the outside reference. For vLLM it
+// wants both tables, made as pinned, and asks for no number.
 //
 // It exists because a table can look complete when a file is missing, comes from
 // another build or was edited by hand. If it were wrong, such a folder would be

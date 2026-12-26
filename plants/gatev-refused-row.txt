@@ -1,0 +1,6 @@
+# A refused row passes.
+file: internal/gate/vllm.go
+old: row.Code != judge.Counts
+new: row.Code == "never"
+run: go test ./internal/gate -run '^TestVLLMRefused$'
+says: --- FAIL: TestVLLMRefused
