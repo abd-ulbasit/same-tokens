@@ -63,7 +63,9 @@ func tinyRun(b bench, program string, more ...string) (record.Record, result) {
 	}
 	got := b.call(append([]string{"run", "-server", "engine", "-o", b.path("out.json"), "-questions", b.path("q.json"),
 		"-logs", b.path("logs"), "-length", strconv.Itoa(tinyAnswer), "-cuts", strconv.Itoa(tinyCut),
-		"-memory", "256", "-low-memory", "40", "--", b.tinyScript(program), "-serve", "127.0.0.1:{port}",
+		"-memory", "256", "-low-memory", "40",
+		// A front that lost a question must not be waited for as long as usual.
+		"-answer-limit", "30s", "--", b.tinyScript(program), "-serve", "127.0.0.1:{port}",
 		"-model", model, "-sizes", "tiny", "-together", "8", "-blocks", "{memory}"},
 		more...)...)
 	if got.stdout == "" {
@@ -90,8 +92,8 @@ func TestTinyEngine(t *testing.T) {
 			r, got := tinyRun(b, program, path.more...)
 			checkTiny(t, r, got, path.fast)
 			// Without this the run could again depend on who is faster.
-			if batches := string(b.read("batches")); batches != "..." {
-				t.Errorf("%d engines got their questions as one batch, want 3", len(batches))
+			if batches := strings.Fields(string(b.read("batches"))); !slices.Equal(batches, []string{"8", "8", "8"}) {
+				t.Errorf("the batches held %q, want 8 questions three times", batches)
 			}
 		})
 	}

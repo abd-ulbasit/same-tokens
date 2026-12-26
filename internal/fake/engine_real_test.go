@@ -4,11 +4,20 @@ package fake
 // through package own.
 
 import (
+	"bufio"
 	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -17,11 +26,15 @@ import (
 	starting "github.com/abd-ulbasit/same-tokens/internal/server"
 )
 
-// realEngine starts cmd/engine with room for eight at once and waits for it.
-func realEngine(t *testing.T, program string, blocks int) own.Client {
+// realEngine starts cmd/engine with room for eight at once and waits for it. It
+// gives the process number too: the shell writes it down and becomes the engine.
+// With one processor the engine has a whole answer of the tiny model made before
+// it reads the next question, so it gets eight, whatever the test has.
+func realEngine(t *testing.T, program string, blocks int) (own.Client, int) {
 	t.Helper()
 	ctx := patience(t)
-	command := []string{program, "-serve", "127.0.0.1:{port}", "-model", "../../reference/tiny/model.safetensors",
+	noted := filepath.Join(t.TempDir(), "pid")
+	command := []string{"sh", "-c", `echo $$ >"$0"; export GOMAXPROCS=8; exec "$@"`, noted, program, "-serve", "127.0.0.1:{port}", "-model", "../../reference/tiny/model.safetensors",
 		"-sizes", "tiny", "-together", "8", "-blocks", "{memory}"}
 	process, err := starting.Start(context.Background(), command, blocks, 0, filepath.Join(t.TempDir(), "log"))
 	if err != nil {
@@ -42,7 +55,72 @@ func realEngine(t *testing.T, program string, blocks int) own.Client {
 		case <-time.After(10 * time.Millisecond):
 		}
 	}
-	return c
+	text, err := os.ReadFile(noted)
+	pid, err2 := strconv.Atoi(strings.TrimSpace(string(text)))
+	if err != nil || err2 != nil {
+		t.Fatal(err, err2)
+	}
+	return c, pid
+}
+
+// heldBack is a port in front of the real engine. It takes n questions, stops the
+// engine, writes them all to it and lets it go on. So the engine finds them all
+// when it goes on, however late each was asked. The stop holds when this test is
+// slow between two writes: with 10 ms put there it failed 5 of 5 times without
+// the stop and 0 of 5 with it. No test fails without it on a quiet machine. All
+// else needs the engine itself.
+func heldBack(t *testing.T, engine own.Client, pid, n int) own.Client {
+	t.Helper()
+	front, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { front.Close() })
+	go func() {
+		var from []net.Conn
+		var asked []*http.Request
+		for {
+			c, err := front.Accept()
+			if err != nil {
+				return // closed at the end of the test
+			}
+			r, err := http.ReadRequest(bufio.NewReader(c))
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			from, asked = append(from, c), append(asked, r)
+			if len(from) == n {
+				if err := pass(engine.Port, pid, from, asked); err != nil {
+					t.Error(err)
+				}
+				from, asked = nil, nil
+			}
+		}
+	}()
+	return own.Client{Port: front.Addr().(*net.TCPAddr).Port}
+}
+
+// pass writes the requests to the stopped engine, lets it go on and hands each
+// answer back.
+func pass(port, pid int, from []net.Conn, asked []*http.Request) (err error) {
+	to := make([]net.Conn, len(from))
+	for i := range to {
+		if to[i], err = net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port)); err != nil {
+			return err
+		}
+		defer to[i].Close()
+	}
+	err = syscall.Kill(pid, syscall.SIGSTOP)
+	for i, r := range asked {
+		err = errors.Join(err, r.Write(to[i]))
+	}
+	err = errors.Join(err, syscall.Kill(pid, syscall.SIGCONT))
+	for i, c := range to {
+		_, copied := io.Copy(from[i], c)
+		err = errors.Join(err, copied, from[i].Close())
+	}
+	return err
 }
 
 // small gives n questions of so many tokens that the tiny model knows.
@@ -57,14 +135,14 @@ func small(n, tokens, length int) (all []*asked) {
 	return all
 }
 
-// sendAll asks all, one after the other or at once. The answers have their
-// lengths, fingerprints and marks, or own refuses them.
-func sendAll(t *testing.T, c own.Client, all []*asked, atOnce bool) record.Counters {
+// sendAll asks all of to, one after the other or at once, and gives what the
+// engine has counted then.
+func sendAll(t *testing.T, to, engine own.Client, all []*asked, atOnce bool) record.Counters {
 	t.Helper()
 	ctx := patience(t)
 	var done sync.WaitGroup
 	for _, a := range all {
-		ask := func() { a.got, a.err = c.Ask(ctx, a.send, a.length) }
+		ask := func() { a.got, a.err = to.Ask(ctx, a.send, a.length) }
 		if atOnce {
 			done.Go(ask)
 		} else {
@@ -72,12 +150,19 @@ func sendAll(t *testing.T, c own.Client, all []*asked, atOnce bool) record.Count
 		}
 	}
 	done.Wait()
+	return answered(t, engine, all)
+}
+
+// answered checks the answers, which have their lengths, fingerprints and marks,
+// or own refuses them, and reads the counters of the engine.
+func answered(t *testing.T, engine own.Client, all []*asked) record.Counters {
+	t.Helper()
 	for i, a := range all {
 		if a.err != nil || len(a.got.Tokens) != a.length || len(a.got.Scores) != a.length || a.got.Start == "" {
 			t.Errorf("question %d: %v, %+v", i+1, a.err, a.got)
 		}
 	}
-	got := countedBy(t, c)
+	got := countedBy(t, engine)
 	got.Start = "" // another one after every start
 	return got
 }
@@ -100,19 +185,24 @@ func TestEngineAgainstTheRealOne(t *testing.T) {
 		"the same":  {second(16), second(16)},
 		"one short": {second(15), second(15)},
 	} {
-		real, ours := realEngine(t, program, 64), serveEngine(t, EngineOptions{Blocks: 64})
-		want, got := sendAll(t, real, all[0], false), sendAll(t, ours.Client, all[1], false)
+		real, _ := realEngine(t, program, 64)
+		ours := serveEngine(t, EngineOptions{Blocks: 64})
+		want, got := sendAll(t, real, real, all[0], false), sendAll(t, ours.Client, ours.Client, all[1], false)
 		if *got.Counted != *want.Counted || got.Calls != want.Calls || got.Read != want.Read ||
 			got.Written != want.Written || got.Pushed != want.Pushed {
 			t.Errorf("%s: %+v %+v, the real one %+v %+v", name, got, *got.Counted, want, *want.Counted)
 		}
 	}
-	// At once, the steps depend on when each arrives. What was asked does not,
-	// and the sum holds in both. engine_plan_test.go holds the steps.
+	// At once, the steps depend on when each arrives, so both engines are held
+	// until all eight are there. engine_plan_test.go checks the steps.
 	for name, blocks := range map[string]int{"together": 64, "little memory": 12} {
-		real, ours := realEngine(t, program, blocks), serveEngine(t, EngineOptions{Blocks: blocks})
-		for which, c := range []own.Client{real, ours.Client} {
-			got := sendAll(t, c, small(8, 40, 24), true)
+		real, pid := realEngine(t, program, blocks)
+		ours := serveEngine(t, EngineOptions{Blocks: blocks})
+		one, two := small(8, 40, 24), small(8, 40, 24)
+		ours.together(t, two)
+		for which, got := range []record.Counters{
+			sendAll(t, heldBack(t, real, pid, 8), real, one, true), answered(t, ours.Client, two),
+		} {
 			again := -missing(got, 8)
 			if got.Counted.Asked != 8 || got.Read != 320 || got.Written != 192 || got.Written < 2*got.Calls ||
 				(blocks == 64) != (got.Pushed == 0) || (blocks == 64) != (again == 0) || again < 0 {
@@ -121,7 +211,8 @@ func TestEngineAgainstTheRealOne(t *testing.T) {
 		}
 	}
 	// The same words and status for a question that is not taken.
-	real, ours := realEngine(t, program, 2), serveEngine(t, EngineOptions{Blocks: 2})
+	real, _ := realEngine(t, program, 2)
+	ours := serveEngine(t, EngineOptions{Blocks: 2})
 	for _, q := range []struct {
 		send   []int
 		length int

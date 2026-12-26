@@ -1,0 +1,7 @@
+# Each question goes to the real engine as it comes, and the next one only after
+# its answer: the latest that the eight could ever arrive.
+file: internal/fake/engine_real_test.go
+old: if len(from) == n {
+new: if len(from) == 1 {
+run: go test ./internal/fake -run '^TestEngineAgainstTheRealOne$'
+says: --- FAIL: TestEngineAgainstTheRealOne

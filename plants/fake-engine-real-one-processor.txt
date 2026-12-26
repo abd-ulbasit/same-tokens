@@ -1,0 +1,7 @@
+# The engine has one processor, as on a machine that gives it no more. It then
+# answers one question before it reads the next, although all were there.
+file: internal/fake/engine_real_test.go
+old: export GOMAXPROCS=8; 
+new: export GOMAXPROCS=1; 
+run: go test ./internal/fake -run '^TestEngineAgainstTheRealOne$'
+says: --- FAIL: TestEngineAgainstTheRealOne
