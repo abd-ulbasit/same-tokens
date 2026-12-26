@@ -9,8 +9,9 @@ vLLM. The [engine](#the-engine) answers several questions at once, also over HTT
 [another one finishes the answer](#a-killed-answer-is-carried-on). What keeping every bit costs in speed is
 [measured too](#the-price-of-the-safe-path).
 
-**In short:** llama.cpp changed up to 21 of 48 answers when others asked at the same time ([below](#what-the-tool-found)). Our
-engine changed none, and no score either, [in the same situations](#what-was-found).
+**In short:** with a small model, llama.cpp changed up to 21 of 48 answers when others asked at the same time, with an 8-bit file
+([below](#what-the-tool-found)). Our engine, in 32-bit, changed none and no score either,
+[in the same five situations](#what-was-found).
 
 ## What the tool found
 

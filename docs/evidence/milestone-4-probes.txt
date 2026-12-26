@@ -1,4 +1,4 @@
-OWNER: write your prediction for milestone 4 into docs/NOTEBOOK.md before you read this.
+This file gives results away. To guess first, use docs/NOTEBOOK.md.
 
 Throwaway tries for the design of milestone 4, 2026-12-25, M1 Pro (8 processors, 16 GB), Go 1.26.2. Not results.
 Other programs were running all the time: the 1-minute load is written at each part. Engine and router were a throwaway version of the

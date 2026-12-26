@@ -1,4 +1,4 @@
-OWNER: write your prediction for milestone 5 into docs/NOTEBOOK.md before you read this.
+This file gives results away. To guess first, use docs/NOTEBOOK.md.
 
 Throwaway tries for the design of milestone 5, 2026-12-25, M1 Pro, on the code of commit 09baa38. Not results, and nothing here is about speed:
 other programs were running (load 15 to 50). The real engine program (-serve, -together 8, -threads 1) with the TINY model, a new process for each
