@@ -93,3 +93,12 @@ killed at  8 of 240 tokens   too late: 1, 0, 0, 0
 6. AS THE REVIEWER REPORTED, the raw output is not kept here: the sum of the rows held in 400 random runs on the real line of requests, with 2,138 push-outs,
 829 of them while the request was still reading. 80 blocks for low memory also fit a slow engine that was played. Killed at 64 of 128 tokens 2 of 450 were too
 late, at 8 of 240 none of 300. With "Unsaid" or "Speaks" written into results/mac/q8_0-normal.json, and the rules of today plus the new fields, all 10 rows counted.
+
+7. HOW OFTEN "A DIFFERENCE" IS TOLD WHERE THERE IS NONE. Two equal paths, 16 rounds, normal noise on each speed, 200,000 runs for each line. A run counts when
+highest / lowest is at most 1.2 for the ratios and for the speeds of each path. A difference is told when all eight ratios are on one side of 1
+noise 1%: 100.0% of the runs count; a difference told in 1 of 131 of those
+noise 2%: 100.0% of the runs count; a difference told in 1 of 126 of those
+noise 3%: 95.0% of the runs count; a difference told in 1 of 119 of those
+noise 5%: 34.9% of the runs count; a difference told in 1 of 48 of those
+As a reviewer reported from a simulation of his own, raw output not kept here: 1 of 128 at 2%, 1 of 49 at 5%.
+From his model of a round of the price, reported the same way: 7.55 to 7.78 tokens written per step, however late requests join.
