@@ -1,0 +1,9 @@
+# No full set runs each night.
+file: .github/workflows/check.yml
+old:
+|  schedule:
+|    - cron: "23 21 * * *"
+|
+new:
+run: scripts/check-yml-test.sh
+says: FAIL    the full set runs on main each night

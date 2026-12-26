@@ -1,0 +1,6 @@
+# In parts, an entry that matches no change is taken for one of another part.
+file: internal/tools/mutate/parts.go
+old: return holds(all, key) && !holds(mine, key)
+new: return !holds(mine, key)
+run: go test ./internal/tools/mutate -run TestAnEntryThatMatchesNoChangeFailsEveryPart
+says: --- FAIL: TestAnEntryThatMatchesNoChangeFailsEveryPart

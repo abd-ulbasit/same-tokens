@@ -1,0 +1,9 @@
+# A run for another base could count as a run against main.
+file: .github/workflows/check.yml
+old:
+|    branches: [main]
+|    types:
+new:
+|    types:
+run: scripts/check-yml-test.sh
+says: FAIL    a pull request runs it only into main

@@ -1,0 +1,6 @@
+# The matrix may leave out a part of the mutation tests.
+file: scripts/mutants.sh
+old: [ "$(sort <<<"$found")" = "$(sort <<<"$wanted")" ] ||
+new: true ||
+run: scripts/check-go-test.sh
+says: check-go-test: mutants: wanted fail with "the parts 1/N to N/N once each"

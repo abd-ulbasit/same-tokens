@@ -1,0 +1,6 @@
+# check is green at night although nothing ran.
+file: .github/workflows/check.yml
+old: [ "$EVENT $BEFORE $CHECKED $CODE $KILLS $SPECS $SLOW" = "push success yes skipped skipped skipped skipped" ]
+new: [ "$EVENT $BEFORE $CHECKED $CODE $KILLS $SPECS $SLOW" = "push success yes skipped skipped skipped skipped" ] || [ "$EVENT $CODE $KILLS $SPECS $SLOW" = "schedule skipped skipped skipped skipped" ]
+run: scripts/check-yml-test.sh
+says: FAIL    check is red at night when nothing ran

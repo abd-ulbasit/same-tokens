@@ -1,0 +1,6 @@
+# A part leaves out the last job, so its plants are judged by nobody.
+file: scripts/plant-workers.sh
+old: j < ${#lines[@]}; j += n
+new: j < ${#lines[@]} - 1; j += n
+run: scripts/plant-test.sh parts
+says: FAIL    1 parts: each plant is in exactly one part

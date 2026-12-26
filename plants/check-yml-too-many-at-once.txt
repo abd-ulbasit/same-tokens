@@ -1,0 +1,6 @@
+# Nine jobs could run at once.
+file: .github/workflows/check.yml
+old: max-parallel: 7
+new: max-parallel: 8
+run: scripts/check-yml-test.sh
+says: FAIL    at most 8 jobs run at once: slow, and one beside it

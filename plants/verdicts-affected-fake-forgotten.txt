@@ -1,6 +1,0 @@
-# A change of the fake server, which the judge's tests play, starts no mutation run.
-file: scripts/verdicts-affected.sh
-old: cmd/* | internal/llama/*
-new: cmd/* | internal/fake/* | internal/llama/*
-run: scripts/verdicts-affected-test.sh
-says: verdicts-affected-test: internal/fake/any.go: got no, want yes

@@ -1,0 +1,6 @@
+# The kills do not wait, so nine jobs can run at once.
+file: .github/workflows/check.yml
+old: needs: [before, specs]
+new: needs: before
+run: scripts/check-yml-test.sh
+says: FAIL    kills follows specs, and code follows kills

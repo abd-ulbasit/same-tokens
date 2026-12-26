@@ -1,6 +1,8 @@
 # The job of the code does not look at the jobs.
 file: Makefile
-old: check-affected check-yml 
-new: check-affected 
+old:
+|check-before check-yml 
+new:
+|check-before 
 run: scripts/check-yml-test.sh
 says: FAIL    make check-code runs this

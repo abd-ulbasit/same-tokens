@@ -1,0 +1,6 @@
+# An entry runs another part than its name says.
+file: .github/workflows/check.yml
+old: run: "check-plants PLANTS_PART=3/5"
+new: run: "check-plants PLANTS_PART=1/5"
+run: scripts/check-yml-test.sh
+says: FAIL    each entry of slow is a part of the plants or of the mutants, as its name says

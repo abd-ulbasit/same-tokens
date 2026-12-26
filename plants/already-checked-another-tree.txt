@@ -1,0 +1,6 @@
+# Main skips its checks for a tree that is not the tested one.
+file: scripts/already-checked.sh
+old: [ "$tree" = "$tested" ] ||
+new: [ -n "$tree$tested" ] ||
+run: scripts/already-checked-test.sh
+says: FAIL    another tree: got 0 yes, want no
