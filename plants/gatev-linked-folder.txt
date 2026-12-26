@@ -1,0 +1,6 @@
+# A link stands for the folder.
+file: internal/gate/vllm.go
+old: if plainFolder(dir, &p) {
+new: if plainFolder(dir, &p) || true {
+run: go test ./internal/gate -run '^TestVLLMLinkedFolder$'
+says: --- FAIL: TestVLLMLinkedFolder

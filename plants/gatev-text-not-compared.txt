@@ -1,0 +1,8 @@
+# The text of a table is not held against its file.
+file: internal/gate/vllm.go
+old:
+|			compare(dir, r.stem, p)
+|
+new:
+run: go test ./internal/gate -run '^TestVLLMOnDisk$'
+says: --- FAIL: TestVLLMOnDisk

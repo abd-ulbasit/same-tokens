@@ -1,0 +1,8 @@
+# A file is read, shown and judged, and not held to what the design fixes.
+file: internal/gate/vllm.go
+old:
+|		vllmMade(r, t, p)
+|
+new:
+run: go test ./internal/gate -run '^TestVLLMOnDisk$'
+says: --- FAIL: TestVLLMOnDisk

@@ -1,0 +1,6 @@
+# A table without its file passes "gate tables".
+file: internal/gate/vllm.go
+old: case found[data] && !found[text]:
+new: case false:
+run: go test ./internal/gate -run '^TestVLLMFiles$'
+says: --- FAIL: TestVLLMFiles

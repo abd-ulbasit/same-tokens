@@ -1,0 +1,6 @@
+# A second wheel or model may be listed beside the pinned ones.
+file: internal/gate/vllmmade.go
+old: if !pinned && (
+new: if false && !pinned && (
+run: go test ./internal/gate -run '^TestVLLMCommandAndFiles$'
+says: --- FAIL: TestVLLMCommandAndFiles

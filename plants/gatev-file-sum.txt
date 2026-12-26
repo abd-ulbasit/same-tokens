@@ -1,0 +1,6 @@
+# Another file under a pinned name passes.
+file: internal/gate/vllmmade.go
+old: got[0] != want.SHA256:
+new: false && got[0] != want.SHA256:
+run: go test ./internal/gate -run '^TestVLLMCommandAndFiles$'
+says: --- FAIL: TestVLLMCommandAndFiles

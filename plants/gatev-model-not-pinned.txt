@@ -1,0 +1,6 @@
+# The pinned model is another one.
+file: internal/gate/vllmdesign.go
+old: {Name: "model.safetensors", SHA256: engineModelSHA256},
+new:
+run: go test ./internal/gate -run '^TestVLLMPins$'
+says: --- FAIL: TestVLLMPins

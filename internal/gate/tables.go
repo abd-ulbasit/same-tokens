@@ -24,10 +24,12 @@ func Tables(dir string) error {
 		engineTablesOf(dir, &p)
 	case known:
 		tablesOf(dir, want, &p)
+	case name == "vllm":
+		vllmTablesOf(dir, &p)
 	case name == "results":
 		allTables(dir, &p)
 	default:
-		p.add("%s: want the folder results, mac, runner, larger, engine-mac or engine-runner, not %q", dir, name)
+		p.add("%s: want the folder results, mac, runner, larger, engine-mac, engine-runner or vllm, not %q", dir, name)
 	}
 	return errors.Join(p...)
 }
@@ -49,10 +51,12 @@ func allTables(dir string, p *problems) {
 		}
 		if _, engine := findEngineFolder(entry.Name()); engine && entry.IsDir() {
 			engineTablesOf(path, p)
+		} else if entry.Name() == "vllm" && entry.IsDir() {
+			vllmTablesOf(path, p)
 		} else if want, known := layouts[entry.Name()]; known && entry.IsDir() {
 			tablesOf(path, want, p)
 		} else {
-			p.add("%s: unknown, want the folders mac, runner, larger, engine-mac and engine-runner", path)
+			p.add("%s: unknown, want the folders mac, runner, larger, engine-mac, engine-runner and vllm", path)
 		}
 	}
 }

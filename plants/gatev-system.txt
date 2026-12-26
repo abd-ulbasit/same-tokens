@@ -1,0 +1,6 @@
+# Another system passes.
+file: internal/gate/vllmmade.go
+old: h.System != vllmSystem
+new: false && h.System != vllmSystem
+run: go test ./internal/gate -run '^TestVLLMMachine$'
+says: --- FAIL: TestVLLMMachine

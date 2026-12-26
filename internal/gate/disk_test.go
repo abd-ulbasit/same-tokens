@@ -118,7 +118,7 @@ func TestNoResults(t *testing.T) {
 	notFolder := other + ": a folder of results is called mac, runner or larger, not"
 	problemsAre(t, Evidence(other), []string{notFolder})
 	problemsAre(t, Milestone1(other), []string{other + ": milestone 1 asks its numbers of the folder mac, not of", notFolder})
-	problemsAre(t, Tables(other), []string{other + ": want the folder results, mac, runner, larger, engine-mac or engine-runner, not"})
+	problemsAre(t, Tables(other), []string{other + ": want the folder results, mac, runner, larger, engine-mac, engine-runner or vllm, not"})
 
 	results = mkdir(t, filepath.Join(t.TempDir(), "results"))
 	mkdir(t, filepath.Join(results, "README.md"))
@@ -126,7 +126,7 @@ func TestNoResults(t *testing.T) {
 	put(t, filepath.Join(results, "notes.md"), "")
 	var want []string
 	for _, name := range []string{"README.md", "larger", "notes.md"} {
-		want = append(want, filepath.Join(results, name)+": unknown, want the folders mac, runner, larger, engine-mac and engine-runner")
+		want = append(want, filepath.Join(results, name)+": unknown, want the folders mac, runner, larger, engine-mac, engine-runner and vllm")
 	}
 	problemsAre(t, Tables(results), want)
 }

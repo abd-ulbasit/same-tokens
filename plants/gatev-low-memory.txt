@@ -1,0 +1,6 @@
+# The run with little memory may have as much as the others.
+file: internal/gate/vllmmade.go
+old: want = vllmLowMemory
+new: want = s.Memory
+run: go test ./internal/gate -run '^TestVLLMSettings$'
+says: --- FAIL: TestVLLMSettings

@@ -1,0 +1,6 @@
+# Who was asked is not asked, so llama.cpp's rules could judge the file.
+file: internal/gate/vllmmade.go
+old: h.Speaks != "vllm"
+new: false && h.Speaks != "vllm"
+run: go test ./internal/gate -run '^TestVLLMMachine$'
+says: --- FAIL: TestVLLMMachine

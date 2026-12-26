@@ -1,0 +1,6 @@
+# What the server says it took is not asked, so auto could be 32-bit.
+file: internal/gate/vllmmade.go
+old: s.Info != t.info()
+new: false
+run: go test ./internal/gate -run '^TestVLLMMachine$'
+says: --- FAIL: TestVLLMMachine

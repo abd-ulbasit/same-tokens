@@ -1,0 +1,6 @@
+# The list of pinned files is compared empty.
+file: internal/gate/vllmmade.go
+old: append(slices.Clone(vllmPinned), record.File
+new: append([]record.File{}, record.File
+run: go test ./internal/gate -run '^TestVLLMCommandAndFiles$'
+says: --- FAIL: TestVLLMCommandAndFiles

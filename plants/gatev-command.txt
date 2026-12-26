@@ -1,0 +1,6 @@
+# The command of a file is not held to the design.
+file: internal/gate/vllmmade.go
+old: !slices.Equal(h.Command, want)
+new: false && !slices.Equal(h.Command, want)
+run: go test ./internal/gate -run '^TestVLLMCommandAndFiles$'
+says: --- FAIL: TestVLLMCommandAndFiles

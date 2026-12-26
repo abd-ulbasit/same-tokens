@@ -1,0 +1,6 @@
+# A file without its processor passes.
+file: internal/gate/vllmmade.go
+old: h.Processor == ""
+new: false
+run: go test ./internal/gate -run '^TestVLLMMachine$'
+says: --- FAIL: TestVLLMMachine

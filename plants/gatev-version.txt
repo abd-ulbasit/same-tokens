@@ -1,0 +1,7 @@
+# Another version of vLLM passes.
+file: internal/gate/vllmmade.go
+old:
+|s.Build != vllmBuild || 
+new:
+run: go test ./internal/gate -run '^TestVLLMMachine$'
+says: --- FAIL: TestVLLMMachine
