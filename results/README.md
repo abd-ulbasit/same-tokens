@@ -1,13 +1,17 @@
-# Results of milestone 1
+# Results
 
-Does a model server's answer change although the question did not? Here is what llama.cpp b13647 did in five situations.
-What each row means, and when it is refused, is in [the design](../docs/milestones/1.md).
+Does a model server's answer change although the question did not? These are the tables of `sametokens`. What each row means,
+and when it is refused, is in the designs of [milestone 1](../docs/milestones/1.md) (llama.cpp) and
+[milestone 5](../docs/milestones/5.md) (our engine and vLLM).
 
 | Folder | Machine | Model |
 |---|---|---|
 | `mac` | Apple M1 Pro | SmolLM2-135M, 8-bit (`q8_0`) and 16-bit (`f16`) |
 | `runner` | GitHub's free Linux machine: Intel Xeon 6973P-C for the 8-bit file, Intel Xeon Platinum 8573C for the 16-bit file. Which one a job gets is chance | the same two |
 | `larger` | the same kind of machine: Intel Xeon 6975P-C | SmolLM2-1.7B, 8-bit, one cut |
+| `engine-mac` | TODO(result) | our engine, SmolLM2-135M, 32-bit |
+| `engine-runner` | TODO(result) | the same |
+| `vllm` | TODO(result): the processor of each of the two tables | vLLM v0.36.0, SmolLM2-135M, 32-bit (`float32`) and `bfloat16` (`auto`) |
 
 | File | What it is |
 |---|---|
@@ -16,7 +20,13 @@ What each row means, and when it is refused, is in [the design](../docs/mileston
 | `...-normal.json`, `...-one.json` | every token of every answer, and the server's counters before and after. The tables are made from these |
 | `...-speed.json` | the eight timed rounds behind the speed, with the load before each |
 
-`make gate` makes every table again from its file and compares. `make tables` and `make speed` measure anew, and replace
+In `engine-mac` and `engine-runner`, `safe` and `fast` are the tables of the safe path and of the fast path that is wrong on
+purpose, and `price` is what the safe path costs. In `vllm`, `float32` and `auto` are its two tables. Each is a `.json` with
+everything that was seen and a `.txt` made from it. `make engine-tables`, `make engine-price` and `make second-server` make
+them. From the top of the repository,
+`go run ./cmd/gate milestone-5 results` and `go run ./cmd/gate vllm results/vllm` check them. TODO(result): the runs on GitHub that made them.
+
+`make gate` makes every table again of llama.cpp from its file and compares. `make tables` and `make speed` measure anew, and replace
 the folder of the machine they run on. `runner` and `larger` were made by
 [this run](https://github.com/abd-ulbasit/same-tokens/actions/runs/51483802118) on GitHub.
 
