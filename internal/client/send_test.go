@@ -57,6 +57,26 @@ func TestEveryRequestHasItsOwnConnection(t *testing.T) {
 	}
 }
 
+// The real vLLM answers 400 to a question that does not say it is JSON. The
+// played servers did not ask, so only a rehearsal with the real one showed it.
+func TestABodyIsSaidToBeJSON(t *testing.T) {
+	var said []string
+	port := serve(t, func(_ http.ResponseWriter, r *http.Request) {
+		said = append(said, strings.Join(r.Header.Values("Content-Type"), " and "))
+	})
+	response, err := Send(context.Background(), port, http.MethodPost, "/x", []byte(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if _, err := get(port); err != nil {
+		t.Fatal(err)
+	}
+	if len(said) != 2 || said[0] != "application/json" || said[1] != "" {
+		t.Errorf("with a body and without one: %q, want application/json and nothing", said)
+	}
+}
+
 // A redirect could lead anywhere, also off this machine.
 func TestNoRedirectIsFollowed(t *testing.T) {
 	other := serve(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "elsewhere") })
