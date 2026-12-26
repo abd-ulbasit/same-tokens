@@ -198,7 +198,8 @@ make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. R
 ```
 
 On [GitHub](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml) each pull request runs `make check`, `make specs` and
-`make mutants` in parts that run side by side. `make check` took 36 and 45 minutes on a busy M1 Pro. With the planted mistakes one after
+`make mutants` in parts that run side by side. After a merge, `main` does not run them again when exactly those files passed in the
+pull request. Every night at 21:23 UTC all of them run on `main`. `make check` took 36 and 45 minutes on a busy M1 Pro. With the planted mistakes one after
 the other and Go held to two processors it took over two hours there. A command that finds something wrong
 ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
 `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH` before `make specs`, which also downloads its checker into `~/.quint`.
@@ -317,8 +318,8 @@ The table of our engine has two columns more, `scores changed` and `at`: in how 
 differs. **llama.cpp and vLLM give no such fingerprint, so for them only tokens are compared.** A score can have changed
 where no token did.
 
-To print a table again from its file: `.cache/bin/sametokens show FILE`. To check the files: `make gate` for llama.cpp,
-`go run ./cmd/gate milestone-5 results` for our engine and `go run ./cmd/gate vllm results/vllm` for vLLM.
+To print a table again from its file: `.cache/bin/sametokens show FILE`. To check the files: `make gate` for every table there is,
+and `go run ./cmd/gate milestone-5 results` and `go run ./cmd/gate vllm results/vllm` for all that our engine and vLLM must meet.
 
 ### What was found
 

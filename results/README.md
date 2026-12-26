@@ -26,7 +26,7 @@ everything that was seen and a `.txt` made from it. `make engine-tables`, `make 
 them. From the top of the repository,
 `go run ./cmd/gate milestone-5 results` and `go run ./cmd/gate vllm results/vllm` check them. TODO(result): the runs on GitHub that made them.
 
-`make gate` makes every table again of llama.cpp from its file and compares. `make tables` and `make speed` measure anew, and replace
+`make gate` makes every table here again from its file and compares. `make tables` and `make speed` measure anew, and replace
 the folder of the machine they run on. `runner` and `larger` were made by
 [this run](https://github.com/abd-ulbasit/same-tokens/actions/runs/51483802118) on GitHub.
 
