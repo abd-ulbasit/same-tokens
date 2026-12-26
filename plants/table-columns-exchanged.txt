@@ -1,0 +1,6 @@
+# The changed answers and the changed scores stand in each other's column.
+file: internal/table/engine.go
+old: changed, positions(row.First, row.Last), scores,
+new: scores, positions(row.First, row.Last), changed,
+run: go test ./internal/table -run '^TestEngineColumns$'
+says: --- FAIL: TestEngineColumns

@@ -141,6 +141,7 @@ func sameCounters(t *testing.T, got record.Record) {
 }
 
 func TestTheHonestFakeGivesTheExpectedRecord(t *testing.T) {
+	t.Parallel()
 	p, pids := fakePlan(t)
 	began := time.Now()
 	got, err := Run(context.Background(), p)
@@ -215,6 +216,7 @@ func TestTheHonestFakeGivesTheExpectedRecord(t *testing.T) {
 }
 
 func TestRefusedRequestsAreWrittenDown(t *testing.T) {
+	t.Parallel()
 	p, pids := fakePlan(t)
 	p.LowMemory = 20 // no question fits with its answer
 	got, err := Run(context.Background(), p)
@@ -232,6 +234,7 @@ func TestRefusedRequestsAreWrittenDown(t *testing.T) {
 }
 
 func TestFinishedWithoutAnAloneAnswerSaysSo(t *testing.T) {
+	t.Parallel()
 	p, pids := fakePlan(t)
 	p.Memory = 36 // alone, question 4 has 4 tokens: 4 + 32 fits; finished by a new request too
 	p.Questions[3] = []int{41, 42, 43, 44, 45}
@@ -287,7 +290,7 @@ func TestAServerThatIsNeverReadyIsWrittenDownWithTheLimit(t *testing.T) {
 	p, pids := fakePlan(t)
 	p.Command, pids = script(t, "exec sleep 60")
 	// Time enough for each script to write its id, on a busy machine too.
-	p.StartLimit, p.Cuts = 2*time.Second, []int{8}
+	p.StartLimit, p.Cuts = time.Second, []int{8}
 	got, err := Run(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
@@ -298,7 +301,7 @@ func TestAServerThatIsNeverReadyIsWrittenDownWithTheLimit(t *testing.T) {
 		t.Fatalf("%d servers, %d runs", len(got.Servers), len(got.Runs))
 	}
 	for _, run := range got.Runs {
-		if !strings.Contains(run.Problem, "not done within 2s") || len(run.Answers) != 0 {
+		if !strings.Contains(run.Problem, "not done within 1s") || len(run.Answers) != 0 {
 			t.Errorf("%s: %q", run.Situation, run.Problem)
 		}
 	}
@@ -344,6 +347,7 @@ func TestAPlanThatCannotBeRunIsRefused(t *testing.T) {
 }
 
 func TestALaterServerThatEndsIsWrittenDownAndTheRunGoesOn(t *testing.T) {
+	t.Parallel()
 	p, _ := fakePlan(t)
 	// The third start, the one with little memory, ends at once.
 	marks := filepath.Join(t.TempDir(), "starts")
@@ -367,6 +371,7 @@ func TestALaterServerThatEndsIsWrittenDownAndTheRunGoesOn(t *testing.T) {
 }
 
 func TestSettingsThatCannotBeTrustedAreSaidInEveryRun(t *testing.T) {
+	t.Parallel()
 	p, _ := fakePlan(t)
 	body := "echo 'llama_context: n_ubatch = 9' >&2\nexec '" + fakeserver + `' "$@"`
 	command, pids := script(t, body, p.Command[3:]...)

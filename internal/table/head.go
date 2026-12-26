@@ -25,7 +25,12 @@ func printHead(out *bytes.Buffer, h record.Head) {
 	printValue(out, "Server build: ", strings.TrimPrefix(oneValue(builds), "build "))
 	printValue(out, "Command: ", oneValue([]string{strings.Join(h.Command, " ")}))
 	printValue(out, "Processor: ", oneValue([]string{h.Processor}))
-	printValue(out, "Largest step: ", inTokens(oneValue(steps))+" (server's log)")
+	if h.Speaks == "engine" {
+		printValue(out, "Path: ", pathLine(h.Servers))
+		out.WriteString(compared + "\n")
+	} else {
+		printValue(out, "Largest step: ", inTokens(oneValue(steps))+" (server's log)")
+	}
 	out.WriteByte('\n')
 }
 

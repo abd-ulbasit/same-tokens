@@ -1,0 +1,6 @@
+# Another switch than the engine's runs all the engines.
+file: cmd/sametokens/checks.go
+old: paths.Code == judge.WrongPath
+new: paths.Code == judge.Counts
+run: go test -run TestPriceThatIsSureToBeRefusedStartsNothing ./cmd/sametokens
+says: --- FAIL: TestPriceThatIsSureToBeRefusedStartsNothing

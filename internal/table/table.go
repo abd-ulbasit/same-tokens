@@ -1,5 +1,6 @@
 // Package table prints the rows that judge worked out, under lines that say
-// which server, command, processor and largest step they are about.
+// which server, command, processor and largest step or path they are about, and
+// the price of the safe path of our engine.
 //
 // It exists so that a result is read with what limits it. It judges nothing and
 // works out no number. If it were wrong, a refused run would look like a
@@ -50,9 +51,20 @@ func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) err
 	var out bytes.Buffer // one write at the end, so no error can slip through
 	printHead(&out, h)
 	first := fmt.Sprintf("%d questions, %d tokens each", h.Questions, h.Length)
-	printLine(&out, first, "changed", "changed at", "requests per step", "pushed out")
+	// Only our engine has a table of its own. Every other head is printed as
+	// llama.cpp's: the judge refuses every row of a server it has no rules for.
+	ours := h.Speaks == "engine"
+	if ours {
+		printEngineLine(&out, first, "changed", "changed at", "scores changed", "at", perStepHeading, "pushed out")
+	} else {
+		printLine(&out, first, "changed", "changed at", "requests per step", "pushed out")
+	}
 	for _, row := range rows {
-		printRow(&out, row)
+		if ours {
+			printEngineRow(&out, row)
+		} else {
+			printRow(&out, row)
+		}
 	}
 	if price != nil {
 		out.WriteString(PriceLines(*price))
@@ -62,7 +74,11 @@ func Print(w io.Writer, h record.Head, rows []judge.Row, price *judge.Price) err
 	if slices.ContainsFunc(rows, killed) {
 		out.WriteString(killNote)
 	}
-	out.WriteString(notes)
+	if ours {
+		out.WriteString(engineNotes)
+	} else {
+		out.WriteString(notes)
+	}
 	if _, err := out.WriteTo(w); err != nil {
 		return fmt.Errorf("printing the table: %w", err)
 	}
@@ -96,13 +112,7 @@ func printRow(out *bytes.Buffer, row judge.Row) {
 		printRefused(out, rowName(row), row.Code, row.Refused)
 		return
 	}
-	at := "-"
-	switch {
-	case row.First != 0 && row.First == row.Last:
-		at = strconv.Itoa(row.First)
-	case row.First != 0:
-		at = fmt.Sprintf("%d to %d", row.First, row.Last)
-	}
+	at := positions(row.First, row.Last)
 	step := "-"
 	switch {
 	case row.PerCall > 0: // only with a largest step of 1, which allows 1 request
@@ -112,6 +122,17 @@ func printRow(out *bytes.Buffer, row judge.Row) {
 	}
 	changed := fmt.Sprintf("%d of %d", row.Changed, row.Asked)
 	printLine(out, rowName(row), changed, at, step, strconv.FormatInt(row.Pushed, 10))
+}
+
+// positions are where answers first differ, "-" when none does.
+func positions(first, last int) string {
+	switch {
+	case first == 0:
+		return "-"
+	case first == last:
+		return strconv.Itoa(first)
+	}
+	return fmt.Sprintf("%d to %d", first, last)
 }
 
 // atLeast cuts to one decimal and does not round up: the number is a lower

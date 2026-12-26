@@ -1,0 +1,6 @@
+# A round is timed on an engine that was not warmed up.
+file: internal/situations/price.go
+old: *run = r.round(ctx, p)
+new: *run = r.measure(ctx, *run, p.alone(), p.AtOnce, p.AnswerLimit)
+run: go test -run TestThePriceTimesSixteenRoundsEachOnANewEngine ./internal/situations
+says: --- FAIL: TestThePriceTimesSixteenRoundsEachOnANewEngine

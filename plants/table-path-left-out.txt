@@ -1,0 +1,6 @@
+# The table of our engine does not say which path.
+file: internal/table/head.go
+old: printValue(out, "Path: ", pathLine(h.Servers))
+new: _ = pathLine
+run: go test ./internal/table -run '^TestPathLine$'
+says: --- FAIL: TestPathLine

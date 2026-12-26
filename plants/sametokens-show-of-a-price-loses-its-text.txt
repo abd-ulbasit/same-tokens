@@ -1,0 +1,6 @@
+# show of a price file prints something else than price did.
+file: cmd/sametokens/show.go
+old: return showPrice(p, stdout)
+new: return showPrice(p, io.Discard)
+run: go test -run TestPriceWritesItsFileAndPrintsWhatTheJudgeMakesOfIt ./cmd/sametokens
+says: --- FAIL: TestPriceWritesItsFileAndPrintsWhatTheJudgeMakesOfIt

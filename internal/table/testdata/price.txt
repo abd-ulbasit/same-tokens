@@ -1,0 +1,14 @@
+Processor: a made-up processor
+System: made/up
+Threads: 77
+Load before the first round: 0.11
+
+safe path: 7777.8 tokens a second, 5.5 tokens written per step
+fast path: 3333.3 tokens a second, 4.4 tokens written per step
+fast path as a multiple of the safe path: 0.43 times (0.41 to 0.45)
+    The middle of eight ratios, with the lowest and the highest. The range is rounded outwards.
+
+This is the price of one fixed order of the sums inside this engine, in plain Go.
+The fast path is wrong on purpose and not tuned.
+It does not say what the promise costs in a tuned engine.
+Reading the questions is in the time, and only written tokens are counted.

@@ -1,0 +1,6 @@
+# A kill's mark is filled in from the server that was killed.
+file: internal/situations/kill.go
+old: append(k.Scores, e.Scores...), e.Start
+new: append(k.Scores, e.Scores...), k.Start
+run: go test -run TestWhatAnAnswerDoesNotCarryStaysEmpty ./internal/situations
+says: --- FAIL: TestWhatAnAnswerDoesNotCarryStaysEmpty

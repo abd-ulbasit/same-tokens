@@ -1,0 +1,6 @@
+# The file says another switch than the fast rounds were given.
+file: internal/situations/price.go
+old: Switch: fastSwitch,
+new: Switch: "-break-rule-1",
+run: go test -run TestTheSwitchIsTheOneGiven ./internal/situations
+says: --- FAIL: TestTheSwitchIsTheOneGiven

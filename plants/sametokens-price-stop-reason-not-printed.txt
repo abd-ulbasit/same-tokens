@@ -1,0 +1,6 @@
+# Why a price stopped early is not on standard output: the text of package table lacks it.
+file: internal/table/price.go
+old: out.WriteString(StoppedRound(p.Rounds))
+new: out.WriteString(StoppedRound(nil))
+run: go test -run TestPriceSaysWhyItsRoundsStopped ./cmd/sametokens
+says: --- FAIL: TestPriceSaysWhyItsRoundsStopped

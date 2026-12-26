@@ -1,0 +1,9 @@
+# One engine answers both "together" runs: the second finds the blocks of the first.
+file: internal/situations/run.go
+old:
+|		together,
+|		together,
+new:
+|		func(r *running) { together(r); together(r) },
+run: go test -run TestTheHonestEngineGivesARecordThatTheJudgeCounts ./internal/situations
+says: --- FAIL: TestTheHonestEngineGivesARecordThatTheJudgeCounts

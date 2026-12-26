@@ -1,0 +1,11 @@
+# One engine answers every cut of "finished".
+file: internal/situations/run.go
+old: if err := s.usual(ctx, finished...); err != nil {
+new:
+|if err := s.usual(ctx, func(r *running) {
+|		for _, one := range finished {
+|			one(r)
+|		}
+|	}); err != nil {
+run: go test -run TestTheHonestEngineGivesARecordThatTheJudgeCounts ./internal/situations
+says: --- FAIL: TestTheHonestEngineGivesARecordThatTheJudgeCounts

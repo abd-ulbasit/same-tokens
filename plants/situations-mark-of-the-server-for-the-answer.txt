@@ -1,0 +1,6 @@
+# An answer's mark is filled in from its server.
+file: internal/situations/ask.go
+old: Start: answer.Start}
+new: Start: r.info.Start}
+run: go test -run TestWhatAnAnswerDoesNotCarryStaysEmpty ./internal/situations
+says: --- FAIL: TestWhatAnAnswerDoesNotCarryStaysEmpty

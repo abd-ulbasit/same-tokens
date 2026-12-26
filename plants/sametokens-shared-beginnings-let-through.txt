@@ -1,0 +1,6 @@
+# Two questions that share a block are run.
+file: cmd/sametokens/checks.go
+old: if len(question) < engineBlock {
+new: if len(question) <= engineBlock {
+run: go test -run TestQuestionsThatShareABlockStartNothing ./cmd/sametokens
+says: --- FAIL: TestQuestionsThatShareABlockStartNothing

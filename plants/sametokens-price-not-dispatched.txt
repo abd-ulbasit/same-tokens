@@ -1,0 +1,6 @@
+# price is not a command of the tool.
+file: cmd/sametokens/main.go
+old: case "price":
+new: case "prices":
+run: go test -run TestPriceWritesItsFileAndPrintsWhatTheJudgeMakesOfIt ./cmd/sametokens
+says: --- FAIL: TestPriceWritesItsFileAndPrintsWhatTheJudgeMakesOfIt

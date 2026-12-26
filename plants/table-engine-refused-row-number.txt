@@ -1,0 +1,13 @@
+# A refused row of our engine goes on to print its columns.
+file: internal/table/engine.go
+old:
+|		printRefused(out, rowName(row), row.Code, row.Refused)
+|		return
+|
+
+new:
+|		printRefused(out, rowName(row), row.Code, row.Refused)
+|
+
+run: go test ./internal/table -run '^TestRefusedEngineRowShowsNoCount$'
+says: --- FAIL: TestRefusedEngineRowShowsNoCount

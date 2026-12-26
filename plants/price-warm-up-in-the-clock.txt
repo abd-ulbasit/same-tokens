@@ -1,0 +1,12 @@
+# The warm-up is timed with the round.
+file: internal/situations/price.go
+old:
+|				*run = r.round(ctx, p)
+|
+new:
+|				warm := r.measure(ctx, record.Run{}, p.warmUpQuestions(), p.AtOnce, p.AnswerLimit)
+|				*run = r.measure(ctx, *run, p.alone(), p.AtOnce, p.AnswerLimit)
+|				run.Seconds += warm.Seconds
+|
+run: go test -run TestThePriceTimesSixteenRoundsEachOnANewEngine ./internal/situations
+says: --- FAIL: TestThePriceTimesSixteenRoundsEachOnANewEngine

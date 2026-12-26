@@ -1,0 +1,34 @@
+# The load is read when the round's engine is up and has warmed up.
+file: internal/situations/price.go
+old:
+|		if i > 0 {
+|			before, err = load()
+|		}
+|		if err != nil {
+|			note(&run.Problem, err)
+|		} else {
+|			s.plan.Command = p.Command
+|			if rounds[i].Fast {
+|				s.plan.Command = slices.Concat(p.Command, []string{fastSwitch})
+|			}
+|			err := s.onServer(ctx, p.Memory, 0, func(r *running) *string {
+|				*run = r.round(ctx, p)
+|				run.Load = before
+|
+new:
+|		if err != nil {
+|			note(&run.Problem, err)
+|		} else {
+|			s.plan.Command = p.Command
+|			if rounds[i].Fast {
+|				s.plan.Command = slices.Concat(p.Command, []string{fastSwitch})
+|			}
+|			err := s.onServer(ctx, p.Memory, 0, func(r *running) *string {
+|				*run = r.round(ctx, p)
+|				if i > 0 {
+|					before, err = load()
+|				}
+|				run.Load = before
+|
+run: go test -run TestThePriceTimesSixteenRoundsEachOnANewEngine ./internal/situations
+says: --- FAIL: TestThePriceTimesSixteenRoundsEachOnANewEngine

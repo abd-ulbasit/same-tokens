@@ -103,6 +103,7 @@ func recorded(t *testing.T, env string) (p Plan, journal, pids string) {
 var limits = []int{512, 1, 1, 512, 512, 1, 1, 512}
 
 func TestSpeedRunsEightRoundsInOrderEachWarmedUp(t *testing.T) {
+	t.Parallel()
 	p, journal, pids := recorded(t, "")
 	got, err := Speed(context.Background(), p)
 	if err != nil {
@@ -213,6 +214,7 @@ func atLeast(t *testing.T, s record.Speed, round, times int) {
 }
 
 func TestSpeedOfTheHonestFakeHasAPrice(t *testing.T) {
+	t.Parallel()
 	got := speedOf(t, "none", 32)
 	// The warm-up is asked AtOnce at a time too. One at a time would take a
 	// call for every token it wrote.
@@ -227,6 +229,7 @@ func TestSpeedOfTheHonestFakeHasAPrice(t *testing.T) {
 }
 
 func TestSpeedSeesAHalfSpeedServer(t *testing.T) {
+	t.Parallel()
 	// Short answers: each call of this server takes 20 or 40 ms.
 	got := speedOf(t, "half-speed", 8)
 	for i, round := range got.Rounds {
@@ -239,6 +242,7 @@ func TestSpeedSeesAHalfSpeedServer(t *testing.T) {
 }
 
 func TestSpeedSeesAnUnevenServer(t *testing.T) {
+	t.Parallel()
 	got := speedOf(t, "uneven-speed", 32)
 	atLeast(t, got, 2, 3) // the third start is the third round
 	price := priceByCalls(got, func(i int) int {
@@ -253,6 +257,7 @@ func TestSpeedSeesAnUnevenServer(t *testing.T) {
 }
 
 func TestSpeedIsRefusedWhenNothingIsCombined(t *testing.T) {
+	t.Parallel()
 	for _, lie := range []string{"never-combines", "claims-busy"} {
 		if price := judge.Speed(speedOf(t, lie, 4)); price.Code != judge.NotTogether {
 			t.Errorf("%s: %+v", lie, price)

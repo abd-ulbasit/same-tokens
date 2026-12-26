@@ -28,7 +28,8 @@ type Plan struct {
 	Kind                    client.Kind // the only place where this package learns which server it has
 	Command                 []string
 	Questions               [][]int
-	Length, AtOnce          int // 128, 8
+	Also                    []string // files of the server that Command does not name, for the head
+	Length, AtOnce          int      // 128, 8
 	Cuts                    []int
 	Memory, LowMemory       int
 	Limit                   int // the normal limit; Speed compares it with 1
@@ -84,13 +85,14 @@ func (s *session) run(ctx context.Context) error {
 		return err
 	}
 	// The second server, so that "again" is not the same process twice.
-	err = s.onServer(ctx, p.Memory, p.Limit, func(r *running) *string {
-		s.measure(ctx, r, record.Run{Situation: record.AloneAgain}, alone, 1)
-		for range 2 {
-			s.measure(ctx, r, record.Run{Situation: record.Together}, alone, p.AtOnce)
-		}
-		return s.lastProblem()
-	})
+	together := func(r *running) {
+		s.measure(ctx, r, record.Run{Situation: record.Together}, alone, p.AtOnce)
+	}
+	err = s.usual(ctx,
+		func(r *running) { s.measure(ctx, r, record.Run{Situation: record.AloneAgain}, alone, 1) },
+		together,
+		together,
+	)
 	if err != nil {
 		return err
 	}
@@ -101,14 +103,37 @@ func (s *session) run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	err = s.onServer(ctx, p.Memory, p.Limit, func(r *running) *string {
-		s.finished(ctx, r)
-		return s.lastProblem()
-	})
-	if err != nil {
+	var finished []func(*running)
+	for _, cut := range p.Cuts {
+		finished = append(finished, func(r *running) { s.finished(ctx, r, cut) })
+	}
+	if err := s.usual(ctx, finished...); err != nil {
 		return err
 	}
 	return s.kills(ctx)
+}
+
+// usual makes runs, each of which adds one run to the record, on servers with
+// the usual memory: all on one server, or, for a kind that uses again what it
+// calculated, each on a new one, or a run could be answered out of what the run
+// before it left.
+func (s *session) usual(ctx context.Context, runs ...func(*running)) error {
+	perServer := len(runs)
+	if s.plan.Kind.Fresh {
+		perServer = 1
+	}
+	for some := range slices.Chunk(runs, perServer) {
+		err := s.onServer(ctx, s.plan.Memory, s.plan.Limit, func(r *running) *string {
+			for _, run := range some {
+				run(r)
+			}
+			return s.lastProblem()
+		})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // lastProblem is the Problem of the newest run.
@@ -184,26 +209,24 @@ func (s *session) onServer(ctx context.Context, memory, limit int, use func(*run
 	return nil
 }
 
-// finished asks, for each cut, for the rest of each answer of "alone": the
-// question and the first cut tokens are sent as one new request.
-func (s *session) finished(ctx context.Context, r *running) {
+// finished asks for the rest of each answer of "alone": the question and the
+// first cut tokens are sent as one new request.
+func (s *session) finished(ctx context.Context, r *running, cut int) {
 	alone := s.record.Runs[0].Answers
-	for _, cut := range s.plan.Cuts {
-		var asks []question
-		var missing error
-		for i, q := range s.plan.Questions {
-			at := slices.IndexFunc(alone, func(a record.Answer) bool { return a.Question == i+1 })
-			if at < 0 || len(alone[at].Tokens) < cut {
-				if missing == nil {
-					missing = fmt.Errorf("question %d: no answer of at least %d tokens when alone", i+1, cut)
-				}
-				continue
+	var asks []question
+	var missing error
+	for i, q := range s.plan.Questions {
+		at := slices.IndexFunc(alone, func(a record.Answer) bool { return a.Question == i+1 })
+		if at < 0 || len(alone[at].Tokens) < cut {
+			if missing == nil {
+				missing = fmt.Errorf("question %d: no answer of at least %d tokens when alone", i+1, cut)
 			}
-			send := slices.Concat(q, alone[at].Tokens[:cut])
-			asks = append(asks, question{number: i + 1, send: send, length: s.plan.Length - cut})
+			continue
 		}
-		run := record.Run{Situation: record.Finished, Cut: cut}
-		note(&run.Problem, missing)
-		s.measure(ctx, r, run, asks, 1)
+		send := slices.Concat(q, alone[at].Tokens[:cut])
+		asks = append(asks, question{number: i + 1, send: send, length: s.plan.Length - cut})
 	}
+	run := record.Run{Situation: record.Finished, Cut: cut}
+	note(&run.Problem, missing)
+	s.measure(ctx, r, run, asks, 1)
 }

@@ -1,0 +1,22 @@
+Server build: program=0000 system=made/up
+Command: made-up-engine -serve 127.0.0.1:{port}
+Processor: a made-up processor
+Path: safe: no server says that it breaks a rule
+Compared: a fingerprint of all scores for every new token.
+
+3 questions, 4 tokens each              changed       changed at    scores changed    at            tokens per step            pushed out
+alone, again                            0 of 3        -             0 of 3            -             -                          0
+together, run 1                         0 of 3        -             2 of 3            1 to 3        3.0                        0
+together, run 2                         1 of 3        3             1 of 3            2             3.0                        0
+too little memory                       0 of 3        -             0 of 3            -             -                          1
+finished by a new request, cut 1        0 of 3        -             1 of 3            2             -                          0
+finished by a new request, cut 2        0 of 3        -             0 of 3            -             -                          0
+killed, cut 1                           0 of 3        -             0 of 3            -             -                          0
+killed, cut 2                           REFUSED
+    question 2: 3 tokens arrived in 3 events that do not count 1, 2, 3: replace this question
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at, at: the earliest and the latest position at which an answer first differs, in tokens, then in scores.
+tokens per step: tokens written per step, a lower bound: a step may only read.
+This table is about what happened in these situations, for this model, on this type of processor.

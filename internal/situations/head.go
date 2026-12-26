@@ -3,8 +3,12 @@ package situations
 // The head of a results file: what ran, and on what.
 
 import (
+	"errors"
+	"fmt"
+	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/abd-ulbasit/same-tokens/internal/record"
@@ -13,7 +17,7 @@ import (
 
 // newHead is everything of the head that is known before a server starts.
 func newHead(p Plan) (record.Head, error) {
-	files, err := server.Files(p.Command)
+	files, err := headFiles(p)
 	if err != nil {
 		return record.Head{}, err
 	}
@@ -30,7 +34,24 @@ func newHead(p Plan) (record.Head, error) {
 		Format: 1, System: runtime.GOOS + " " + runtime.GOARCH, Processor: name,
 		Command: folderless(p.Command), Files: files,
 		Questions: len(p.Questions), Length: p.Length,
+		Speaks: p.Kind.Name, Unsaid: slices.Clone(p.Kind.Unsaid),
 	}, nil
+}
+
+// headFiles are the files of the command and those in p.Also. Each of those must
+// be a file: server.Files passes over a word that names none, as it must for the
+// words of a command.
+func headFiles(p Plan) ([]record.File, error) {
+	for _, path := range p.Also {
+		info, err := os.Stat(path)
+		if err == nil && !info.Mode().IsRegular() {
+			err = errors.New("it is not a file")
+		}
+		if err != nil {
+			return nil, fmt.Errorf("listing the file %s given besides the command: %w", path, err)
+		}
+	}
+	return server.Files(slices.Concat(p.Command, p.Also))
 }
 
 // folderless is the command with the folders taken out: of each argument, and of

@@ -25,7 +25,9 @@ func (r *running) askOne(ctx context.Context, q question, limit time.Duration) (
 	if err != nil {
 		return record.Answer{}, fmt.Errorf("question %d: %w", q.number, r.why(ctx, err))
 	}
-	return record.Answer{Question: q.number, Sent: q.send, Tokens: answer.Tokens, Cached: answer.Cached}, nil
+	// Scores and start mark as they came: what is missing stays missing.
+	return record.Answer{Question: q.number, Sent: q.send, Tokens: answer.Tokens, Cached: answer.Cached,
+		Scores: answer.Scores, Start: answer.Start}, nil
 }
 
 // askAll asks the questions in order and keeps atOnce of them in progress as

@@ -1,8 +1,9 @@
 package main
 
-// show: judge a file again. It asks no server.
+// show: judge a file again, a table's or a price's. It asks no server.
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -26,12 +27,24 @@ func showCommand(args []string, stdout io.Writer) (bool, error) {
 	return show(flags.Arg(0), *speedPath, stdout)
 }
 
-// show prints the table of the results file, with the price of the speed file
-// when one is named. What is written is exactly what table.Print gives.
+// show prints what the file holds: the table of a results file, with the price
+// of the speed file when one is named, or the price of a price file. The kinds
+// are told apart as record does it: each reads only what it wrote itself.
 func show(path, speedPath string, stdout io.Writer) (refused bool, err error) {
-	r, err := readFile(path, record.Read)
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return false, err
+	}
+	r, notResults := record.Read(bytes.NewReader(data))
+	if notResults != nil {
+		p, notPrice := record.ReadPrice(bytes.NewReader(data))
+		switch {
+		case notPrice != nil:
+			return false, fmt.Errorf("%s: %w\nand it is no price file: %w", path, notResults, notPrice)
+		case speedPath != "":
+			return false, fmt.Errorf("%w: %s is a price file, -speed goes under a table", errUsage, path)
+		}
+		return showPrice(p, stdout)
 	}
 	var price *judge.Price
 	if speedPath != "" {
@@ -56,6 +69,16 @@ func show(path, speedPath string, stdout io.Writer) (refused bool, err error) {
 	}
 	bad := func(row judge.Row) bool { return row.Code != judge.Counts }
 	return refused || slices.ContainsFunc(rows, bad), nil
+}
+
+// showPrice is the one way to the text of a price: "price" prints it through
+// here too. The words are those of package table, which the gate asks as well.
+func showPrice(p record.Price, stdout io.Writer) (refused bool, err error) {
+	paths := judge.PathPrice(p)
+	if err := table.Price(stdout, p, paths); err != nil {
+		return false, err
+	}
+	return paths.Code != judge.Counts, nil
 }
 
 // memory is what the first server of a file was given.
