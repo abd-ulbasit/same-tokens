@@ -104,6 +104,12 @@ func heldBack(t *testing.T, engine own.Client, pid, n int) own.Client {
 // pass writes the requests to the stopped engine, lets it go on and hands each
 // answer back.
 func pass(port, pid int, from []net.Conn, asked []*http.Request) (err error) {
+	// Also when no answer can be handed back: who asked must not wait for it.
+	defer func() {
+		for _, c := range from {
+			c.Close()
+		}
+	}()
 	to := make([]net.Conn, len(from))
 	for i := range to {
 		if to[i], err = net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port)); err != nil {

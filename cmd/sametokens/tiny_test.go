@@ -64,8 +64,9 @@ func tinyRun(b bench, program string, more ...string) (record.Record, result) {
 	got := b.call(append([]string{"run", "-server", "engine", "-o", b.path("out.json"), "-questions", b.path("q.json"),
 		"-logs", b.path("logs"), "-length", strconv.Itoa(tinyAnswer), "-cuts", strconv.Itoa(tinyCut),
 		"-memory", "256", "-low-memory", "40",
-		// A front that lost a question must not be waited for as long as usual.
-		"-answer-limit", "30s", "--", b.tinyScript(program), "-serve", "127.0.0.1:{port}",
+		// A front that lost a question makes three rows wait this long: less than the minute
+		// that a plant has, so that the test says what is wrong.
+		"-answer-limit", "15s", "--", b.tinyScript(program), "-serve", "127.0.0.1:{port}",
 		"-model", model, "-sizes", "tiny", "-together", "8", "-blocks", "{memory}"},
 		more...)...)
 	if got.stdout == "" {
