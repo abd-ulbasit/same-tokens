@@ -11,7 +11,8 @@ import "github.com/abd-ulbasit/same-tokens/internal/record"
 // everything else that has it. Without such a run, or when it never had a server,
 // the mark is "" and says nothing of the others: such a file is refused anyway.
 func lowServer(path string, r record.Record, p *problems) string {
-	low, its := "", -1
+	var low string
+	var its int // the run that gave low, read only when there is one
 	for i, run := range r.Runs {
 		if run.Situation == record.LowMemory {
 			low, its = run.Before.Start, i

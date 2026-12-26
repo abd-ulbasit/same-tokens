@@ -51,9 +51,19 @@ func TestVLLMOnDisk(t *testing.T) {
 	spoilt := honestVLLM("auto")
 	spoilt.record.Kills[len(spoilt.record.Kills)-1].PortClosed = false
 	writeTable(t, dir, "auto", spoilt)
-	_, err = VLLM(dir)
+	notes, err = VLLM(dir)
 	problemsAre(t, err, []string{dir + `/auto.json: the row "killed", cut 96 is refused`})
+	// The refused row has no number to show.
+	if len(notes) != 19 {
+		t.Errorf("notes with a refused row: %q", notes)
+	}
 	writeTable(t, dir, "auto", honestVLLM("auto"))
+
+	// A text that is not there is told once, as missing.
+	remove(t, dir, "float32.txt")
+	_, err = VLLM(dir)
+	problemsAre(t, err, []string{dir + ": float32.txt is missing"})
+	writeTable(t, dir, "float32", honestVLLM("float32"))
 
 	// The two exchanged: each file is held to the design of its new name, which
 	// the judge does not know.

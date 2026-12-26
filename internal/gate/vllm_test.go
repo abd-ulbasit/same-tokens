@@ -1,6 +1,7 @@
 package gate
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -193,6 +194,40 @@ func TestVLLMMachine(t *testing.T) {
 	spoiled(t, false, "no server", []vllmCase{
 		{"none listed", func(r *result) { r.head.Servers = nil }, "no server is listed"},
 	})
+}
+
+// Every message with two values is held to its whole text, typed out here, so
+// that the two cannot change places.
+func TestVLLMWholeText(t *testing.T) {
+	t.Parallel()
+	const designed = "python -m vllm.entrypoints.cli.main serve 93efa2f097d58c2a74874c7e644dbc9b0cee75a2" +
+		" --host 127.0.0.1 --port {port} --served-model-name m --dtype float32 --seed 0" +
+		" --no-enable-prefix-caching --enable-logging-iteration-details --max-num-batched-tokens 2048" +
+		" --no-async-scheduling --block-size 32 --max-model-len 256 --num-gpu-blocks-override {memory}"
+	r := honestVLLM("float32")
+	r.head.Command = append(r.head.Command, "--x")
+	r.head.Files[0].SHA256 = "0123"
+	r.head.Servers[0].Build, r.head.Servers[0].Info = "vLLM v0.36.1", "seed=1"
+	var p problems
+	vllmMade(*r, vllmTableNamed("float32"), &p)
+
+	refused := honestVLLM("auto")
+	refused.record.Kills[len(refused.record.Kills)-1].PortClosed = false
+	vllmRows(*refused, &p)
+
+	want := []string{
+		"vllm/float32.json: the command is\n    " + designed + " --x\n  and must be\n    " + designed,
+		`vllm/float32.json: model.safetensors has sha256 "0123", the pinned one is ` +
+			"80521b40281d6ce74e35c9282c22539e75aa0ac8578892b2a59955ef78d55da1",
+		`vllm/float32.json: a server says it is "vLLM v0.36.1" with "seed=1", want "vLLM v0.36.0" with ` +
+			`"dtype=torch.float32 max_seq_len=256 seed=0 enable_prefix_caching=False speculative_config=None` +
+			` max_num_batched_tokens=2048 async_scheduling=False"`,
+		`vllm/auto.json: the row "killed", cut 96 is refused (still-answers): ` +
+			"question 48: the port was not seen to close after the kill: something may still be serving there",
+	}
+	if got := errors.Join(p...).Error(); got != strings.Join(want, "\n") {
+		t.Errorf("the problems are\n%s\nwant\n%s", got, strings.Join(want, "\n"))
+	}
 }
 
 // The two tables exchanged: each is then held to the other's command and format.
