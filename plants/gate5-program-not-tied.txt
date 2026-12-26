@@ -1,0 +1,7 @@
+# Point 1: the listed program need not be the one that ran.
+file: internal/gate/enginemade.go
+old:
+|words[0] != program || 
+new:
+run: go test ./internal/gate -run '^TestEngineMade$'
+says: --- FAIL: TestEngineMade

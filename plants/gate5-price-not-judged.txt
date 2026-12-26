@@ -1,0 +1,8 @@
+# Point 4: a price that the judge refuses passes.
+file: internal/gate/enginerows.go
+old:
+|price.Code != judge.Counts {
+new:
+|price.Code != price.Code {
+run: go test ./internal/gate -run '^TestEnginePaths$'
+says: --- FAIL: TestEnginePaths

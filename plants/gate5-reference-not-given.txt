@@ -1,0 +1,6 @@
+# milestone-5 reads the reference and holds nothing against it.
+file: internal/gate/engine.go
+old: decideEngine(folder.name, files, ref, p)...)
+new: decideEngine(folder.name, files, nil, p)...)
+run: go test ./internal/gate -run '^TestEngineOnDisk$'
+says: --- FAIL: TestEngineOnDisk

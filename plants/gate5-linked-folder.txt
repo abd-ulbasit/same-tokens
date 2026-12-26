@@ -1,0 +1,8 @@
+# A link to a folder is taken for the folder.
+file: internal/gate/engine.go
+old:
+|err == nil && !info.IsDir() {
+new:
+|err == nil && info == nil {
+run: go test ./internal/gate -run '^TestEngineLinkedFolder$'
+says: --- FAIL: TestEngineLinkedFolder

@@ -1,0 +1,8 @@
+# Point 1: the command of a file is not held to the design.
+file: internal/gate/enginemade.go
+old:
+|!slices.Equal(h.Command, want) {
+new:
+|false && !slices.Equal(h.Command, want) {
+run: go test ./internal/gate -run '^TestEngineMadeIsAsked$'
+says: --- FAIL: TestEngineMadeIsAsked

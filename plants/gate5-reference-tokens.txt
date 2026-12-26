@@ -1,0 +1,8 @@
+# Point 5: the reference's tokens are not held against alone.
+file: internal/gate/engineoutside.go
+old:
+|if !begins(a.Tokens, q.answer) {
+new:
+|if false {
+run: go test ./internal/gate -run '^TestEngineOutside$'
+says: --- FAIL: TestEngineOutside

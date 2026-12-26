@@ -1,0 +1,8 @@
+# Point 1: the runner's files pass in the folder of the Mac.
+file: internal/gate/enginemade.go
+old:
+|if h.System != folder.system {
+new:
+|if h.System == "" {
+run: go test ./internal/gate -run '^TestEngineMade$'
+says: --- FAIL: TestEngineMade

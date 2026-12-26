@@ -1,0 +1,8 @@
+# Point 2: the safe path may change scores.
+file: internal/gate/enginerows.go
+old:
+|row.Changed+row.OtherScores != 0 {
+new:
+|row.Changed != 0 {
+run: go test ./internal/gate -run '^TestEnginePaths$'
+says: --- FAIL: TestEnginePaths

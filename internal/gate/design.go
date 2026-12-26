@@ -46,11 +46,19 @@ func command(model string) []string {
 		"-np", "8", "-kvu", "-ub", "{limit}", "--metrics", "--port", "{port}", "-c", "{memory}"}
 }
 
+// asking is what a design fixes about the questions of a file.
+type asking struct {
+	file, sum, sent   string
+	questions, length int
+}
+
+var llamaAsks = asking{"questions/48.json", questionsSHA256, sentSHA256, questions, length}
+
 // madeAsDesigned holds one file of a folder to all that is fixed in advance.
 func madeAsDesigned(r result, folder string, cuts []int, p *problems) {
 	madeWith(r, folder, p)
 	madeOn(r, folder, p)
-	askedQuestions(r, p)
+	askedQuestions(r.path, r.head, firstAsked(r), llamaAsks, p)
 	if r.kind == speed {
 		speedSettings(r, p)
 		return
@@ -121,17 +129,17 @@ func madeOn(r result, folder string, p *problems) {
 	}
 }
 
-// askedQuestions holds the file to the questions of questions/48.json.
-func askedQuestions(r result, p *problems) {
-	h := r.head
-	if h.QuestionsSHA256 != questionsSHA256 {
-		p.add("%s: the sha256 of the questions is %q, that of questions/48.json is %s", r.path, h.QuestionsSHA256, questionsSHA256)
+// askedQuestions holds a file to the questions of its design. answers are those
+// that the file asked alone, or in its first round.
+func askedQuestions(path string, h record.Head, answers []record.Answer, want asking, p *problems) {
+	if h.QuestionsSHA256 != want.sum {
+		p.add("%s: the sha256 of the questions is %q, that of %s is %s", path, h.QuestionsSHA256, want.file, want.sum)
 	}
-	if h.Questions != questions || h.Length != length {
-		p.add("%s: %d questions and %d tokens per answer, want %d and %d", r.path, h.Questions, h.Length, questions, length)
+	if h.Questions != want.questions || h.Length != want.length {
+		p.add("%s: %d questions and %d tokens per answer, want %d and %d", path, h.Questions, h.Length, want.questions, want.length)
 	}
-	if got := sentSum(firstAsked(r)); got != sentSHA256 {
-		p.add("%s: the tokens sent are not the questions of questions/48.json", r.path)
+	if got := sentSum(answers); got != want.sent {
+		p.add("%s: the tokens sent are not the questions of %s", path, want.file)
 	}
 }
 

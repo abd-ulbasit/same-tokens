@@ -1,0 +1,8 @@
+# A table of our engine that was edited passes.
+file: internal/gate/enginetables.go
+old:
+|!bytes.Equal(kept, made.Bytes()) {
+new:
+|!bytes.Equal(kept, kept) {
+run: go test ./internal/gate -run '^TestEngineOnDisk$'
+says: --- FAIL: TestEngineOnDisk

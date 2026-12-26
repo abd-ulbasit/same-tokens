@@ -1,0 +1,8 @@
+# Point 4: a price without its results file counts as no price.
+file: internal/gate/engine.go
+old:
+|!found["price.json"] && !found["price.txt"]
+new:
+|!found["price.json"]
+run: go test ./internal/gate -run '^TestEngineMissingPrice$'
+says: --- FAIL: TestEngineMissingPrice

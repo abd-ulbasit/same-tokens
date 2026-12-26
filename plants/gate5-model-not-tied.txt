@@ -1,0 +1,8 @@
+# Point 1: an engine may have loaded another model than the listed one.
+file: internal/gate/enginemade.go
+old:
+|if !slices.Equal(said, want) {
+new:
+|if len(said) > 2 {
+run: go test ./internal/gate -run '^TestEngineMade$'
+says: --- FAIL: TestEngineMade

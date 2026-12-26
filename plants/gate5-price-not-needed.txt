@@ -1,0 +1,8 @@
+# Point 4: GitHub's price may be missing.
+file: internal/gate/engine.go
+old:
+|noPrice := !folder.needsPrice && 
+new:
+|noPrice := 
+run: go test ./internal/gate -run '^TestEngineMissingPrice$'
+says: --- FAIL: TestEngineMissingPrice
