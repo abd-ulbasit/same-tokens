@@ -1,0 +1,6 @@
+# A block is taken one token before it is needed.
+file: internal/fake/vllm_line.go
+old: need := blocksFor(len(r.known)) - r.blocks
+new: need := blocksFor(len(r.known)+1) - r.blocks
+run: go test -count=1 -run '^TestVLLMGivesTheRealLogOfPushOuts$' ./internal/fake
+says: --- FAIL: TestVLLMGivesTheRealLogOfPushOuts

@@ -4,8 +4,11 @@ package fake
 // honest one does at each place, and a lie changes one. Each lie is made so that
 // one check of the design's table fails and the others hold, where that can be.
 //
-// A lie that changes one line of a run does it "once since the server was idle":
-// every run of the tool begins on an idle server, so every run has it.
+// Most lies that change one line of a run do it "once since the server was
+// idle": every run of the tool begins on an idle server, so every run has it.
+// Not log-lacks-a-line, log-has-a-line-twice and log-line-of-another-server:
+// each happens once for each server, and only when two requests generate
+// together, so runs "alone" never have them.
 
 import (
 	"maps"

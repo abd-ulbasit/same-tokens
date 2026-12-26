@@ -73,6 +73,10 @@ func start(t *testing.T, args ...string) process {
 			ghost, _ = strconv.Atoi(id)
 		}
 		if _, url, ok := strings.Cut(lines.Text(), "listening on "); ok {
+			// llama.cpp's form, for both servers that are started here.
+			if !strings.HasPrefix(lines.Text(), "0.00.000.000 I srv  server_on_li: listening on ") {
+				t.Errorf("the listening line is %q", lines.Text())
+			}
 			go io.Copy(io.Discard, log)
 			return process{cmd, url, ghost}
 		}

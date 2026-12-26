@@ -1,0 +1,6 @@
+# The older servers say they listen in other words.
+file: cmd/fakeserver/main.go
+old: server_on_li: listening on http://%s\n"
+new: main: listening on http://%s\n"
+run: go test -count=1 -run '^TestEngineKilledInTheMiddle$' ./cmd/fakeserver
+says: --- FAIL: TestEngineKilledInTheMiddle

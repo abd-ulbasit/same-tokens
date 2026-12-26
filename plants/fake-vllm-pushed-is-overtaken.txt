@@ -1,0 +1,10 @@
+# Of two that wait, the second goes in ahead of the one pushed out last, when it has room.
+file: internal/fake/vllm_line.go
+old: r := l.waiting[0]
+new:
+|if len(l.waiting) > 1 && l.waiting[0].counted && blocksFor(len(l.waiting[1].known)) <= l.usable-l.used {
+|			l.waiting[0], l.waiting[1] = l.waiting[1], l.waiting[0]
+|		}
+|		r := l.waiting[0]
+run: go test -count=1 -run '^TestVLLMGivesTheRealLogOfPushOuts$' ./internal/fake
+says: --- FAIL: TestVLLMGivesTheRealLogOfPushOuts

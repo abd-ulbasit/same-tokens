@@ -11,9 +11,10 @@ import (
 	"strings"
 )
 
-// pythonFloat writes a number as Python writes a float.
+// pythonFloat writes a number as the Python library of vLLM's metrics does:
+// with an exponent from a million on, else with a point.
 func pythonFloat(v float64) string {
-	if v >= 1e16 || v >= 1e9 && v != float64(int64(v)) {
+	if v >= 1e6 {
 		return strconv.FormatFloat(v, 'e', -1, 64)
 	}
 	text := strconv.FormatFloat(v, 'f', -1, 64)
