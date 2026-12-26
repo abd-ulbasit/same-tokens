@@ -2,7 +2,8 @@
 # The second server of milestone 5: vLLM's two tables, and the rehearsal before them. The command is that of
 # docs/milestones/5-interfaces.md, which "gate vllm" asks for.
 # Usage: vllm-table.sh float32|auto    one table, about two hours
-#        vllm-table.sh rehearsal       both formats with eight questions; keeps codes, sizes and times only
+#        vllm-table.sh rehearsal       both formats with eight questions; keeps codes, sizes, times and why a
+#                                      run stopped. No answers, and no number of changed answers.
 # It needs Linux on amd64 with /dev/shm, uv, curl, go, g++ and libnuma1.
 #
 # Why: the tables are long to make and public, so they are made the same way everywhere, by one script.
@@ -280,8 +281,12 @@ else
   trap 'halted=1' INT TERM HUP
   if ! cp "$records/$what.json" "$folder/$name.json" || ! cp "$records/$what.txt" "$folder/$name.txt" ||
     ! cp "$records/asked.txt" "docs/evidence/vllm/$name-asked.txt"; then
-    rm -f "${folder:?}/${name:?}.json" "${folder:?}/${name:?}.txt" "docs/evidence/vllm/${name:?}-asked.txt" || true
-    stop "copying to $folder failed. The files are in $records."
+    trap '' INT TERM HUP # a second Ctrl-C must not stop the taking back
+    left=''
+    for file in "$folder/$name.json" "$folder/$name.txt" "docs/evidence/vllm/$name-asked.txt"; do
+      rm -f "${file:?}" || left+=" $file"
+    done
+    stop "copying to $folder failed. The files are in $records.${left:+ Could not remove, do it by hand:$left}"
   fi
   trap 'exit 2' INT TERM HUP
   [[ -z $halted ]] || stop "stopped by a signal."

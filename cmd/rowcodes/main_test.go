@@ -4,17 +4,20 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
 // A table of milestone 1: some of its rows have changed answers, all count.
 const kept = "../../results/mac/q8_0-normal.json"
 
-// A name of a row, then one word. No count of answers can stand in such a line.
-var line = regexp.MustCompile(`^[a-z][a-z ,]*(, cut (32|64|96))?(, run [1-9])? *\t(counts|[a-z]+(-[a-z]+)*)$`)
+// A name of a row, then one word, or the words of what stopped something. No count of answers can stand in the
+// first kind of line.
+var line = regexp.MustCompile(`^([a-z][a-z ,]*(, cut (32|64|96))?(, run [1-9])? *\t(counts|[a-z]+(-[a-z]+)*)|why\t.+)$`)
 
 func codes(t *testing.T, path string) []string {
 	t.Helper()
@@ -39,7 +42,9 @@ func TestRowsThatCount(t *testing.T) {
 	}
 }
 
-func TestARefusedRowGivesItsCode(t *testing.T) {
+// spoiled is the kept table, changed, in a file of its own.
+func spoiled(t *testing.T, change func(*record.Record)) string {
+	t.Helper()
 	file, err := os.Open(kept)
 	if err != nil {
 		t.Fatal(err)
@@ -49,20 +54,96 @@ func TestARefusedRowGivesItsCode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.Runs[len(r.Runs)-1].Problem = "4242 of 48 answers"
+	change(&r)
 	path := filepath.Join(t.TempDir(), "spoiled.json")
-	spoiled, err := os.Create(path)
+	written, err := os.Create(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := record.Write(spoiled, r); err != nil {
+	if err := record.Write(written, r); err != nil {
 		t.Fatal(err)
 	}
-	if err := spoiled.Close(); err != nil {
+	if err := written.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(codes(t, path), "\n"); !strings.Contains(got, "\tstopped") {
+	return path
+}
+
+// A number in an answer stands for all that a rehearsal must not give away.
+const planted = 424242
+
+func TestARefusedRowGivesItsCodeAndWhy(t *testing.T) {
+	path := spoiled(t, func(r *record.Record) {
+		last := &r.Runs[len(r.Runs)-1]
+		last.Answers[0].Tokens[0] = planted
+		last.Problem = "time limit of 10m0s\nwas reached"
+		r.Runs[len(r.Runs)-2].Problem = "time limit of 10m0s was reached"
+	})
+	got := strings.Join(codes(t, path), "\n")
+	if !strings.Contains(got, "\tstopped") {
 		t.Errorf("no row says stopped:\n%s", got)
+	}
+	if n := strings.Count(got, "why\ttime limit of 10m0s was reached"); n != 1 {
+		t.Errorf("the words stand %d times, want once:\n%s", n, got)
+	}
+	if strings.Contains(got, strconv.Itoa(planted)) {
+		t.Errorf("a number of an answer is printed:\n%s", got)
+	}
+}
+
+// why is the line that is printed for one kill that was stopped by these words.
+func why(t *testing.T, problem string) string {
+	t.Helper()
+	path := spoiled(t, func(r *record.Record) {
+		r.Kills = append(r.Kills, record.Kill{Question: 1, Cut: 32, Problem: problem})
+	})
+	lines := codes(t, path)
+	return lines[len(lines)-1]
+}
+
+// The refusal of the real vLLM that a rehearsal did not say.
+const refusal = `{"error":{"message":"1 validation error:\n  Unsupported Media Type: Only 'application/json' is allowed",` +
+	`"type":"BadRequestError","param":null,"code":400}}`
+
+func TestARefusalOfTheServerIsShown(t *testing.T) {
+	long := refusal[:len(refusal)-1] + `,"more":"` + strings.Repeat("x", 300) + `"}`
+	for name, body := range map[string]string{
+		"whole": refusal, "cut at 200": long, "with a quote in it": `{"error":{"message":"say \"json\""}}`,
+	} {
+		words := "HTTP 400 Bad Request: " + client.Short([]byte(body))
+		if got := why(t, words); got != "why\t"+words {
+			t.Errorf("%s: got %q\nwant the words as they are: %q", name, got, words)
+		}
+	}
+	if !strings.Contains(client.Short([]byte(long)), "Only 'application/json' is allowed") {
+		t.Error("the cut lost the words that mattered")
+	}
+}
+
+// hiddenAs asks that of the words only what stands outside the quotes is left.
+func hiddenAs(t *testing.T, piece string) {
+	t.Helper()
+	got := why(t, "the reply was cut off: EOF, after "+client.Short([]byte(piece)))
+	want := regexp.MustCompile(`^why\tthe reply was cut off: EOF, after \([0-9]+ bytes, not shown\)( and more, [0-9]+ bytes)?$`)
+	if !want.MatchString(got) {
+		t.Errorf("of %q is shown: %q", piece, got)
+	}
+}
+
+func TestAnEventWithOnlyTokenIDsIsNotShown(t *testing.T) {
+	hiddenAs(t, `data: {"token_ids":[424242]}`)
+}
+
+func TestWhatIsNoRefusalIsNotShown(t *testing.T) {
+	for _, piece := range []string{
+		`{"id":"cmpl-1","object":"text_completion","created":1,"model":"m",`, // cut before "choices"
+		`{"error":null,"choices":[{"index":0}]}`,
+		`{"error":null,"token_ids":[424242]}`,
+		`{"error":null,"text":"424242"}`,
+		`"text":"say \"424242\""}`,
+		"424242 is not JSON at all",
+	} {
+		hiddenAs(t, piece)
 	}
 }
 

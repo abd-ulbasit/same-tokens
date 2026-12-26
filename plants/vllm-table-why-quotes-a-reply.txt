@@ -1,0 +1,6 @@
+# Only a piece with "choices" is hidden, and an event of a stream gives the answer away.
+file: cmd/rowcodes/main.go
+old: if refusal {
+new: if !strings.Contains(said, "choices") {
+run: go test ./cmd/rowcodes
+says: --- FAIL: TestAnEventWithOnlyTokenIDsIsNotShown

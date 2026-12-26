@@ -3,4 +3,4 @@ file: cmd/rowcodes/main.go
 old: return string(row.Code)
 new: return "counts"
 run: go test ./cmd/rowcodes
-says: --- FAIL: TestARefusedRowGivesItsCode
+says: --- FAIL: TestARefusedRowGivesItsCodeAndWhy

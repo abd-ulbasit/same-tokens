@@ -1,7 +1,10 @@
 # vLLM's two tables and the rehearsal before them, with the real model (docs/milestones/5-interfaces.md, "Its run").
-# What is made is uploaded as an artifact, also when something is refused, to be put into the repository by hand:
-# results/vllm for a table that counts, docs/evidence/vllm for one that does not. The rehearsal keeps codes,
-# sizes and times only. By hand only: it takes hours.
+# The folder of the call is uploaded as an artifact, also when something is refused. Its files are put into the
+# repository by hand: under results/vllm a table that counts, under docs/evidence/vllm one that does not, as the
+# log says. Nothing from the checkout is uploaded. The rehearsal keeps codes, sizes, times and why a run stopped.
+# By hand only: it takes hours.
+#
+# The script takes the place of the step's shell ("exec"), so that a cancelled run reaches it.
 #
 # The tables are two jobs, one after the other. The second starts whatever the first says. Each takes the
 # processor it gets. float32 or auto alone makes one table: only a refused one of the two is ever made again.
@@ -55,7 +58,7 @@ jobs:
           enable-cache: false
       - run: dpkg -s libnuma1 >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y libnuma1)
       - run: lscpu && df -h /dev/shm
-      - run: scripts/vllm-table.sh rehearsal
+      - run: exec scripts/vllm-table.sh rehearsal
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
@@ -92,14 +95,12 @@ jobs:
           enable-cache: false
       - run: dpkg -s libnuma1 >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y libnuma1)
       - run: lscpu && df -h /dev/shm
-      - run: scripts/vllm-table.sh float32
+      - run: exec scripts/vllm-table.sh float32
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
           name: vllm-float32
           path: |
-            results/vllm
-            docs/evidence/vllm
             .cache/vllm-table
             !.cache/vllm-table/bin
             !.cache/vllm-table/venv
@@ -131,14 +132,12 @@ jobs:
           enable-cache: false
       - run: dpkg -s libnuma1 >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y libnuma1)
       - run: lscpu && df -h /dev/shm
-      - run: scripts/vllm-table.sh auto
+      - run: exec scripts/vllm-table.sh auto
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
           name: vllm-auto
           path: |
-            results/vllm
-            docs/evidence/vllm
             .cache/vllm-table
             !.cache/vllm-table/bin
             !.cache/vllm-table/venv

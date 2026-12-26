@@ -10,6 +10,7 @@ set -euo pipefail
 # shellcheck source=/dev/null
 . "$(dirname "$0")/engine-test-lib.sh"
 export MACHINE="Linux x86_64"
+unset DO_NOT_TRACK # the script has to set it
 # How long a played program waits before it gives up, in seconds. It is long, so that a slow machine does not
 # fail the test. A plant sets it short, and the test then stops at its first failure: a mistake that leaves a
 # program running is seen when the program gives up, and every case would wait that long.
@@ -90,7 +91,7 @@ PYTHON
 # thing it writes holds a number that a rehearsal must not keep.
 made "$STUB/sametokens" <<'TOOL'
 echo "sametokens $*" >>"$CALLS"
-env | grep -E '^(VLLM|HF|HUGGING|UV|PIP|PYTHON|TORCH|OMP|MKL|ONEDNN|DNNL|ATEN|CUDA|GO|LD_)[A-Z0-9_]*=' | sort >>"$CODES/env"
+env | grep -E '^(VLLM|HF|HUGGING|UV|PIP|PYTHON|TORCH|OMP|MKL|ONEDNN|DNNL|ATEN|CUDA|GO|LD_|DO_NOT)[A-Z0-9_]*=' | sort >>"$CODES/env"
 echo "core=$(ulimit -c) python=$(command -v python)" >>"$CODES/env"
 verb=$1 out='' logs=''
 if [[ $verb == show ]]; then out=$2; else
@@ -143,12 +144,19 @@ exec /bin/cp "$@"
 CP
 chmod +x "$tmp/bin/cp"
 # $CODES/stop-at-rm: TERM to the script while it removes the old environment, when it runs no program in a group.
+# $CODES/stop-taking-back: TERM to the whole group when a copy that failed is taken back, as a terminal sends it.
+# $CODES/rm-fails holds the name of a file that cannot be removed then.
 cat >"$tmp/bin/rm" <<'RM'
 #!/usr/bin/env bash
 if [[ -e $CODES/stop-at-rm && ${*: -1} == */venv ]]; then
   /bin/rm "$CODES/stop-at-rm"
   kill -TERM "$PPID"
 fi
+if [[ -e $CODES/stop-taking-back && $# == 2 && ${*: -1} == */float32.json ]]; then
+  /bin/rm "$CODES/stop-taking-back"
+  kill -TERM 0
+fi
+[[ ! -e $CODES/rm-fails || $# != 2 || ${*: -1} != */$(<"$CODES/rm-fails") ]] || exit 1
 exec /bin/rm "$@"
 RM
 chmod +x "$tmp/bin/rm"
@@ -176,9 +184,10 @@ count() { grep -c "^$1" "$CALLS" || true; }
 unlocked() { test ! -e "$repo/.cache/engine.lock"; }
 # nothing: no program was run that fetches, installs or builds, and nothing was made in the repository.
 nothing() { [[ ! -s $CALLS && -z $(ls -A "$repo/.cache") && ! -e $repo/results && ! -e $repo/docs ]]; }
-# counted NAME: both files of the table are there, with what show made.
+# counted NAME: both files of the table are there, with what show made. grep, and not $(<file): on bash 5 a file
+# that is not there ends the whole test there, without a word of which check it was.
 counted() {
-  [[ $(<"$out/$1.json") == "json of $1 "* && $(<"$out/$1.txt") == "table of $1 by show "* ]] &&
+  grep -q "^json of $1 " "$out/$1.json" && grep -q "^table of $1 by show " "$out/$1.txt" &&
     grep -q '^torch played' "$evidence/$1-asked.txt" && grep -q '^g++' "$evidence/$1-asked.txt" &&
     grep -q libnuma "$evidence/$1-asked.txt"
 }
@@ -220,7 +229,7 @@ is "the server gets the python of the environment, and no core file" \
   grep -q '^core=0 python=.*/.cache/vllm-table/venv/bin/python$' "$CODES/env"
 for setting in HF_HUB_OFFLINE=1 VLLM_NO_USAGE_STATS=1 VLLM_HOST_IP=127.0.0.1 VLLM_CPU_KVCACHE_SPACE=1 DO_NOT_TRACK=1 \
   HF_HUB_DISABLE_TELEMETRY=1; do
-  is "the server gets $setting" eval 'grep -qx "$setting" "$CODES/env" || [[ $setting == DO_NOT* ]]'
+  is "the server gets $setting" grep -qx "$setting" "$CODES/env"
 done
 is "the space of the RAM disk before and after is kept" eval \
   'grep -q "^before: 0 entries, 12 KiB used, 5000000 KiB free$" "$repo"/.cache/vllm-table/*/shm.txt && grep -q "^after: " "$repo"/.cache/vllm-table/*/shm.txt'
@@ -258,7 +267,7 @@ if part there; then
 tiny && mkdir -p "$out" && echo old >"$out/float32.json" && echo old >"$out/float32.txt" && run float32
 is "a table that is there is not made again" ends 0 "is not made again"
 is "nothing is fetched or run" test ! -s "$CALLS"
-is "it is as it was, and the lock is gone" eval '[[ $(<"$out/float32.json") == old ]] && unlocked'
+is "it is as it was, and the lock is gone" eval 'grep -qx old "$out/float32.json" && unlocked'
 run auto
 is "the other format is still made" counted auto
 tiny && mkdir -p "$out" && echo old >"$out/float32.json" && run float32
@@ -321,6 +330,10 @@ is "a rehearsal ends with 0 when every row counts" ends 0 "== done"
 is "it says the codes, the sizes and the times" eval \
   'says "alone	counts" && says "before: 0 entries" && says "seconds: "'
 is "of both formats" eval '[[ -s $(echo "$repo"/.cache/vllm-table/*/float32-codes.txt) && -s $(echo "$repo"/.cache/vllm-table/*/auto-codes.txt) ]]'
+is "each measured as itself" eval \
+  '[[ $(grep -c "^sametokens run .* --dtype float32 " "$CALLS") == 1 && $(grep -c "^sametokens run .* --dtype auto " "$CALLS") == 1 ]]'
+is "with the RAM disk after each as well as before" eval \
+  'grep -q "^after: " "$repo"/.cache/vllm-table/*/float32-shm.txt && grep -q "^after: " "$repo"/.cache/vllm-table/*/auto-shm.txt'
 is "and nothing that the tool wrote is left or shown" clear_of_answers
 is "no table and no evidence is made" test ! -e "$repo/results" -a ! -e "$repo/docs"
 is "nor is one asked for from show" test "$(count 'sametokens show')" = 0
@@ -362,6 +375,18 @@ tiny && with cp float32.txt && run float32
 is "a full disk at the second file ends with 2" ends 2 "copying to results/vllm failed"
 is "and leaves neither half" eval '! published && [[ ! -e $evidence/float32-asked.txt ]]'
 is "while the files stay in the folder of the call" test -s "$(echo "$repo"/.cache/vllm-table/*/float32.json)"
+# In a group of its own, so that a signal to the group stays in it.
+tiny && with cp float32.txt && with stop-taking-back
+set -m
+"$repo/scripts/vllm-table.sh" float32 >"$tmp/out" 2>&1 &
+script=$!
+set +m
+status=0 && { wait "$script" || status=$?; }
+is "a second stop while a failed copy is taken back ends with 2" ends 2 "copying to results/vllm failed"
+is "and it is all taken back" eval '! published && [[ ! -e $evidence/float32-asked.txt ]]'
+tiny && with cp float32.txt && with rm-fails float32.json && run float32
+is "a file that cannot be taken back is named" ends 2 "Could not remove, do it by hand: results/vllm/float32.json"
+is "and the others are taken back" eval '[[ ! -e $out/float32.txt && ! -e $evidence/float32-asked.txt ]]'
 tiny && with cp-signal float32.json && run float32
 is "a signal while the files are copied ends with 2" test "$status" = 2
 is "after all of them are there" counted float32

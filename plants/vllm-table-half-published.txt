@@ -1,8 +1,8 @@
-# One of the two files stays.
+# One of the files stays.
 file: scripts/vllm-table.sh
 old:
-|    rm -f "${folder:?}/${name:?}.json" "${folder:?}/${name:?}.txt"
+|      rm -f "${file:?}" || left+=" $file"
 new:
-|    rm -f "${folder:?}/${name:?}.txt"
+|      true
 run: scripts/vllm-table-test.sh broken
 says: FAIL    and leaves neither half
