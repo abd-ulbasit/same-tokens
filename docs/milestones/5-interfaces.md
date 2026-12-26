@@ -308,7 +308,7 @@ The PRD: "A table with a refused row is not a result." That stays, for both tabl
 - **A table in which every row counts** goes to `results/vllm/`, `float32` or `auto`, as `.json` and `.txt`, whatever it says. The first that counts is the result. It is not made again: not for other numbers, and not for another processor.
 - **A table with a refused row** goes to `docs/evidence/vllm/` with its reason and **stays there,** also when a later one counts.
 - **It is made again only after a named fault was found and mended:** one of ours, or of the machine. The commit that adds the new table names the fault and the change that mended it. **That it was refused is no reason.** `control-changed` above all: to try until alone happens to repeat itself would be to choose the nicer half. If no fault is found, the refusal is the finding.
-- **A run that ends without a table** (a time limit, a stop, exit code 2) is treated as a refused one: its reason is written down, it is counted, and it is repeated only after the fault was named. A machine that GitHub took away is such a fault.
+- **A run that ends without a table** (a time limit, a stop, exit code 2) is treated as a refused one: its reason is written down, it is counted, and it is repeated only after the fault was mended. A stop by us is never a reason for a second run, and a time limit needs its cause mended. The one fault that nobody can mend is a machine that GitHub lost: GitHub's own message says so, and it is quoted.
 - **The README says how many tables were refused and why,** beside the ones that count.
 - vLLM's two tables come from two machines anyway, so only the one that was refused is made again. The workflow can make one alone.
 
@@ -427,7 +427,7 @@ The pull requests and their order are in [5.md](5.md#the-tasks). They are few be
 
 - **J4a and J4b are the ones to read slowly.** The reviewer looks for a file of llama.cpp that is refused today and counts tomorrow, and for a run of our engine with a kept block that counts. J2 has to be merged before.
 - **5.** For llama.cpp and vLLM the order and number of servers stay as they are.
-- **8.** Our engine's tables follow [the rules for vLLM's](#what-is-published-and-what-the-gate-asks): no second try without a named fault. A safe table refused with `control-changed` or `contradiction` is the finding of this milestone, not a reason to try again. **`safe` and `fast` count only as a pair, made by one call on one machine:** the script copies both or none, so a pair in which one is refused is made again as a pair, and stays in `docs/evidence/` whole.
+- **8.** Our engine's tables follow [the rules for vLLM's](#what-is-published-and-what-the-gate-asks): no second try without a named fault. A safe table refused with `control-changed` or `contradiction` is the finding of this milestone, not a reason to try again. **`safe` and `fast` count only as a pair, made by one call on one machine:** the script copies both or none, so a pair in which one is refused is made again as a pair, and stays in `docs/evidence/` whole. The README gives the numbers of the half that would have counted, so that no number leaves with its refused partner.
 - **V1 to V3** change no rule for another server. In JV2 the one to read slowly is `lost`: the reviewer looks for a log that is wrong and passes with too little memory.
 
 ## Proposal for the PRD
