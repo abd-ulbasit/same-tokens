@@ -113,7 +113,7 @@ It uses `wire.Question`, `listen.ReadToken` and `listen.ReadState`, nothing else
 `judge` has one small table: for each `Speaks`, which rules hold and what `Unsaid` must be, word for word. A name it does not know refuses every row (`not-said`). **For `""` no rule, limit or word changes.**
 
 **No file borrows half of the rules.** These are the new fields: `Head.Speaks`, `Head.Unsaid`, `Server.Broken`, `Counters.Counted`, `Answer.Scores`, `Answer.Start`, `Kill.Scores`, `Kill.Marked`, and with V1 `Head.Features`, `Counters.Steps`, `Kill.First`. A file whose `Speaks` is empty and that has **any** of the others is refused as a whole, table and speed file
-alike. A speed file with `Speaks` is refused too, and a price file with any other than `engine`. For `vllm`, all are refused but `Speaks`, `Unsaid` and the three of V1, and those three are refused for `engine`. A number in a field that `Unsaid` names refuses the run with `not-said`. Until the rules are there nobody may use the fields at all: from task 2 on `record` neither writes nor reads a file with one of them, whatever the server. The last
+alike. A speed file with `Speaks` is refused too, and a price file with any other than `engine`. For `vllm`, all are refused but `Speaks`, `Unsaid` and the three of V1, and those three are refused for `engine`. A number in a field that `Unsaid` names refuses the run with `not-said`, and a kill that says it took tokens from a cache with `cached`. Until the rules are there nobody may use the fields at all: from task 2 on `record` neither writes nor reads a file with one of them, whatever the server. The last
 commit of J4b takes that away and puts these rules in its place, and `vllm` stays unknown until JV2.
 
 **The frozen verdicts must see this.** They work on the text of a file, not on Go values. So today's judge can already be shown a file with `"Unsaid":["Cached","Drafts"]` or `"Speaks":"vllm"` in it: `record` does not read it, and the frozen verdict is "no row counts". Each new field is put, alone and in pairs, into honest
@@ -268,14 +268,14 @@ All are growth between the two readings of a run, but the first. `answers` is ho
 | **every read is explained** | `Reads == answers + pushed` | a push-out without its second read, or a read of somebody else | `log-differs` |
 | **every token has its place** | `Written == Reads + Next`: a read gives one token, and every later step of a request one | lines of other work, a step not logged | `log-differs` |
 | **nobody pushed out: exact** | `Context == Read`. Less is a token nobody calculated, more is one nobody can explain | a cache; a changed line | `cached`, `uncounted` |
-| **pushed out** | `lost = Context - Read - pushed`, and `lost / pushed` is more than the longest question. A request that is read again calculates one token it had not calculated before: the last one, which had only been chosen | nobody had begun an answer | `pushed-too-early` |
+| **pushed out** | `lost = Context - Read - pushed`, and `lost / pushed` is more than the longest question. A request that is read again calculates one token it had not calculated before: the last one, which had only been chosen | nobody had begun an answer | `pushed-too-early`. `Context` below `Read` is `cached` here too |
 | **not more than there was** | `lost <= pushed * (longest question + length)` | context tokens that cannot be these requests' | `uncounted` |
 
 Tried as a throwaway script on the 48 batches of the trial, from both processors, with 1,939 push-outs: the first four hold in all, the fifth in the 10 without a push-out, and the last two in all with 25, 29 and 33 blocks. With fewer blocks the sixth refuses, as it should. With one of the numbers wrong by 1, all were refused but those with wrong context tokens and too little memory (trial, 2). `lost` is the same number as `Context + Next - (Read + Written - answers)`.
 
 **After a push-out no counter checks the context tokens.** The other numbers of a line are tied to counters, this one only to a limit. So this row rests on the log. The PRD asked for counters, and [the owner said yes](#the-owners-yes) to the log for this one number.
 
-**Taken on trust:** with too little memory, a line with a few wrong context tokens passes, and what the program hides in its lines and its counters alike. A wrong `lost` can only make that row count where it should not. It cannot change how many answers differ.
+**Taken on trust:** with too little memory, every number of lost tokens between the two limits passes, and what the program hides in its lines and its counters alike. **That is not little:** in the six batches of the trial with 29 blocks and 27 push-outs, 814 to 926 context tokens fewer, or 2,529 to 2,641 more, would still count. So a wrong log can make that row count although nobody had begun an answer. It cannot change how many answers differ.
 
 **The other rules** are those of llama.cpp, with these in place of what `Unsaid` takes away:
 
