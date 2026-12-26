@@ -6,7 +6,10 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,13 +43,28 @@ func tinyQuestions(t *testing.T) string {
 	return string(text)
 }
 
+// tinyScript writes tiny.sh, which starts the engine at program. The engines that
+// are asked at once, the third to the fifth of a run (both "together" and "too
+// little memory"), get the test binary in front: see front_test.go.
+func (b bench) tinyScript(program string) string {
+	b.t.Helper()
+	b.write("tiny.sh", fmt.Sprintf("#!/bin/sh\ncd '%s'\necho $$ >>pids\ncase $(($(wc -l <pids))) in\n"+
+		"3 | 4 | 5) %s='%s' exec '%s' \"$@\" ;;\nesac\nexec '%s' \"$@\"\n",
+		b.folder, asFront, program, os.Args[0], program))
+	return b.path("tiny.sh")
+}
+
 // tinyRun puts the engine at program through a whole run.
 func tinyRun(b bench, program string, more ...string) (record.Record, result) {
 	b.t.Helper()
+	model, err := filepath.Abs("../../reference/tiny/model.safetensors")
+	if err != nil {
+		b.t.Fatal(err)
+	}
 	got := b.call(append([]string{"run", "-server", "engine", "-o", b.path("out.json"), "-questions", b.path("q.json"),
 		"-logs", b.path("logs"), "-length", strconv.Itoa(tinyAnswer), "-cuts", strconv.Itoa(tinyCut),
-		"-memory", "256", "-low-memory", "40", "--", program, "-serve", "127.0.0.1:{port}",
-		"-model", "../../reference/tiny/model.safetensors", "-sizes", "tiny", "-together", "8", "-blocks", "{memory}"},
+		"-memory", "256", "-low-memory", "40", "--", b.tinyScript(program), "-serve", "127.0.0.1:{port}",
+		"-model", model, "-sizes", "tiny", "-together", "8", "-blocks", "{memory}"},
 		more...)...)
 	if got.stdout == "" {
 		b.t.Fatalf("no table, code %d\n%s", got.code, got.stderr)
@@ -71,6 +89,10 @@ func TestTinyEngine(t *testing.T) {
 			b.write("q.json", tinyQuestions(t))
 			r, got := tinyRun(b, program, path.more...)
 			checkTiny(t, r, got, path.fast)
+			// Without this the run could again depend on who is faster.
+			if batches := string(b.read("batches")); batches != "..." {
+				t.Errorf("%d engines got their questions as one batch, want 3", len(batches))
+			}
 		})
 	}
 }

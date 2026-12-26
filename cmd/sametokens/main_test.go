@@ -24,6 +24,10 @@ import (
 var tool, fakeserver string
 
 func TestMain(m *testing.M) {
+	if program := os.Getenv(asFront); program != "" {
+		fmt.Fprintln(os.Stderr, serveFront(program, os.Args[1:]))
+		os.Exit(1)
+	}
 	if os.Getenv(asEngine) != "" {
 		fmt.Fprintln(os.Stderr, serveEngine(os.Args[1:]))
 		os.Exit(1)
