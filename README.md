@@ -273,7 +273,7 @@ make check     # lint and tests, no model
 make models    # llama.cpp and the small model in two formats, into .cache/: about 2 GB with Python
 make tables    # the four tables, about 25 minutes on the M1 Pro
 make speed     # the price of one token at a time, 6 minutes there: run nothing else meanwhile
-make gate      # are the results complete, and the ones milestone 1 asks for?
+make gate      # are the results complete, and the ones milestones 1 and 5 ask for?
 ```
 
 Your numbers replace those in `results/mac` or `results/runner`. `git diff 'results/*.txt'` shows what changed, and
