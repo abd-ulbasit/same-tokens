@@ -1,0 +1,6 @@
+# check is green although a part of slow failed.
+file: .github/workflows/check.yml
+old: "$CODE $KILLS $SPECS $SLOW" = "success success success success"
+new: "$CODE $KILLS $SPECS" = "success success success"
+run: scripts/check-yml-test.sh
+says: FAIL    check is red when job 3 of code, kills, specs, slow ends 'failure'

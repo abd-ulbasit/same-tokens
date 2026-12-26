@@ -53,6 +53,18 @@ jobs_of() {
   }' "$@"
 }
 
+# part_of K/N PLANT...: the places of the plants of part K, in their order. Job j, from 1,
+# belongs to part (j-1) mod N + 1, so the plants of a job stay together. jobs_of then
+# makes the same jobs from them: of one run: line all jobs but the last hold 8.
+part_of() {
+  local k=${1%/*} n=${1#*/} lines=() line j i
+  shift
+  while IFS= read -r line; do lines+=("$line"); done < <(jobs_of "$@")
+  for ((j = k - 1; j < ${#lines[@]}; j += n)); do
+    for i in ${lines[j]}; do echo "$i"; done
+  done | sort -n
+}
+
 # work NUMBER: a worker. Making the file of a job takes it: with set -C only one can.
 # Not mkdir: that of Ubuntu 26.04 (uutils 0.10.0) sometimes lets two make the same folder.
 # A result gets its name under results/ when it is whole.

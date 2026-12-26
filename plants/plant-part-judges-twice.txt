@@ -1,0 +1,6 @@
+# The parts overlap: plants are judged in more than one.
+file: scripts/plant-workers.sh
+old: j = k - 1; j < ${#lines[@]}; j += n
+new: j = k - 1; j < ${#lines[@]}; j++
+run: scripts/plant-test.sh parts
+says: FAIL    2 parts: each plant is in exactly one part

@@ -140,10 +140,19 @@ module mutants
 mkdir -p "$m/scripts" "$m/internal/tools/mutate"
 cp "$root"/internal/tools/mutate/{main,trial,mutations}.go "$m/internal/tools/mutate/"
 mkdir -p "$m/.github/workflows"
-with_jobs() { echo "        package: [${1// /, }]" >"$m/.github/workflows/check.yml"; }
+# with_jobs "PACKAGE K/N"...: a check.yml whose matrix names these parts.
+with_jobs() {
+  local job
+  for job in "$@"; do
+    echo "          - {name: \"mutants $job\", run: \"mutants PACKAGE=${job% *} PART=${job#* }\"}"
+  done >"$m/.github/workflows/check.yml"
+}
+# with_list "PACKAGE ...": that list in mutants.sh, and one part of each in check.yml.
 with_list() {
+  local package jobs=()
   sed "s|^packages=.*|packages=\"$1\"|" "$scripts/mutants.sh" >"$m/scripts/mutants.sh"
-  with_jobs "$1"
+  for package in $1; do jobs+=("$package 1/1"); done
+  with_jobs ${jobs[@]+"${jobs[@]}"}
 }
 mutants() { expect "$1" "$2" bash "$m/scripts/mutants.sh" "${@:3}"; }
 with_list ""
@@ -165,9 +174,27 @@ mutants fail "internal/gate has Go files but is not in the list" internal/judge
 with_list "internal/judge internal/gate"
 mutants fail "a.go Over: >= becomes > in: return n >= 5" internal/judge
 mutants fail "internal/table is not in the list" internal/table
-# CI must run a job for every package in the list.
-with_jobs "internal/judge"
-mutants fail 'check.yml runs "internal/judge", the list in scripts/mutants.sh is "internal/judge internal/gate"' internal/judge
+# A part is passed on to the tool.
+mutants fail "internal/judge: part 1 of 2: " internal/judge 1/2
+mutants fail "the part is \"3/2\"" internal/judge 3/2
+# CI must run every part of every package in the list, once each, and nothing else.
+all="the parts 1/N to N/N once each"
+with_jobs "internal/judge 1/1"
+mutants fail "runs no part of internal/gate" internal/judge
+with_jobs "internal/judge 1/3" "internal/judge 3/3" "internal/gate 1/1"
+mutants fail "$all" internal/judge
+with_jobs "internal/judge 1/2" "internal/gate 1/1"
+mutants fail "$all" internal/judge
+with_jobs "internal/judge 1/2" "internal/judge 2/2" "internal/judge 2/2" "internal/gate 1/1"
+mutants fail "$all" internal/judge
+with_jobs "internal/judge 1/1" "internal/gate 1/1" "internal/table 1/1"
+mutants fail "$all" internal/judge
+with_jobs "internal/judge 1/1" "internal/gate 1/1"
+echo '          - {name: "mutants internal/judge 1/1", run: "mutants PACKAGE=internal/judge"}' >>"$m/.github/workflows/check.yml"
+mutants fail "names a mutation job in a way that is not understood" internal/judge
+# And all of that lets a right matrix through, to the changes themselves.
+with_jobs "internal/judge 2/2" "internal/gate 1/1" "internal/judge 1/2"
+mutants fail "a.go Over: >= becomes > in: return n >= 5" internal/judge
 
 [ "$failed" -eq 0 ] && echo "ok      the Go checks fail when they should"
 exit "$failed"

@@ -49,7 +49,7 @@ func sample(t *testing.T, code, test, list string) {
 func expect(t *testing.T, want string) {
 	t.Helper()
 	var out strings.Builder
-	err := check(".", &out)
+	err := check(".", part{}, &out)
 	switch {
 	case want == "" && err != nil:
 		t.Fatalf("want a pass, got %v\n%s", err, out.String())
@@ -173,7 +173,7 @@ func TestAChangeThatDoesNotCompileIsNamed(t *testing.T) {
 		sample(t, "package sample\n\nfunc join(a, b string) string {\n\t"+line+"\n}\n",
 			"package sample\n\nimport \"testing\"\n\nfunc TestJoin(t *testing.T) { join(\"a\", \"b\") }\n", "")
 		var out strings.Builder
-		err := check(".", &out)
+		err := check(".", part{}, &out)
 		for _, want := range []string{"1 did not compile", "did not compile:\nover.go join: + becomes - in: " + line} {
 			if !strings.Contains(out.String(), want) {
 				t.Errorf("want %q in:\n%s", want, out.String())
@@ -215,7 +215,7 @@ func refuse(n int) string {
 
 func TestPackageThatIsGone(t *testing.T) {
 	t.Chdir(t.TempDir())
-	if err := check("./internal/gone", &strings.Builder{}); err == nil {
+	if err := check("./internal/gone", part{}, &strings.Builder{}); err == nil {
 		t.Fatal("a listed package that does not exist passed")
 	}
 }

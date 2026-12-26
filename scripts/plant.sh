@@ -8,6 +8,11 @@
 # Usage: plant.sh [NAME], all plants without it. It ends with 0 when each was caught,
 # with 1 when one was not, and with 2 when it could not run.
 #
+# PLANTS_PART="K/N", 1 <= K <= N <= 16, runs one of N parts, so that N machines can
+# share a long run; empty or not set is all. It divides the jobs (see below) of all
+# plants, and works only without a NAME. A part with no plant ends with 2: there are
+# then more parts than jobs, and who asked for them is wrong.
+#
 # PLANTS_AT_ONCE, 1 to 16 and 1 without it, is how many workers run plants at once.
 # A worker has its own folder for the copy and temporary files; all share the source
 # and the build cache. Plants with the same run: line make a job, of at most 8, and a
@@ -49,6 +54,16 @@ case $at_once in
   [1-9] | 1[0-6]) ;;
   *) die "PLANTS_AT_ONCE is '$at_once': it must be a whole number from 1 to 16" ;;
 esac
+part=${PLANTS_PART-}
+if [ -n "$part" ]; then
+  [ $# -eq 0 ] || die "PLANTS_PART is '$part' and a plant is named: a part is of all plants"
+  [[ $part =~ ^([1-9]|1[0-6])/([1-9]|1[0-6])$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] ||
+    die "PLANTS_PART is '$part': it must be K/N with 1 <= K <= N <= 16"
+fi
+# A plant may run plant.sh or make itself. Neither may see which part this is.
+unset PLANTS_PART MAKEFLAGS MAKEOVERRIDES MFLAGS
+# shellcheck source=scripts/plant-workers.sh
+. scripts/plant-workers.sh
 plants=()
 if [ $# -eq 1 ]; then
   [ -f "plants/$1.txt" ] || die "there is no plant '$1': no file plants/$1.txt"
@@ -64,6 +79,13 @@ else
     esac
   done
 fi
+if [ -n "$part" ]; then
+  all=${#plants[@]} chosen=()
+  [ "$all" -eq 0 ] || while IFS= read -r i; do chosen+=("${plants[i]}"); done < <(part_of "$part" "${plants[@]}")
+  plants=(${chosen[@]+"${chosen[@]}"})
+  [ ${#plants[@]} -gt 0 ] || die "part $part holds no plant: the $all plants make too few jobs for so many parts"
+  echo "part ${part%/*} of ${part#*/}: ${#plants[@]} of $all plants" || die "printing the part"
+fi
 if [ ${#plants[@]} -eq 0 ]; then
   echo "NOTE    no plants in plants/ yet: nothing was planted"
   exit 0
@@ -72,8 +94,6 @@ fi
 # One folder for the workers' folders and Go's build cache, which all plants share.
 # Removed at the end, also after a signal: a build cache is large.
 own=$(mktemp -d "${TMPDIR:-/tmp}/plant.XXXXXX")
-# shellcheck source=scripts/plant-workers.sh
-. scripts/plant-workers.sh
 # A second Ctrl-C must not end this before the folder is gone. jobs -p: a signal can come
 # when a worker is running and its number is not in the list yet.
 trap 'trap "" INT TERM HUP; started+=($(jobs -p)); stop; rm -rf "$own"' EXIT

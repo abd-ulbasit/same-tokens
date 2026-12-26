@@ -1,6 +1,6 @@
 # The kills may fail and check is green.
 file: .github/workflows/check.yml
-old: "$CODE $PLANTS $KILLS" = "success success success"
-new: "$CODE $PLANTS" = "success success"
+old: "$CODE $KILLS $SPECS $SLOW" = "success success success success"
+new: "$CODE $SPECS $SLOW" = "success success success"
 run: scripts/check-yml-test.sh
-says: FAIL    check.yml is the text that was looked at
+says: FAIL    check is red when job 1 of code, kills, specs, slow ends 'failure'

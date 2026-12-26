@@ -1,0 +1,6 @@
+# A job that was skipped counts as passed.
+file: scripts/already-checked.sh
+old: .conclusion != "success" and (
+new: .conclusion != "success" and .conclusion != "skipped" and (
+run: scripts/already-checked-test.sh
+says: FAIL    job kills skipped: got 0 yes, want no
