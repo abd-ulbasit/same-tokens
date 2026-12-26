@@ -1,0 +1,6 @@
+# Who finds the lock of a vLLM run looks for the wrong command, finds none, and removes it.
+file: scripts/engine.sh
+old: 'make kills' and 'make second-server' is running
+new: and 'make kills' is running
+run: scripts/engine-test.sh lock
+says: FAIL    engine.sh says that 'make second-server' may hold the lock

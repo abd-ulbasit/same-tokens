@@ -5,4 +5,4 @@ old:
 |
 new:
 run: scripts/check-yml-test.sh
-says: FAIL    make gate asks every gate and keeps every failure
+says: FAIL    and it asks these, each once

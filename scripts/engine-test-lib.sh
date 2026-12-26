@@ -118,6 +118,11 @@ copy() {
   ln -s ../../blobs/it "$1/.cache/hf/hub/m/snapshots/c/model.safetensors"
 }
 
+# Set before the first run too: bash 3.2 ends with 0 at an unset variable when there is a trap for EXIT, so a
+# check that failed before any run would have passed.
+status=none
+: >"$tmp/out"
+: >"$CALLS"
 run() { status=0; "$repo/scripts/engine.sh" "$@" >"$tmp/out" 2>&1 || status=$?; }
 is() { # is MEANING command...
   local meaning=$1

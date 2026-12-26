@@ -127,18 +127,30 @@ is "make check-code runs this" grep -q '^check-code: .* check-yml ' Makefile
 is "and so does make check-kills" grep -q '^check-kills: check-yml ' Makefile
 is "which is the test of the script, then the script" diff <(recipe check-kills) \
   <(printf '%s\n' scripts/kills-test.sh "scripts/kills.sh processes")
-# Each gate is asked, and a failed one is not forgotten when the next one passes.
+# The gates, with a "go" that only writes down what it was asked and fails where it is told to. So it does not
+# matter how the Makefile loses a gate or a failure: another recipe, a prefix, another shell.
 is "make check-code asks the gates" grep -qE '^check-code: .* gate( |$)' Makefile
-is "make gate asks every gate and keeps every failure" diff <(recipe gate) - <<'GATE'
-@failed=0; \
-go run ./cmd/gate milestone-1 results/mac || failed=1; \
-go run ./cmd/gate evidence results/runner || failed=1; \
-go run ./cmd/gate evidence results/larger || failed=1; \
-go run ./cmd/gate tables results || failed=1; \
-go run ./cmd/gate milestone-5 results || failed=1; \
-go run ./cmd/gate vllm results/vllm || failed=1; \
-exit $$failed
-GATE
+is "a file called gate does not stand in for them" grep -qE '^\.PHONY: .* gate( |$)' Makefile
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+printf '%s\n' '#!/bin/sh' 'echo "$*" >>"$ASKED"' '[ "$(grep -c . "$ASKED")" != "$FAILS" ]' >"$tmp/go"
+chmod +x "$tmp/go"
+gates() { # gates N: make gate, where the call number N fails
+  : >"$tmp/asked"
+  PATH=$tmp:$PATH ASKED=$tmp/asked FAILS=$1 make gate
+}
+is "make gate passes when every gate passes" gates 0
+is "and it asks these, each once" diff "$tmp/asked" - <<'GATES'
+run ./cmd/gate milestone-1 results/mac
+run ./cmd/gate evidence results/runner
+run ./cmd/gate evidence results/larger
+run ./cmd/gate tables results
+run ./cmd/gate milestone-5 results
+run ./cmd/gate vllm results/vllm
+GATES
+for ((i = 1; i <= 6; i++)); do
+  is "make gate fails when gate $i does, and still asks them all" eval '! gates "$i" && test "$(grep -c . "$tmp/asked")" = 6'
+done
 # Either of the two makes a failed command of a recipe count for nothing, or not run at all.
 is "no recipe of the Makefile may fail unseen" eval '! grep -qE "\.IGNORE|MAKEFLAGS" Makefile'
 exit "$failed"

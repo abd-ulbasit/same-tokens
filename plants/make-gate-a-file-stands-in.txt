@@ -1,0 +1,6 @@
+# With a file called gate at the top, make finds nothing to do.
+file: Makefile
+old: reference reference-write gate
+new: reference reference-write
+run: scripts/check-yml-test.sh
+says: FAIL    a file called gate does not stand in for them
