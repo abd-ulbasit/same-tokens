@@ -1,0 +1,6 @@
+# Other traffic hides that the server was started another way.
+file: internal/judge/kinds.go
+old: noServer, vllmSettings, noPrefixCache, noGuessing, otherTraffic,
+new: noServer, otherTraffic, vllmSettings, noPrefixCache, noGuessing,
+run: go test -run '^TestVLLMSettings$' ./internal/judge
+says: --- FAIL: TestVLLMSettings

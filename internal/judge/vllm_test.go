@@ -224,12 +224,22 @@ func TestVLLMSettings(t *testing.T) {
 	said("guessing ahead by one step", NoSettings, "async_scheduling=False", "async_scheduling=True")
 	said("a prefix cache", Cached, "caching=False", "caching=True")
 	said("drafts", Drafts, "config=None", "config=SpeculativeConfig(method='draft')")
-	// The settings come before the counts: a server started another way says
-	// nothing by its numbers.
-	cases = append(cases, ruleCase{name: "no features and other traffic", spoil: func(r *record.Record) {
-		r.Features = ""
-		r.Runs[iFirst].After.Read++
-	}, every: NoSettings})
+	// What the log says of the settings comes before the traffic: the numbers of
+	// a server that was started another way explain nothing. The run "alone" is the
+	// one to spoil, because when it is refused, its reason is that of every row.
+	for name, c := range map[string]struct {
+		spoil func(r *record.Record)
+		code  Code
+	}{
+		"no features":        {func(r *record.Record) { r.Features = "" }, NoSettings},
+		"a prefix cache":     {all("caching=False", "caching=True"), Cached},
+		"guessing by drafts": {all("config=None", "config=SpeculativeConfig(method='draft')"), Drafts},
+	} {
+		cases = append(cases, ruleCase{name: name + " and other traffic", spoil: func(r *record.Record) {
+			c.spoil(r)
+			r.Runs[iAlone].After.Read++
+		}, every: c.code})
+	}
 	check(t, vllmHonest, cases)
 }
 
