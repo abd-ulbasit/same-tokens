@@ -60,6 +60,36 @@ func TestVLLMHeldReadsABatchInOneStep(t *testing.T) {
 	}
 }
 
+// A batch with a request missing does not wait for the tool to give up.
+func TestVLLMHeldEndsWhenABatchStaysShort(t *testing.T) {
+	t.Parallel()
+	log := &sharedLog{}
+	o := honestOptions(t, "none", vllmMemory)
+	o.Log = log
+	s, err := newVLLMServer(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.hold()
+	if _, err := s.join(vllmQuestion{Prompt: []int{1, 2, 3}, MaxTokens: 4}); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go s.stepWhen(2, 10*time.Millisecond, func() { close(ended) })
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Fatal("still waiting for the second request")
+	}
+	text, err := io.ReadAll(log.read())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(text), "\nfakeserver: 1 of 2 requests arrived after 10ms\n") {
+		t.Errorf("the log does not say how many arrived:\n%s", text)
+	}
+}
+
 func TestVLLMHeldRefusesAsNewVLLM(t *testing.T) {
 	t.Parallel()
 	if _, err := NewVLLMHeld(VLLMOptions{Lie: "nothing"}, 0, 2); err == nil {

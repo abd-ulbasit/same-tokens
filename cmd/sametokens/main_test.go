@@ -35,7 +35,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	if os.Getenv(asVLLM) != "" {
-		fmt.Fprintln(os.Stderr, serveVLLM(os.Args[1:]))
+		fmt.Fprintln(os.Stderr, "fakeserver:", serveVLLM(os.Args[1:])) // the start serversSaid prints
 		os.Exit(1)
 	}
 	folder, err := os.MkdirTemp("", "sametokens-test")

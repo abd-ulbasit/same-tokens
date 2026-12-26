@@ -59,6 +59,7 @@ type vllmServer struct {
 	options VLLMOptions
 	start   int // of a server in this state folder, for the start mark
 	arrived chan struct{}
+	gathers time.Duration // how long with no new request before the steps start
 
 	mu      sync.Mutex // guards all below
 	line    *vllmLine
@@ -95,7 +96,7 @@ func newVLLMServer(o VLLMOptions) (*vllmServer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("starting the fake vLLM: %w", err)
 	}
-	s := &vllmServer{options: o, start: start, arrived: make(chan struct{}, 1)}
+	s := &vllmServer{options: o, start: start, arrived: make(chan struct{}, 1), gathers: vllmGather}
 	s.line = &vllmLine{usable: o.Blocks - 1, log: o.Log, logSteps: o.LogSteps,
 		settings: vllmSettingsOf(o), vllmHabits: honestVLLM()}
 	lie(s.line)
@@ -179,12 +180,12 @@ func (s *vllmServer) work() {
 
 // gather waits for requests that are about to arrive.
 func (s *vllmServer) gather() {
-	quiet := time.NewTimer(vllmGather)
+	quiet := time.NewTimer(s.gathers)
 	defer quiet.Stop()
 	for {
 		select {
 		case <-s.arrived:
-			quiet.Reset(vllmGather)
+			quiet.Reset(s.gathers)
 		case <-quiet.C:
 			return
 		}

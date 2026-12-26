@@ -12,7 +12,9 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -106,11 +108,45 @@ func runVLLM(t *testing.T, p vllmPlan) vllmRun {
 	if !bytes.Equal(writtenAs(t, run.record), b.read("out.json")) {
 		t.Error("reading the file and writing it again gives other bytes")
 	}
-	if run.record.Features == "" {
-		run.record.Features = playedFeatures
+	features, err := featuresFor(run.record.Features, runtime.GOOS, runtime.GOARCH)
+	if err != nil {
+		t.Fatal(err)
 	}
+	run.record.Features = features
 	run.shown = run.show(t, "seen", run.record)
 	return run
+}
+
+// featuresFor gives the features the file is judged with: what the run found, or
+// the played ones where the machine has none to find. On Linux on amd64, where CI
+// runs, it has: none there means that the tool lost them, and writing some here
+// would hide that.
+func featuresFor(found, goos, goarch string) (string, error) {
+	switch {
+	case found != "":
+		return found, nil
+	case goos == "linux" && goarch == "amd64":
+		return "", errors.New("the file names no processor features, and on linux/amd64 it must")
+	}
+	return playedFeatures, nil
+}
+
+func TestFeaturesAreWrittenOnlyWhereThereAreNone(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		found, goos, goarch, want string
+		refused                   bool
+	}{
+		{found: "avx2 avx512f", goos: "linux", goarch: "amd64", want: "avx2 avx512f"},
+		{goos: "linux", goarch: "amd64", refused: true},
+		{goos: "linux", goarch: "arm64", want: playedFeatures},
+		{goos: "darwin", goarch: "arm64", want: playedFeatures},
+	} {
+		got, err := featuresFor(c.found, c.goos, c.goarch)
+		if got != c.want || (err != nil) != c.refused {
+			t.Errorf("%q on %s/%s: %q, error %v", c.found, c.goos, c.goarch, got, err)
+		}
+	}
 }
 
 func writtenAs(t *testing.T, r record.Record) []byte {

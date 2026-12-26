@@ -1,0 +1,8 @@
+# The tests of the command write features into a file also where the tool must find them.
+file: cmd/sametokens/vllm_check_test.go
+old:
+|case goos == "linux" && goarch == "amd64":
+new:
+|case goos == "linux" && goarch == "none":
+run: go test -count=1 -run '^TestFeaturesAreWrittenOnlyWhereThereAreNone$' ./cmd/sametokens
+says: --- FAIL: TestFeaturesAreWrittenOnlyWhereThereAreNone
