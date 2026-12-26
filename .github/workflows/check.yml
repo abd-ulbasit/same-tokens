@@ -50,9 +50,9 @@ jobs:
 
   plants:
     runs-on: ubuntu-latest
-    # The time grows with the number of files in plants/, and one machine is slower than another: 797 took 16 to
-    # 20 minutes in runs 51812490223 and 51821098309. Raise this before the job gets near it.
-    timeout-minutes: 45
+    # The time grows with the number of files in plants/, and one machine is slower than another: 949 took 20 to
+    # 28 minutes in runs 51875651161 and 51868281716. Raise this before the job gets near it.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,8 +118,9 @@ jobs:
       matrix:
         package: [internal/judge, internal/gate, internal/verdict, internal/handover]
     runs-on: ubuntu-latest
-    # The gate's took 10, 13 and once more than 15 minutes on these machines.
-    timeout-minutes: 30
+    # The judge's took 23 and 28 minutes in runs 51868281716 and 51875651161, and grows with its code and its
+    # tests. Raise this before a job gets near it.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
