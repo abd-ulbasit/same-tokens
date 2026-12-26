@@ -1,0 +1,6 @@
+# A stop while the old files are removed leaves half of the old pair.
+file: scripts/engine-tables.sh
+old: (trap '' INT TERM HUP && rm -f
+new: (rm -f
+run: ENGINE_TABLES_PLANT_GUARD=20 scripts/engine-tables-test.sh signals
+says: FAIL    and leaves no half of the old pair

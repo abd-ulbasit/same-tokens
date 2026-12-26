@@ -1,7 +1,7 @@
 # A copy that fails leaves what was copied before it.
 file: scripts/engine-tables.sh
 old:
-|        rm -f "${out:?}/${each:?}.json" "${out:?}/${each:?}.txt" || true
+|        rm -f "${out:?}/${file:?}" || left+=" $out/$file"
 new:
 |        true
 run: scripts/engine-tables-test.sh broken

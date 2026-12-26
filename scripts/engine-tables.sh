@@ -97,15 +97,20 @@ if ! why=$({ trap '' INT TERM HUP && set -C && : >"$lock"; } 2>&1); then
 'make together' or 'make kills' is running. If none is, remove it: rm -r $lock"
 fi
 locked=$lock
-trap 'exit 2' INT TERM HUP
 [[ -z $halted ]] || stop "stopped by a signal."
 
 # Before anything that can fail: from here on, no file of an earlier run can pass for one of this run.
 names=(safe fast)
 [[ $what == tables ]] || names=(price)
+stale=()
 for name in "${names[@]}"; do
-  rm -f "${out:?}/${name:?}.json" "${out:?}/${name:?}.txt" || stop "removing the old files in $out failed"
+  stale+=("${out:?}/${name:?}.json" "${out:?}/${name:?}.txt")
 done
+# One removal that no stop cuts in two: half of an earlier pair must not stay. The script holds the signal,
+# and the process of rm ignores it, also one to the whole group.
+(trap '' INT TERM HUP && rm -f "${stale[@]}") || stop "removing the old files in $out failed"
+trap 'exit 2' INT TERM HUP
+[[ -z $halted ]] || stop "stopped by a signal."
 
 # The model is known by its sha256, not by where the library keeps it.
 want=$(sed -n 's/^ *"sha256": "\([0-9a-f]\{64\}\)",$/\1/p' reference/tokens.json) && [[ -n $want ]] ||
@@ -155,14 +160,15 @@ tool_run() {
 refused=0
 # publish NAME...: copies both files of every name. All of them or none: a part must not stay.
 publish() {
-  local name each halted=''
+  local name file left='' halted=''
   trap 'halted=1' INT TERM HUP # not between the files
   for name in "$@"; do
     if ! cp "$records/$name.json" "$out/$name.json" || ! cp "$records/$name.txt" "$out/$name.txt"; then
-      for each in "$@"; do
-        rm -f "${out:?}/${each:?}.json" "${out:?}/${each:?}.txt" || true
+      trap '' INT TERM HUP # a second Ctrl-C must not stop the taking back
+      for file in "${@/%/.json}" "${@/%/.txt}"; do
+        rm -f "${out:?}/${file:?}" || left+=" $out/$file"
       done
-      stop "copying to $out failed. The files are in $records."
+      stop "copying to $out failed. The files are in $records.${left:+ Could not remove, do it by hand:$left}"
     fi
   done
   trap 'exit 2' INT TERM HUP

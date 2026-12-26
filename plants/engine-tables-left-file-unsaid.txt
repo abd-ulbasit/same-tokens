@@ -1,0 +1,8 @@
+# A file that cannot be taken back is not named.
+file: scripts/engine-tables.sh
+old:
+| || left+=" $out/$file"
+new:
+| || true
+run: scripts/engine-tables-test.sh broken
+says: FAIL    a file that cannot be taken back is named

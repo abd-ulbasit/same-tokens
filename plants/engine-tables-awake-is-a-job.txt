@@ -4,5 +4,5 @@ old: (caffeinate -i -w $$ >/dev/null 2>&1 &)
 new:
 |caffeinate -i -w $$ >/dev/null 2>&1 &
 |  disown
-run: GUARD=15 scripts/engine-tables-test.sh tables
+run: ENGINE_TABLES_PLANT_GUARD=15 scripts/engine-tables-test.sh tables
 says: FAIL    a stop just after that start does not make it wait either

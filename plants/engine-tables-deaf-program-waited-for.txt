@@ -4,5 +4,5 @@ old:
 |    kill -KILL -- "-$left" 2>/dev/null || true
 |
 new:
-run: GUARD=20 scripts/engine-tables-test.sh signals
+run: ENGINE_TABLES_PLANT_GUARD=20 scripts/engine-tables-test.sh signals
 says: FAIL    without waiting for the program to end by itself

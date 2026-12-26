@@ -2,5 +2,5 @@
 file: scripts/engine-tables.sh
 old: child sleep 30 ||
 new: sleep 30 ||
-run: GUARD=20 scripts/engine-tables-test.sh signals
+run: ENGINE_TABLES_PLANT_GUARD=20 scripts/engine-tables-test.sh signals
 says: FAIL    without waiting for the program to end by itself
