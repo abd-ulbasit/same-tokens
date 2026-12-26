@@ -397,7 +397,8 @@ number against another.
 | llama.cpp, Intel Xeon Platinum 8573C, [16-bit](results/runner/f16-one.txt) | the same | 3.47 times (3.38 to 3.59) |
 
 For our engine: each machine was measured once for this table, and the first measurement that counts is the result. The load before the
-first round was 1.92 on the M1 Pro and 1.36 on the EPYC. TODO(price2) This is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on
+first round was 1.92 on the M1 Pro and 1.36 on the EPYC. A second run on GitHub, only to compare, got another processor, an AMD
+EPYC 9V74: [1.35 times (1.34 to 1.36)](docs/evidence/price/runner-2.txt). This is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on
 purpose and not tuned. It does not say what the promise costs in a tuned engine. Reading the questions is in the time, and only
 written tokens are counted.
 
