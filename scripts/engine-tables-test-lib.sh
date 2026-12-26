@@ -139,7 +139,7 @@ run() {
 }
 tools() { grep -c "^sametokens $1 " "$CALLS" || true; }
 unlocked() { test ! -e "$repo/.cache/engine.lock"; }
-# new FOLDER NAME...: both files of each name are those of this run. A missing one is asked for first: bash 5 ends
+# new FOLDER NAME...: both files of each name are those of this run. A missing one is asked for first: bash 5.2 ends
 # the whole test at a $(<FILE) that is not there, before it has said what is wrong.
 new() {
   local folder=$1 name
