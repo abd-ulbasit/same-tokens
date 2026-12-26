@@ -1,0 +1,6 @@
+# Each quoted text by itself: cleaning loses the pairs, and words of an answer stand between them.
+file: cmd/rowcodes/main.go
+old: `(?s)".*"|".*$|number -?[0-9][^ ]*`
+new: `"(?:[^"\\]|\\.)*"`
+run: go test ./cmd/rowcodes
+says: --- FAIL: TestNoWordOfAnAnswerIsShownWhereverTheReplyIsCut

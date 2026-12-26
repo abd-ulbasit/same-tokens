@@ -1,0 +1,6 @@
+# The file of what was asked is not taken back after a copy that failed.
+file: scripts/vllm-table.sh
+old:  "docs/evidence/vllm/$name-asked.txt"; do
+new: ; do
+run: scripts/vllm-table-test.sh broken
+says: FAIL    and none of the three is left

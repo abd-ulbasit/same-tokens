@@ -375,6 +375,9 @@ tiny && with cp float32.txt && run float32
 is "a full disk at the second file ends with 2" ends 2 "copying to results/vllm failed"
 is "and leaves neither half" eval '! published && [[ ! -e $evidence/float32-asked.txt ]]'
 is "while the files stay in the folder of the call" test -s "$(echo "$repo"/.cache/vllm-table/*/float32.json)"
+tiny && with cp float32-asked.txt && run float32
+is "a full disk at the third file ends with 2" ends 2 "copying to results/vllm failed"
+is "and none of the three is left" eval '! published && [[ ! -e $evidence/float32-asked.txt ]]'
 # In a group of its own, so that a signal to the group stays in it.
 tiny && with cp float32.txt && with stop-taking-back
 set -m

@@ -91,11 +91,12 @@ func TestARefusedRowGivesItsCodeAndWhy(t *testing.T) {
 	}
 }
 
-// why is the line that is printed for one kill that was stopped by these words.
+// why is the line that is printed for one kill that was stopped by these words,
+// which are cleaned before they are stored, as for a real run.
 func why(t *testing.T, problem string) string {
 	t.Helper()
 	path := spoiled(t, func(r *record.Record) {
-		r.Kills = append(r.Kills, record.Kill{Question: 1, Cut: 32, Problem: problem})
+		r.Kills = append(r.Kills, record.Kill{Question: 1, Cut: 32, Problem: record.Clean(problem)})
 	})
 	lines := codes(t, path)
 	return lines[len(lines)-1]
@@ -108,15 +109,13 @@ const refusal = `{"error":{"message":"1 validation error:\n  Unsupported Media T
 func TestARefusalOfTheServerIsShown(t *testing.T) {
 	long := refusal[:len(refusal)-1] + `,"more":"` + strings.Repeat("x", 300) + `"}`
 	for name, body := range map[string]string{
-		"whole": refusal, "cut at 200": long, "with a quote in it": `{"error":{"message":"say \"json\""}}`,
+		"whole": refusal, "cut at 200": long,
 	} {
 		words := "HTTP 400 Bad Request: " + client.Short([]byte(body))
-		if got := why(t, words); got != "why\t"+words {
-			t.Errorf("%s: got %q\nwant the words as they are: %q", name, got, words)
+		// Cleaning takes the line break of the reply for a path. The rest stays.
+		if got := why(t, words); got != "why\t"+record.Clean(words) || !strings.Contains(got, "Only 'application/json' is allowed") {
+			t.Errorf("%s: got %q\nwant the words as they were stored: %q", name, got, record.Clean(words))
 		}
-	}
-	if !strings.Contains(client.Short([]byte(long)), "Only 'application/json' is allowed") {
-		t.Error("the cut lost the words that mattered")
 	}
 }
 
@@ -134,6 +133,33 @@ func TestAnEventWithOnlyTokenIDsIsNotShown(t *testing.T) {
 	hiddenAs(t, `data: {"token_ids":[424242]}`)
 }
 
+func TestNoWordOfAnAnswerIsShownWhereverTheReplyIsCut(t *testing.T) {
+	const reply = `{"choices":[{"text":"He said, \"hello there\" and","token_ids":[424242,515151]}]}`
+	for cut := 1; cut <= len(reply); cut++ {
+		for _, body := range []string{reply[:cut], reply[strings.Index(reply, "He"):][:min(cut, 40)]} {
+			got := why(t, "the reply was cut off: EOF, after "+client.Short([]byte(body)))
+			for _, word := range []string{"said", "hello", "there", "424", "515"} {
+				if strings.Contains(got, word) {
+					t.Errorf("cut at %d, of %q is shown: %q", cut, body, got)
+				}
+			}
+		}
+	}
+}
+
+func TestANumberThatDidNotFitAndAnUnpairedQuoteAreNotShown(t *testing.T) {
+	for words, want := range map[string]string{
+		"json: cannot unmarshal number 424242.5 into Go value": "json: cannot unmarshal number (not shown) into Go value",
+		"json: cannot unmarshal number -424242 into Go value":  "json: cannot unmarshal number (not shown) into Go value",
+		`it said "424242 and no more`:                          "it said (19 bytes, not shown)",
+		`it said "`:                                            "it said (1 bytes, not shown)",
+	} {
+		if got := why(t, words); got != "why\t"+want {
+			t.Errorf("of %q: got %q, want %q", words, got, want)
+		}
+	}
+}
+
 func TestWhatIsNoRefusalIsNotShown(t *testing.T) {
 	for _, piece := range []string{
 		`{"id":"cmpl-1","object":"text_completion","created":1,"model":"m",`, // cut before "choices"
@@ -142,6 +168,8 @@ func TestWhatIsNoRefusalIsNotShown(t *testing.T) {
 		`{"error":null,"text":"424242"}`,
 		`"text":"say \"424242\""}`,
 		"424242 is not JSON at all",
+		// A refusal too, but cleaning leaves it unreadable, so it stays hidden.
+		`{"error":{"message":"say \"424242\""}}`,
 	} {
 		hiddenAs(t, piece)
 	}

@@ -62,13 +62,22 @@ func printCodes(args []string, stdout io.Writer) error {
 	return nil
 }
 
-// An error can quote a piece of a server's reply, in Go's way of quoting.
-var quoted = regexp.MustCompile(`"(?:[^"\\]|\\.)*"`)
+// What of a server's reply can stand in an error: everything from the first
+// quote mark to the last, or to the end when there is only one, and a number
+// that did not fit. It is not one quoted text after the other: record.Clean takes
+// the backslashes before an inner quote for a path, and the pairs are lost.
+var quoted = regexp.MustCompile(`(?s)".*"|".*$|number -?[0-9][^ ]*`)
 
 // hidden leaves a quoted piece only when it is a server's refusal. A piece of a
 // reply to a question can hold the answer, also when it is cut short or is one
 // event of a stream, so whatever is not plainly a refusal is not shown.
 func hidden(piece string) string {
+	if strings.HasPrefix(piece, "number ") {
+		return "number (not shown)"
+	}
+	if len(piece) < 2 || !strings.HasSuffix(piece, `"`) { // one quote mark, no partner
+		return fmt.Sprintf("(%d bytes, not shown)", len(piece))
+	}
 	said, err := strconv.Unquote(piece)
 	if err != nil {
 		said = piece[1 : len(piece)-1]
