@@ -1,0 +1,6 @@
+# A crash writes gigabytes.
+file: scripts/vllm-table.sh
+old: ulimit -c 0 ||
+new: true ||
+run: scripts/vllm-table-test.sh tables
+says: FAIL    the server gets the python of the environment, and no core file

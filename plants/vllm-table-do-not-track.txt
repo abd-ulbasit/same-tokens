@@ -1,0 +1,10 @@
+# A library of the server sends what it does to its makers.
+file: scripts/vllm-table.sh
+old:
+| DO_NOT_TRACK=1
+|child
+new:
+|
+|child
+run: scripts/vllm-table-test.sh tables
+says: FAIL    the server gets DO_NOT_TRACK=1

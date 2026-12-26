@@ -1,0 +1,6 @@
+# The table of the rehearsal goes to the log of GitHub.
+file: scripts/vllm-table.sh
+old: --num-gpu-blocks-override '{memory}' >"$5"
+new: --num-gpu-blocks-override '{memory}' | tee "$5"
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    and nothing that the tool wrote is left or shown

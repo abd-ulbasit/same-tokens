@@ -1,0 +1,6 @@
+# A reader that leaves ends it with the lock left behind.
+file: scripts/vllm-table.sh
+old: trap '' PIPE # a reader
+new: true # a reader
+run: scripts/vllm-table-test.sh broken
+says: FAIL    into a pipe whose reader has left it ends with 2

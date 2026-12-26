@@ -1,0 +1,6 @@
+# A package is taken as the index gives it today.
+file: scripts/vllm-table.sh
+old: --require-hashes --no-deps
+new: --no-deps
+run: scripts/vllm-table-test.sh tables
+says: FAIL    every package is installed with its sha256

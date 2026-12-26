@@ -1,0 +1,8 @@
+# The same words are said for each run that has them.
+file: cmd/rowcodes/main.go
+old:
+| && !slices.Contains(found, words) {
+new:
+| && (true || !slices.Contains(found, words)) {
+run: go test ./cmd/rowcodes
+says: --- FAIL: TestARefusedRowGivesItsCodeAndWhy

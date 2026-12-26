@@ -1,0 +1,6 @@
+# A free space that is not a number passes.
+file: scripts/vllm-table.sh
+old: free=$(shm_free) && [[ $free =~ ^[0-9]+$ ]] ||
+new: free=$(shm_free) ||
+run: scripts/vllm-table-test.sh start
+says: FAIL    nor when its free space cannot be read

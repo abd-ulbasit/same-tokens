@@ -1,0 +1,8 @@
+# The reason of an earlier refusal is lost.
+file: scripts/vllm-table.sh
+old:
+| -e $folder/$what-refused-$n.json || -e $folder/$what-refused-$n.txt 
+new:
+| -z x 
+run: scripts/vllm-table-test.sh refused
+says: FAIL    a second refused table stands beside the first

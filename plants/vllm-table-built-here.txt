@@ -1,0 +1,7 @@
+# A source package is built, with whatever it fetches.
+file: scripts/vllm-table.sh
+old: --only-binary :all: \
+new:
+| \
+run: scripts/vllm-table-test.sh tables
+says: FAIL    every package is installed with its sha256

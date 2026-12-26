@@ -1,0 +1,9 @@
+# A stop does not reach what the program started.
+file: scripts/vllm-table.sh
+old:
+|  set -m
+|  "$@" </dev/null &
+new:
+|  "$@" </dev/null &
+run: GUARD=20 scripts/vllm-table-test.sh signals
+says: FAIL    without waiting for the program to end by itself

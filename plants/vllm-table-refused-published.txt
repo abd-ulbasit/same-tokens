@@ -1,0 +1,6 @@
+# A refused table passes for a result.
+file: scripts/vllm-table.sh
+old: if ((ran || shown)); then
+new: if ((0)); then
+run: scripts/vllm-table-test.sh refused
+says: FAIL    it is not in results/

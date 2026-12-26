@@ -1,0 +1,6 @@
+# A tool that could not run is taken as one that refused.
+file: scripts/vllm-table.sh
+old: ((ran <= 1)) || stop
+new: ((ran <= 200)) || stop
+run: scripts/vllm-table-test.sh broken
+says: FAIL    a tool that ends with 3 ends it with 2

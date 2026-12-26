@@ -1,0 +1,6 @@
+# Half a download passes for the file next time.
+file: scripts/vllm-table.sh
+old: child curl -sSfL -o "$file.part" "$2"
+new: child curl -sSfL -o "$file" "$2"
+run: scripts/vllm-table-test.sh install
+says: FAIL    half a wheel of a fetch that failed does not count

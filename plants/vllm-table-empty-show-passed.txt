@@ -1,0 +1,6 @@
+# An empty table is published.
+file: scripts/vllm-table.sh
+old: ((shown <= 1)) && [[ -s $records/$what.txt ]] || stop
+new: ((shown <= 1)) || stop
+run: scripts/vllm-table-test.sh broken
+says: FAIL    nor is a show that prints nothing taken

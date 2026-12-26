@@ -1,0 +1,8 @@
+# One of the files stays.
+file: scripts/vllm-table.sh
+old:
+|      rm -f "${file:?}" || left+=" $file"
+new:
+|      true
+run: scripts/vllm-table-test.sh broken
+says: FAIL    and leaves neither half

@@ -1,0 +1,6 @@
+# The server splits its steps differently.
+file: scripts/vllm-table.sh
+old: --no-async-scheduling --block-size
+new: --block-size
+run: scripts/vllm-table-test.sh tables
+says: FAIL    the command is the design's

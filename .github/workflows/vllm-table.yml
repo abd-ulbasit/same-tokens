@@ -1,0 +1,145 @@
+# vLLM's two tables and the rehearsal before them, with the real model (docs/milestones/5-interfaces.md, "Its run").
+# The folder of the call is uploaded as an artifact, also when something is refused. Its files are put into the
+# repository by hand: under results/vllm a table that counts, under docs/evidence/vllm one that does not, as the
+# log says. Nothing from the checkout is uploaded. The rehearsal keeps codes, sizes, times and why a run stopped.
+# By hand only: it takes hours.
+#
+# The script takes the place of the step's shell ("exec"), so that a cancelled run reaches it.
+#
+# The tables are two jobs, one after the other. The second starts whatever the first says. Each takes the
+# processor it gets. float32 or auto alone makes one table: only a refused one of the two is ever made again.
+# A table that is in results/vllm is not made again: the script says so, before anything is installed.
+name: vllm-table
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: The rehearsal comes first, once. Then both tables. One alone only after a refused one.
+        type: choice
+        options:
+          - rehearsal
+          - both
+          - float32
+          - auto
+        default: rehearsal
+
+# One run at a time. A run is never cancelled by a later start, which waits.
+concurrency:
+  group: vllm-table
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    if: ${{ inputs.what == 'rehearsal' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # There is no go.sum: the module has no dependencies.
+          cache-dependency-path: go.mod
+      # The same path and key as in engine.yml, so that all share the model.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hf
+          key: model-${{ hashFiles('reference/reference.py') }}
+          restore-keys: model-
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      - run: dpkg -s libnuma1 >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y libnuma1)
+      - run: lscpu && df -h /dev/shm
+      - run: exec scripts/vllm-table.sh rehearsal
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: vllm-rehearsal
+          path: |
+            .cache/vllm-table
+            !.cache/vllm-table/bin
+            !.cache/vllm-table/venv
+            !.cache/vllm-table/wheels
+          # .cache is a hidden folder.
+          include-hidden-files: true
+
+  float32:
+    if: ${{ inputs.what == 'both' || inputs.what == 'float32' }}
+    runs-on: ubuntu-24.04
+    # The design works out about 111 minutes for this table, with its 144 kills.
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.mod
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hf
+          key: model-${{ hashFiles('reference/reference.py') }}
+          restore-keys: model-
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      - run: dpkg -s libnuma1 >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y libnuma1)
+      - run: lscpu && df -h /dev/shm
+      - run: exec scripts/vllm-table.sh float32
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: vllm-float32
+          path: |
+            .cache/vllm-table
+            !.cache/vllm-table/bin
+            !.cache/vllm-table/venv
+            !.cache/vllm-table/wheels
+          include-hidden-files: true
+
+  auto:
+    needs: float32
+    # Also after a float32 table that is refused or was not made, and when float32 is not asked for.
+    if: ${{ !cancelled() && (inputs.what == 'both' || inputs.what == 'auto') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.mod
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/hf
+          key: model-${{ hashFiles('reference/reference.py') }}
+          restore-keys: model-
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.9.18"
+          enable-cache: false
+      - run: dpkg -s libnuma1 >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y libnuma1)
+      - run: lscpu && df -h /dev/shm
+      - run: exec scripts/vllm-table.sh auto
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: vllm-auto
+          path: |
+            .cache/vllm-table
+            !.cache/vllm-table/bin
+            !.cache/vllm-table/venv
+            !.cache/vllm-table/wheels
+          include-hidden-files: true

@@ -1,0 +1,6 @@
+# Both runs of the rehearsal are in float32.
+file: scripts/vllm-table.sh
+old: measure "$dtype" "$questions"
+new: measure float32 "$questions"
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    each measured as itself

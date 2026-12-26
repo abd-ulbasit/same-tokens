@@ -1,0 +1,8 @@
+# The results file does not say which torch answered.
+file: scripts/vllm-table.sh
+old:
+| -also "$wheels/$torch_wheel" \
+new:
+| \
+run: scripts/vllm-table-test.sh tables
+says: FAIL    the command is the design's
