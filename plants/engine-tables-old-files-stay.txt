@@ -1,0 +1,6 @@
+# A file of an earlier run stands in for this one.
+file: scripts/engine-tables.sh
+old: rm -f "${stale[@]}") || stop
+new: true) || stop
+run: scripts/engine-tables-test.sh start
+says: FAIL    and no old table left, which could pass for this run

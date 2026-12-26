@@ -1,0 +1,8 @@
+# A second Ctrl-C ends the removal of a failed copy.
+file: scripts/engine-tables.sh
+old:
+|      trap '' INT TERM HUP # a second
+new:
+|      true # a second
+run: scripts/engine-tables-test.sh broken
+says: FAIL    and it is all taken back

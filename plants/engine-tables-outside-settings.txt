@@ -1,0 +1,6 @@
+# Settings from outside reach the build and the engine.
+file: scripts/engine-tables.sh
+old: unset GOMAXPROCS 
+new: unset 
+run: scripts/engine-tables-test.sh tables
+says: FAIL    settings from outside reach neither the build nor the tool

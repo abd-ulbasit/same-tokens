@@ -1,0 +1,6 @@
+# A later call writes over a refused table.
+file: scripts/engine-tables.sh
+old: records=$(mktemp -d "$work/$what-XXXXXX") ||
+new: records=$work/$what && mkdir -p "$records" ||
+run: scripts/engine-tables-test.sh refused
+says: FAIL    a later call does not remove a refused table

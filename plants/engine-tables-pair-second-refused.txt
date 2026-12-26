@@ -1,0 +1,6 @@
+# A refused fast table does not hold the safe one back.
+file: scripts/engine-tables.sh
+old: if ((safe || code)); then
+new: if ((safe)); then
+run: scripts/engine-tables-test.sh refused
+says: FAIL    neither it nor the one before it is published

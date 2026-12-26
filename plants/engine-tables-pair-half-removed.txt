@@ -1,0 +1,8 @@
+# A copy that fails removes only the table it was at.
+file: scripts/engine-tables.sh
+old:
+|      for file in "${@/%/.json}" "${@/%/.txt}"; do
+new:
+|      for file in "$name.json" "$name.txt"; do
+run: scripts/engine-tables-test.sh broken
+says: FAIL    and leaves none of the four

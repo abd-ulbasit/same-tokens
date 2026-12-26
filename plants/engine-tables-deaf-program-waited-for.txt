@@ -1,0 +1,8 @@
+# A program that does not end at TERM is waited for.
+file: scripts/engine-tables.sh
+old:
+|    kill -KILL -- "-$left" 2>/dev/null || true
+|
+new:
+run: ENGINE_TABLES_PLANT_GUARD=20 scripts/engine-tables-test.sh signals
+says: FAIL    without waiting for the program to end by itself

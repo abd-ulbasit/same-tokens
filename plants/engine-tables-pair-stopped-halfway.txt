@@ -1,0 +1,13 @@
+# A stop after the second of the four copies leaves half the pair.
+file: scripts/engine-tables.sh
+old:
+|${left:+ Could not remove, do it by hand:$left}"
+|    fi
+|
+new:
+|${left:+ Could not remove, do it by hand:$left}"
+|    fi
+|    [[ -z $halted ]] || stop "stopped by a signal."
+|
+run: scripts/engine-tables-test.sh broken
+says: FAIL    after all four are there (safe.txt)

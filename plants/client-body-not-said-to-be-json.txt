@@ -1,0 +1,6 @@
+# vLLM refuses every question that does not say it is JSON.
+file: internal/client/send.go
+old: if len(body) > 0 {
+new: if len(body) < 0 {
+run: go test ./internal/client
+says: --- FAIL: TestABodyIsSaidToBeJSON

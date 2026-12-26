@@ -1,0 +1,6 @@
+# A signal while the files are copied is lost.
+file: scripts/engine-tables.sh
+old: trap 'halted=1' INT TERM HUP # not between
+new: trap '' INT TERM HUP # not between
+run: scripts/engine-tables-test.sh broken
+says: FAIL    a signal while safe.json of the four is copied ends with 2

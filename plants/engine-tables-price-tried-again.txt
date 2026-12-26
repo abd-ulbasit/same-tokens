@@ -1,0 +1,6 @@
+# The price is started again after it was turned away.
+file: scripts/engine-tables.sh
+old: child "$tool" "$@" >"$file" || status=$?
+new: child "$tool" "$@" >"$file" || { child "$tool" "$@" >"$file" || status=$?; }
+run: scripts/engine-tables-test.sh price
+says: FAIL    the tool says whether the machine is busy, and is asked once

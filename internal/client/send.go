@@ -29,13 +29,16 @@ var web = &http.Client{
 	},
 }
 
-// Send sends one request to this machine's port. It returns only a reply with
-// status 200; the caller closes its body.
+// Send sends one request to this machine's port; a body is JSON. It returns only
+// a reply with status 200; the caller closes its body.
 func Send(ctx context.Context, port int, method, path string, body []byte) (*http.Response, error) {
 	url := fmt.Sprintf("http://127.0.0.1:%d%s", port, path)
 	request, err := http.NewRequestWithContext(ctx, method, url, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
+	}
+	if len(body) > 0 {
+		request.Header.Set("Content-Type", "application/json") // vLLM answers 400 without it
 	}
 	response, err := web.Do(request)
 	if err != nil {

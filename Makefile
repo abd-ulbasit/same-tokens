@@ -57,10 +57,11 @@ check-before: ## what lets main skip the long jobs says yes only for a tree that
 check-tables: ## scripts/llama-tables.sh removes old files first and keeps its exit codes (no model)
 	scripts/llama-tables-test.sh
 
-check-engine: ## engine.sh and together.sh pass only what the judge passes; no speed run is replaced (no download)
+check-engine: ## engine.sh, together.sh and engine-tables.sh pass only what counts; no speed run is replaced (no download)
 	scripts/engine-test.sh
 	scripts/engine-speed-test.sh
 	scripts/together-test.sh
+	scripts/engine-tables-test.sh
 
 check-python: ## format and lint the Python file
 	$(TOOL) ruff format --no-cache --check reference
@@ -109,6 +110,15 @@ kills: ## 100 kills of Pods in kind, then 10 with each wrong version (needs Dock
 
 together: ## 32 questions alone, then 8 at once, and on the fast path that must be caught (needs make reference)
 	scripts/together.sh
+
+# The results of milestone 5 for our engine. Each removes the files it makes before it starts: see the script.
+.PHONY: engine-tables engine-price
+
+engine-tables: ## our engine's two tables, safe and fast, in results/engine-mac or engine-runner (needs make reference)
+	scripts/engine-tables.sh tables
+
+engine-price: ## the price of the safe path, sixteen rounds; leave the machine alone (needs make reference)
+	scripts/engine-tables.sh price
 
 # The real runs. Each removes the files it makes before it starts: see the script.
 .PHONY: check-tables models tables speed larger

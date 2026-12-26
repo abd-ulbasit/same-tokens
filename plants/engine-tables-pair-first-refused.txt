@@ -1,0 +1,6 @@
+# A refused safe table is left out of the pair, and fast is published.
+file: scripts/engine-tables.sh
+old: if ((safe || code)); then
+new: if ((code)); then
+run: scripts/engine-tables-test.sh refused
+says: FAIL    nor is the other one of the pair

@@ -1,0 +1,10 @@
+# A refused price is published.
+file: scripts/engine-tables.sh
+old:
+|  shown price "$made"
+|  if ((code)); then
+new:
+|  shown price "$made"
+|  if ((0)); then
+run: scripts/engine-tables-test.sh refused
+says: FAIL    is not in results/

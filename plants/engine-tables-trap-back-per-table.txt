@@ -1,0 +1,13 @@
+# The trap is set back after each table, so a stop cuts the second one.
+file: scripts/engine-tables.sh
+old:
+|      stop "copying to $out failed. The files are in $records.${left:+ Could not remove, do it by hand:$left}"
+|    fi
+|
+new:
+|      stop "copying to $out failed. The files are in $records.${left:+ Could not remove, do it by hand:$left}"
+|    fi
+|    trap 'exit 2' INT TERM HUP
+|
+run: scripts/engine-tables-test.sh broken
+says: FAIL    after all four are there (fast.json)

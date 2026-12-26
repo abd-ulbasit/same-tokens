@@ -1,0 +1,6 @@
+# A reader that leaves ends the script before it has tidied up.
+file: scripts/engine-tables.sh
+old: trap '' PIPE # a reader
+new: true # a reader
+run: scripts/engine-tables-test.sh broken
+says: FAIL    into a pipe whose reader has left it ends with 2

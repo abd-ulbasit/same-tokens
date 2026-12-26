@@ -1,0 +1,6 @@
+# What run says is not looked at.
+file: scripts/engine-tables.sh
+old: $((made > status ? made : status))
+new: "$status"
+run: scripts/engine-tables-test.sh refused
+says: FAIL    nor one that run refused

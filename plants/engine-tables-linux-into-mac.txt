@@ -1,0 +1,6 @@
+# A run on Linux is written as the Mac.
+file: scripts/engine-tables.sh
+old: Linux*) out=results/engine-runner
+new: Linux*) out=results/engine-mac
+run: scripts/engine-tables-test.sh tables
+says: FAIL    on Linux they go to results/engine-runner
