@@ -143,8 +143,7 @@ func oneProgram(files engineResults, p *problems) {
 	for _, d := range engineDesign {
 		f := files[d.name]
 		switch {
-		case f == nil:
-			continue
+		case f == nil: // it is not there or could not be read, and that is said already
 		case first == nil:
 			first = f
 		case !slices.Equal(f.head.Files, first.head.Files) || !slices.Equal(said(f.head, build), said(first.head, build)):

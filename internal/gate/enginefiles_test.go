@@ -330,3 +330,16 @@ func TestEngineNoFolders(t *testing.T) {
 	put(t, filepath.Join(results, "engine-mac"), "")
 	problemsAre(t, Tables(results), []string{results + "/engine-mac: unknown"})
 }
+
+// An answer as long as the reference begins with it, and a shorter one does not.
+func TestBegins(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		all  []int
+		want bool
+	}{{[]int{1, 2, 3}, true}, {[]int{1, 2}, true}, {[]int{1}, false}, {[]int{1, 3}, false}, {nil, false}} {
+		if got := begins(c.all, []int{1, 2}); got != c.want {
+			t.Errorf("%v: %v", c.all, got)
+		}
+	}
+}

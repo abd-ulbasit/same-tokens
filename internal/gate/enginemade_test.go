@@ -20,8 +20,10 @@ func TestEngineMade(t *testing.T) {
 	length := func(name string, to int) func(engineResults) {
 		return inHead(func(h *record.Head) { h.Length = to }, name)
 	}
+	safe := strings.Join(engineCommand, " ")
 	runEngine(t, madeOnly, "the command is", []enginePlant{
-		{"the switch in safe", "engine-mac", inHead(func(h *record.Head) { h.Command = append(h.Command, "-break-rule-1") }, "safe"), []string{msafe}},
+		{"the switch in safe", "engine-mac", inHead(func(h *record.Head) { h.Command = append(h.Command, "-break-rule-1") }, "safe"),
+			[]string{msafe + "the command is\n    " + safe + " -break-rule-1\n  and must be\n    " + safe}},
 		{"fast without it", "engine-mac", inHead(func(h *record.Head) { h.Command = h.Command[:len(h.Command)-1] }, "fast"), []string{mfast}},
 		{"other threads", "engine-mac", inHead(func(h *record.Head) {
 			h.Command = append(slices.Clone(h.Command[:len(h.Command)-1]), "2")
@@ -78,7 +80,8 @@ func TestEngineMade(t *testing.T) {
 	}
 	three := []string{msafe, mfast, mprice}
 	runEngine(t, madeOnly, "build is", []enginePlant{
-		{"no words of it", "engine-mac", build("model=1"), three},
+		{"no words of it", "engine-mac", build("model=1"), []string{
+			msafe + `a server's build is "model=1", which is not the file listed: want program=aaaaaaaaaaaaaaaa system=darwin/arm64`, mfast, mprice}},
 		{"no program=", "engine-mac", build("engine=aaaa system=darwin/arm64"), three},
 		{"an empty program=", "engine-mac", build("program= system=darwin/arm64"), three},
 		{"no system=", "engine-mac", build("program=aaaaaaaaaaaaaaaa darwin/arm64"), three},
@@ -134,6 +137,7 @@ func TestEngineMade(t *testing.T) {
 		{"one server of another build", "engine-mac", inHead(func(h *record.Head) {
 			h.Servers[3].Build = "program=cccc system=darwin/arm64"
 		}, "fast"), []string{mfast + "not one program with"}},
+		{"without a price, which the Mac may lack", "engine-mac", func(f engineResults) { delete(f, "price") }, nil},
 		{"without safe, price is held to fast", "engine-mac", func(f engineResults) {
 			delete(f, "safe")
 			inHead(func(h *record.Head) { h.Files = h.Files[1:] }, "price")(f)
