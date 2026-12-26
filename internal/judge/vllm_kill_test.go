@@ -114,8 +114,15 @@ func TestVLLMKilledServerElsewhere(t *testing.T) {
 			kill(r, 1).Start = r.Runs[iFinished4].Before.Start
 		}, refused: one(killed, LogDiffers)},
 		// That later kill's second half is then answered by a killed server.
+		// The log is as that later half left it, so only the order of the two can
+		// refuse it.
 		{name: "it answers a later second half", spoil: func(r *record.Record) {
-			kill(r, 1).Start = r.Kills[len(r.Kills)-1].Before.Start
+			later, k := r.Kills[len(r.Kills)-1], kill(r, 1)
+			k.Start, k.First.Before = later.Before.Start, *later.After.Steps
+			k.First.After.Lines += k.First.Before.Lines
+			k.First.After.Reads += k.First.Before.Reads
+			k.First.After.Context += k.First.Before.Context
+			k.First.After.Next += k.First.Before.Next
 		}, refused: map[string]Code{killed: LogDiffers, "killed@6": SameStart}},
 	})
 	check(t, vllmHonest, []ruleCase{{name: "two second halves before", spoil: func(r *record.Record) {
@@ -156,4 +163,18 @@ func TestVLLMEarlierHalfMustCount(t *testing.T) {
 			r.Kills[before+1].Start, r.Kills[before+1].First.Before = "own", *r.Kills[before].After.Steps
 		}, refused: one(killed, LogDiffers)},
 	})
+}
+
+// The refusal says why the earlier second half does not count.
+func TestVLLMWordsOfAnEarlierHalf(t *testing.T) {
+	r := chained()
+	r.Kills[2].After.Cached = 1
+	want := "question 1: the earlier second half, of question 3 at cut 2, does not count, " +
+		"so it cannot show what the killed server's log held: " +
+		"the server's counters of its prefix cache are not 0: turn the prefix cache off"
+	for _, row := range Table(r) {
+		if label(row) == killed && row.Refused != want {
+			t.Errorf("%q, want %q", row.Refused, want)
+		}
+	}
 }

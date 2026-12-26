@@ -162,8 +162,11 @@ func TestVLLMLowMemory(t *testing.T) {
 		of("17 lost in each", Counts, 34),
 		of("a little more than 17", Uncounted, 35),
 		of("nothing lost", PushedTooEarly, 0),
-		of("fewer context tokens than read", PushedTooEarly, -10),
-		x("no context tokens at all", PushedTooEarly, func(x *record.Run) { x.After.Steps.Context = x.Before.Steps.Context }),
+		// Two were read again, so with 2 fewer lost the log has as many context
+		// tokens as were read, and with 3 fewer it lacks one that was read.
+		of("as many context tokens as read", PushedTooEarly, -2),
+		of("a context token fewer than read", Cached, -3),
+		x("no context tokens at all", Cached, func(x *record.Run) { x.After.Steps.Context = x.Before.Steps.Context }),
 		x("the most context tokens there are", Uncounted, func(x *record.Run) { x.After.Steps.Context = math.MaxInt64 }),
 		x("nobody pushed out", NotPushedOut, func(x *record.Run) {
 			x.After.Pushed = x.Before.Pushed
@@ -221,7 +224,34 @@ func TestVLLMSettings(t *testing.T) {
 	said("guessing ahead by one step", NoSettings, "async_scheduling=False", "async_scheduling=True")
 	said("a prefix cache", Cached, "caching=False", "caching=True")
 	said("drafts", Drafts, "config=None", "config=SpeculativeConfig(method='draft')")
+	// The settings come before the counts: a server started another way says
+	// nothing by its numbers.
+	cases = append(cases, ruleCase{name: "no features and other traffic", spoil: func(r *record.Record) {
+		r.Features = ""
+		r.Runs[iFirst].After.Read++
+	}, every: NoSettings})
 	check(t, vllmHonest, cases)
+}
+
+// Tokens that were read and not calculated came from somewhere: that is the
+// reason, also where somebody was pushed out.
+func TestVLLMContextTokensFewerThanRead(t *testing.T) {
+	r := vllmHonest()
+	r.Runs[iLow].After.Steps.Context -= 40 // 32 more than read, before
+	row := Table(r)[3]
+	if want := "8 context tokens fewer than were read: the server did not calculate them"; row.Code != Cached || row.Refused != want {
+		t.Errorf("%q %q, want %q", row.Code, row.Refused, want)
+	}
+}
+
+// One run stored twice would count as two.
+func TestVLLMTwoRunsThatOverlap(t *testing.T) {
+	r := vllmHonest()
+	r.Runs[iSecond] = r.Runs[iFirst]
+	rows := Table(r)
+	if got := refusals(t, rows); len(got) != 1 || got["together#2"] != Missing || !strings.Contains(rows[2].Refused, "overlap") {
+		t.Errorf("refused %v, %q", got, rows[2].Refused)
+	}
 }
 
 // Each kind's list, and what a kind with no rules for the tokens lost gets.

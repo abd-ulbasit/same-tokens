@@ -7,11 +7,12 @@ package judge
 // added up, and each sum is held against counters that are made elsewhere. Both
 // are still two pages of one program, not two witnesses.
 //
-// "lost" is the one number that only a limit holds: after a push-out no counter
-// says how many context tokens there had to be. A wrong one can only make "too
-// little memory" count where it should not. It cannot change how many answers
-// differ, and it decides nothing in another row. With too little memory a line
-// with a few context tokens too many or too few can pass.
+// "lost" is the one number that only limits hold: after a push-out no counter
+// says how many context tokens there had to be. The row counts with any number
+// of tokens lost above (longest question * push-outs) and up to ((longest
+// question + length) * push-outs). So a wrong line can make "too little memory"
+// count although nobody had begun an answer. It still cannot change how many
+// answers differ, and it decides nothing in another row.
 //
 // Every sum here is of numbers from a file, which may be anything. So each is
 // first held to be 0 or more and not fallen, and none is added to another.
@@ -178,9 +179,11 @@ func everyContextTokenOnce(s subject) *refusal {
 func lostInLog(longest int) rule {
 	return func(s subject) *refusal {
 		pushed := s.run.After.Pushed - s.run.Before.Pushed
-		// No wrap: pushed is no more than the tokens written, by the two rules of
-		// the reads and the tokens above.
-		lost := extraContext(s) - pushed
+		extra := extraContext(s)
+		if extra < 0 {
+			return everyContextTokenOnce(s)
+		}
+		lost := extra - pushed // both are 0 or more, so this cannot wrap
 		if !moreEach(lost, pushed, longest) {
 			return refuse(PushedTooEarly, "%d tokens lost in %d push-outs, the longest question has %d: nobody is sure to have begun its answer",
 				lost, pushed, longest)
