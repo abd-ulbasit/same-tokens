@@ -4,6 +4,8 @@
 # its reason, in mutants.txt in the package's folder.
 # Usage: mutants.sh [package folder [K/N]], all listed ones without a folder, and
 # all changes without K/N, which is one of N parts of them.
+# mutants.sh matrix holds check.yml against the list and mutates nothing. check-yml-test.sh
+# runs that: with no mutation entry left in the matrix, no job would run this script.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -43,6 +45,10 @@ done
 [ "$(sort <<<"$found")" = "$(sort <<<"$wanted")" ] ||
   die "$yml must run, for each package of \"$packages\", the parts 1/N to N/N once each, and nothing else. It runs:
 $found"
+if [ "${1-}" = matrix ]; then
+  echo "ok      $yml runs every part of every package of the list"
+  exit 0
+fi
 
 # One of them may be asked for, and one part of it, so that CI can run each as a job of its own.
 part=${2-}

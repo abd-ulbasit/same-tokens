@@ -11,6 +11,8 @@
 #   - No other job or step is skipped ("if:"), and none may fail ("continue-on-error").
 #   - Nothing above "jobs:" changes how a step runs ("env:", "defaults:").
 #   - No second job is called "check" or "specs", and each job runs its make command as it is.
+#   - Each night it runs on main with nothing left out ("schedule:", and "before" does not run there).
+#   - Pull requests run it only into main (see scripts/already-checked.sh).
 #   - "code" also runs the tests of plant.sh and of the Go checks, which the parts in "slow" leave out.
 #   - The matrix of "slow" holds the plants in parts 1/N to N/N, and the mutation parts, which
 #     scripts/mutants.sh holds against its list. Each entry's name says what it runs.
@@ -26,7 +28,7 @@
 set -euo pipefail
 CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.."
 yml=.github/workflows/check.yml
-wanted=155d4ae8c18e412d7287e9ea68a668d9a6ab899c4be2c0bbab854571760d0e28
+wanted=d6cef82433bc6738a2280ad2e9d56fa9c3b03949434624963fa91f6955c16050
 failed=0
 
 is() { # is MEANING command...
@@ -88,6 +90,17 @@ is "check is red on main when nothing ran without the yes" red push success no "
 is "or with no answer" red push failure '' "${left[@]}"
 is "or when before did not pass" red push failure yes "${left[@]}"
 is "check is red when nothing ran on a pull request" red pull_request success yes "${left[@]}"
+is "check is red at night when nothing ran" red schedule skipped '' "${left[@]}"
+is "also with a yes" red schedule success yes "${left[@]}"
+schedule=$(sed -n '/^on:$/,/^permissions:$/p' "$yml" | grep -A1 -x '  schedule:' || :)
+nightly() { grep -qx '    - cron: "23 21 \* \* \*"' <<<"$schedule"; }
+is "the full set runs on main each night" nightly
+is "before runs on a push to main alone" test "$(sed -n '/^  before:$/,/^    runs-on:/s/^    if: //p' "$yml")" = \
+  "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+
+pulls() { sed -n '/^  pull_request:$/,/^  workflow_dispatch:$/p' "$yml"; }
+is "a pull request runs it only into main" eval 'pulls | grep -qx "    branches: \[main\]"'
+is "the matrix of slow runs every part of every mutated package" scripts/mutants.sh matrix
 
 # The entries of the matrix of "slow". A name that says one thing and runs another would hide a part.
 entries=$(sed -n '/^  slow:$/,/^  specs:$/s/^          - //p' "$yml")

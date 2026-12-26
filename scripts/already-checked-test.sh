@@ -112,6 +112,9 @@ done
 broken "a job that nobody expects failed" jobs '.jobs += [{name: "extra", conclusion: "failure"}] | .total_count += 1'
 broken "before failed" jobs '(.jobs[] | select(.name == "before")).conclusion = "failure"'
 broken "not all jobs listed" jobs '.total_count += 1'
+broken "a failed job without a name" jobs '.jobs += [{name: null, conclusion: "failure"}] | .total_count += 1'
+broken "kills failed beside a name that cannot be joined" jobs \
+  '(.jobs[] | select(.name == "kills")).conclusion = "failure" | .jobs += [{name: {}, conclusion: "failure"}] | .total_count += 1'
 
 for name in pulls events head-pulls runs jobs; do
   honest "$sha"

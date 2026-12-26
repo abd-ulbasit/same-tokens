@@ -372,7 +372,7 @@ Two bare Pods and no Deployment: one that restarts by itself waits longer after 
 The Pod asks for no memory and has no limit.
 Each engine has a Service with a fixed address. The router and the three ports are reached through kind's port mappings on `127.0.0.1`. The node image is pinned by its sha256. The script takes the same lock as `engine.sh` and `together.sh`, and deletes the cluster and the image at the end, also after a failure or a signal.
 
-**Where it runs.** `make check` on a Mac runs everything, the kills of processes too, and needs no model and no Docker for them. It is `make check-code`, `make check-plants` and then `make check-kills`. On GitHub these are jobs of `check.yml`. `code` and `plants` run side by side. `kills` comes with J8, gets 10 minutes, needs only Go, and waits for `code`. So never more than two jobs run here, and one each in `engine.yml` and `reference.yml`: four may run at once.
+**Where it runs.** `make check` on a Mac runs everything, the kills of processes too, and needs no model and no Docker for them. It is `make check-code`, `make check-plants` and then `make check-kills`. On GitHub these are jobs of `check.yml`. `kills` comes with J8, gets 10 minutes and needs only Go. Which jobs there are now, and how many run at once, stands at the top of the jobs in `check.yml`.
 
 The rules of `main` ask for one name, `check`. That job always runs and is green only when each of the others is: a job that is passed over would count as green otherwise. J8 has to add `kills` to it.
 

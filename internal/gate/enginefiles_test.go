@@ -32,7 +32,6 @@ func TestEngineReference(t *testing.T) {
 	}
 	dir := t.TempDir()
 	refused(dir, ": open")
-	// Whole paths, so that scripts/verdicts-affected-test.sh can see what is read.
 	for _, path := range []string{"../../reference/tokens.json", "../../reference/values.json", "../../reference/fingerprints.json"} {
 		text, err := os.ReadFile(path)
 		if err != nil {

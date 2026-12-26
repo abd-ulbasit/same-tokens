@@ -3,9 +3,17 @@ name: check
 on:
   push:
     branches: [main]
+  # Into main alone. A run for another base would have tested the head merged with that one, and
+  # scripts/already-checked.sh could take it for a run against main. A pull request whose base is
+  # changed to main needs a new push, or to be closed and opened again.
   pull_request:
+    branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
+  # By hand. The full set is started like this on main before a milestone is closed.
   workflow_dispatch:
+  # Each night, the full set on main. "before" runs on a push alone, so nothing is left out here.
+  schedule:
+    - cron: "23 21 * * *"
 
 permissions:
   contents: read
@@ -17,7 +25,8 @@ concurrency:
   cancel-in-progress: true
 
 # At most 8 jobs of this workflow run at once: one of "specs", "kills" and "code", which follow each
-# other, and 7 of "slow". "before" and "check" run when nothing else does.
+# other, and 7 of "slow". "before" and "check" run when nothing else does. engine.yml and reference.yml
+# each run one job more at a time when their files change.
 jobs:
   # On main only: did exactly this tree pass everything in its pull request? Then the long jobs
   # are not run again. On a pull request and by hand this job is skipped, and all of them run.
