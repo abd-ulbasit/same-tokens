@@ -34,8 +34,18 @@ var digits = regexp.MustCompile(`\d+`)
 
 func form(line string) string { return digits.ReplaceAllString(line, "N") }
 
-// asks sends one request to a new honest fake and returns the whole reply.
+// asks sends one request to a new honest fake and returns the whole reply. A
+// body is said to be JSON.
 func asks(t *testing.T, method, path, body string) (*http.Response, string) {
+	t.Helper()
+	if body == "" {
+		return asksAs(t, "", method, path, body)
+	}
+	return asksAs(t, "application/json", method, path, body)
+}
+
+// asksAs is asks with the type of the body in the sender's own words.
+func asksAs(t *testing.T, kind, method, path, body string) (*http.Response, string) {
 	t.Helper()
 	o := honestOptions(t, "none", vllmMemory)
 	o.Log = io.Discard
@@ -48,6 +58,9 @@ func asks(t *testing.T, method, path, body string) (*http.Response, string) {
 	request, err := http.NewRequest(method, server.URL+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if kind != "" {
+		request.Header.Set("Content-Type", kind)
 	}
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
@@ -279,6 +292,25 @@ func TestVLLMRefusesAsTheRealOne(t *testing.T) {
 	} {
 		if response, _ := asks(t, "POST", "/v1/completions", body); response.StatusCode != 400 {
 			t.Errorf("%s: %s", body, response.Status)
+		}
+	}
+}
+
+// The real server answers only a question that says it is JSON. The fake did not
+// ask, and so no test saw that the tool did not say it.
+func TestVLLMWantsJSONSaid(t *testing.T) {
+	t.Parallel()
+	const question = `{"model":"m","prompt":[1],"max_tokens":1,"temperature":0,"ignore_eos":true,"return_token_ids":true}`
+	for kind, want := range map[string]int{
+		"application/json": 200, "Application/JSON; charset=utf-8": 200,
+		"": 400, "text/plain": 400, "application/jsonl": 400, "text/plain; application/json": 400,
+	} {
+		response, body := asksAs(t, kind, "POST", "/v1/completions", question)
+		if response.StatusCode != want {
+			t.Errorf("type %q: %s, want %d", kind, response.Status, want)
+		}
+		if want == 400 && !strings.Contains(body, "Only 'application/json' is allowed") {
+			t.Errorf("type %q: the refusal does not say why: %s", kind, body)
 		}
 	}
 }

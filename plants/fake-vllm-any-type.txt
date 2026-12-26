@@ -1,0 +1,6 @@
+# The played vLLM takes a question that does not say it is JSON. The real one refuses it.
+file: internal/fake/vllm_reply.go
+old: if kind != "application/json" {
+new: if kind != "application/json" && kind != "" {
+run: go test -count=1 -run '^TestVLLMWantsJSONSaid$' ./internal/fake
+says: --- FAIL: TestVLLMWantsJSONSaid

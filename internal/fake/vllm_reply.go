@@ -101,7 +101,21 @@ func vllmRefusal(w http.ResponseWriter, err error) {
 	}{Message: err.Error(), Type: "BadRequestError", Code: 400}}))
 }
 
+// saysJSON is validate_json_request of the real server: only the type counts,
+// not what follows it.
+func saysJSON(header http.Header) error {
+	kind, _, _ := strings.Cut(strings.ToLower(header.Get("Content-Type")), ";")
+	if kind != "application/json" {
+		return fmt.Errorf("1 validation error:(path): Only 'application/json' is allowed")
+	}
+	return nil
+}
+
 func (s *vllmServer) completions(w http.ResponseWriter, hr *http.Request) {
+	if err := saysJSON(hr.Header); err != nil {
+		vllmRefusal(w, err)
+		return
+	}
 	q, err := parseVLLM(hr.Body)
 	var r *vllmRequest
 	if err == nil {
