@@ -1,0 +1,6 @@
+# Any number of tokens lost passes.
+file: internal/judge/vllm.go
+old: if moreEach(lost, pushed, longest+s.length) {
+new: if moreEach(lost, pushed, 1<<30) {
+run: go test -count=1 -run '^TestVLLMFileChangedByHand$/^5,000_more_with_too_little_memory$' ./cmd/sametokens
+says: --- FAIL: TestVLLMFileChangedByHand/5,000_more_with_too_little_memory

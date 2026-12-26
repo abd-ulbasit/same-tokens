@@ -1,0 +1,6 @@
+# The log may say that the prefix cache is on.
+file: internal/judge/vllm.go
+old: value != "False" {
+new: value == "no word" {
+run: go test -count=1 -run '^TestEveryVLLMLie$/^cache-on$' ./cmd/sametokens
+says: --- FAIL: TestEveryVLLMLie/cache-on

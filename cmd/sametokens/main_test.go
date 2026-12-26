@@ -34,6 +34,10 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, serveEngine(os.Args[1:]))
 		os.Exit(1)
 	}
+	if os.Getenv(asVLLM) != "" {
+		fmt.Fprintln(os.Stderr, serveVLLM(os.Args[1:]))
+		os.Exit(1)
+	}
 	folder, err := os.MkdirTemp("", "sametokens-test")
 	if err != nil {
 		panic(err)

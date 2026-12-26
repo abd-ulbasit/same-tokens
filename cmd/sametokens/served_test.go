@@ -52,20 +52,11 @@ func serveEngine(args []string) error {
 	if err != nil {
 		return err
 	}
-	// The fake's starts are counted in its state folder; this counts its own.
-	starts, err := os.OpenFile(o.State+"/served", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	starts, err := startNumber(o.State)
 	if err != nil {
 		return err
 	}
-	defer starts.Close()
-	if _, err := starts.WriteString("."); err != nil {
-		return err
-	}
-	info, err := starts.Stat()
-	if err != nil {
-		return err
-	}
-	holds := *holdAfter >= 0 && info.Size() > int64(*holdAfter)
+	holds := *holdAfter >= 0 && starts > int64(*holdAfter)
 	held := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(body))
@@ -87,6 +78,24 @@ func serveEngine(args []string) error {
 		engine.ServeHTTP(w, r)
 	})
 	return http.ListenAndServe(fmt.Sprintf("127.0.0.1:%d", *port), held)
+}
+
+// startNumber counts the starts of a server in this folder, this one included. A
+// fake counts its own in the same folder, apart from this.
+func startNumber(state string) (int64, error) {
+	starts, err := os.OpenFile(state+"/served", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return 0, err
+	}
+	defer starts.Close()
+	if _, err := starts.WriteString("."); err != nil {
+		return 0, err
+	}
+	info, err := starts.Stat()
+	if err != nil {
+		return 0, err
+	}
+	return info.Size(), nil
 }
 
 // allButLast sends every line of an answer but the last, and then waits for the

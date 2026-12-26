@@ -1,0 +1,6 @@
+# The log of a killed server may stand anywhere before its question.
+file: internal/judge/vllm_kill.go
+old: if k.First.Before != known {
+new: if k.First.Before.Lines < known.Lines {
+run: go test -count=1 -run '^TestEveryVLLMLie$/^asked-before-the-kill$' ./cmd/sametokens
+says: --- FAIL: TestEveryVLLMLie/asked-before-the-kill

@@ -1,0 +1,8 @@
+# A log that stayed behind is not said.
+file: internal/situations/steps.go
+old: return steps, fmt.Errorf("%w: the server's log
+new:
+|return steps, nil
+|			_ = fmt.Errorf("%w: the server's log
+run: go test -count=1 -run '^TestEveryVLLMLie$/^log-lacks-a-line$' ./cmd/sametokens
+says: --- FAIL: TestEveryVLLMLie/log-lacks-a-line
