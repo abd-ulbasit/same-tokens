@@ -95,6 +95,9 @@ is "also with a yes" red schedule success yes "${left[@]}"
 schedule=$(sed -n '/^on:$/,/^permissions:$/p' "$yml" | grep -A1 -x '  schedule:' || :)
 nightly() { grep -qx '    - cron: "23 21 \* \* \*"' <<<"$schedule"; }
 is "the full set runs on main each night" nightly
+# Outside a pull request the group is the run's own: a push must not end the run at night.
+is "no push ends a run on main" test "$(grep -A2 -x 'concurrency:' "$yml" | sed -n 's/^  group: //p')" = \
+  "check-\${{ github.event.pull_request.number || github.run_id }}"
 is "before runs on a push to main alone" test "$(sed -n '/^  before:$/,/^    runs-on:/s/^    if: //p' "$yml")" = \
   "github.event_name == 'push' && github.ref == 'refs/heads/main'"
 
