@@ -6,5 +6,5 @@ old:
 new:
 |  [[ -z $locked ]] || rm -f "${locked:?}"
 |
-run: scripts/engine-tables-test.sh signals
+run: GUARD=20 scripts/engine-tables-test.sh signals
 says: FAIL    and the lock was held until each program was told to stop

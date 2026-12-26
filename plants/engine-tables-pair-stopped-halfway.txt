@@ -1,0 +1,13 @@
+# A stop after the second of the four copies leaves half the pair.
+file: scripts/engine-tables.sh
+old:
+|      stop "copying to $out failed. The files are in $records."
+|    fi
+|
+new:
+|      stop "copying to $out failed. The files are in $records."
+|    fi
+|    [[ -z $halted ]] || stop "stopped by a signal."
+|
+run: scripts/engine-tables-test.sh broken
+says: FAIL    after all four are there (safe.txt)

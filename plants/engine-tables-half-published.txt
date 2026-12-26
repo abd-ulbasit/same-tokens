@@ -1,8 +1,8 @@
-# A full disk leaves half a result in results.
+# A copy that fails leaves what was copied before it.
 file: scripts/engine-tables.sh
 old:
-|    rm -f "${out:?}/${name:?}.json" "${out:?}/${name:?}.txt" || true
-|
+|        rm -f "${out:?}/${each:?}.json" "${out:?}/${each:?}.txt" || true
 new:
+|        true
 run: scripts/engine-tables-test.sh broken
 says: FAIL    and leaves neither half in results/

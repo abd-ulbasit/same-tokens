@@ -3,12 +3,14 @@
 # price of the safe path. The commands are those of docs/milestones/5-interfaces.md, which the gate asks for.
 # Usage: engine-tables.sh tables|price [FOLDER]. Without FOLDER the files go to results/engine-mac or
 #        results/engine-runner. A FOLDER that is not absolute starts at the top of the repository.
+#        "tables" makes safe and fast and copies both or neither: they count only as a pair, made by one call.
 #
 # Why: the results are long to make and public, so they are made the same way everywhere, by one script.
 # What would go wrong if it were wrong: a file of an earlier run could stand in for one that did not happen, a
 # refused table could be published, or an engine could be left running beside the next run. So the old files are
 # removed before anything is made, each call writes into a folder of its own under .cache/engine-tables, and
-# only what counts is copied from there. What is refused stays there, to be looked at.
+# only what counts is copied from there. What is refused stays there, to be looked at: of the two tables, both
+# stay there when one of them is refused, and neither is published.
 #
 # The tables go to files and not to the screen: nobody has to see a result to make it.
 # The lock is that of engine.sh: each of them takes most of the processors, and a price wants them all.
@@ -151,34 +153,34 @@ tool_run() {
 }
 
 refused=0
-# publish NAME CODE: copies both files when CODE is 0. Both or neither: half a result must not stay.
+# publish NAME...: copies both files of every name. All of them or none: a part must not stay.
 publish() {
-  local name=$1 halted=''
-  [[ -s $records/$name.json ]] || stop "$name: the tool ended with $2 and left no $records/$name.json"
-  if (($2)); then
-    refused=1
-    say "engine-tables: $name is refused. Its files are in $records, and not in $out."
-    return
-  fi
-  trap 'halted=1' INT TERM HUP # not between the two files
-  if ! cp "$records/$name.json" "$out/$name.json" || ! cp "$records/$name.txt" "$out/$name.txt"; then
-    rm -f "${out:?}/${name:?}.json" "${out:?}/${name:?}.txt" || true
-    stop "copying $name to $out failed. The files are in $records."
-  fi
+  local name each halted=''
+  trap 'halted=1' INT TERM HUP # not between the files
+  for name in "$@"; do
+    if ! cp "$records/$name.json" "$out/$name.json" || ! cp "$records/$name.txt" "$out/$name.txt"; then
+      for each in "$@"; do
+        rm -f "${out:?}/${each:?}.json" "${out:?}/${each:?}.txt" || true
+      done
+      stop "copying to $out failed. The files are in $records."
+    fi
+  done
   trap 'exit 2' INT TERM HUP
   [[ -z $halted ]] || stop "stopped by a signal."
-  say "engine-tables: $name counts: $out/$name.json and $name.txt"
+  for name in "$@"; do say "engine-tables: $name counts: $out/$name.json and $name.txt"; done
 }
 
-# show_and_publish NAME CODE: the text comes from the results file, as "show" makes it, and the worse of the
-# two codes decides.
-show_and_publish() {
-  local name=$1 made=$2 shown=0
-  tool_run "show-$name" "$records/$name.txt" show "$records/$name.json" || shown=$?
-  publish "$name" $((made > shown ? made : shown))
+# shown NAME CODE: makes the text from the results file, as "show" does. It sets "code" to the worse of the two
+# codes, and says so when that one refuses.
+shown() {
+  local name=$1 made=$2 status=0
+  [[ -s $records/$name.json ]] || stop "$name: the tool ended with $made and left no $records/$name.json"
+  tool_run "show-$name" "$records/$name.txt" show "$records/$name.json" || status=$?
+  code=$((made > status ? made : status))
+  ((code == 0)) || say "engine-tables: $name is refused."
 }
 
-# table NAME [FLAG...] -- [ENGINE-FLAG...]: one run and its table.
+# table NAME [FLAG...] -- [ENGINE-FLAG...]: one run and its table. It sets "code".
 table() {
   local name=$1 flags=() made=0
   shift
@@ -190,7 +192,7 @@ table() {
   say "== $name, $(date +%H:%M:%S), load: $(LC_ALL=C uptime | sed 's/.*averages*: *//')"
   tool_run "$name" "$records/$name.run.txt" run "${ask[@]}" -low-memory 80 ${flags[@]+"${flags[@]}"} \
     -o "$records/$name.json" -logs "$records/logs-$name" -- "${server[@]}" "$@" || made=$?
-  show_and_publish "$name" "$made"
+  shown "$name" "$made"
 }
 
 # Waits up to 15 minutes for a load under 2 in the last minute, which the build alone can be above. Whether the
@@ -208,14 +210,27 @@ quiet() {
 
 if [[ $what == tables ]]; then
   table safe --
+  safe=$code
   table fast -cuts 64 -- -break-rule-1
+  if ((safe || code)); then
+    refused=1
+    say "engine-tables: safe and fast count only as a pair, so neither is in $out. Both are in $records."
+  else
+    publish safe fast
+  fi
 else
   say "Run nothing else until this ends: other work changes the speed."
   quiet
   made=0
   tool_run price "$records/price.run.txt" price "${ask[@]}" -length 64 -switch=-break-rule-1 \
     -o "$records/price.json" -logs "$records/logs-price" -- "${server[@]}" || made=$?
-  show_and_publish price "$made"
+  shown price "$made"
+  if ((code)); then
+    refused=1
+    say "engine-tables: the files of the price are in $records, and not in $out."
+  else
+    publish price
+  fi
 fi
 say "== done, $(date +%H:%M:%S)"
 exit "$refused"

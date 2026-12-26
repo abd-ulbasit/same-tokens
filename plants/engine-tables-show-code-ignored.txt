@@ -1,6 +1,6 @@
 # What show says of the file is not looked at.
 file: scripts/engine-tables.sh
-old: $((made > shown ? made : shown))
+old: $((made > status ? made : status))
 new: "$made"
 run: scripts/engine-tables-test.sh refused
 says: FAIL    a table that show refuses is not published either

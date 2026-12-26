@@ -15,8 +15,11 @@ set -euo pipefail
 echo "a made-up model" >"$tmp/model"
 printf '{\n  "sha256": "%s",\n}\n' "$(shasum -a 256 "$tmp/model" | cut -d' ' -f1)" >"$tmp/tokens.json"
 
-# A played program that waits gives up after two minutes, so that a script that stops nothing fails and does not
-# hang. No less: on a loaded machine the 5 seconds that the script gives a program can take many times that.
+# A played program that waits gives up after $GUARD seconds, so that a script that stops nothing fails and does
+# not hang. It is long: on a loaded machine the 5 seconds that the script gives a program can take many times
+# that. A plant sets it short, and the signals part then stops at its first failure: every case that a mistake
+# breaks would wait that long, and all plants share one job.
+export GUARD=${GUARD:-120}
 #
 # The played tool. $CODES/WHAT holds the code it ends with, hang-WHAT makes it say that it is there and wait
 # ("deaf": it does not end at TERM), nofile-WHAT makes it write no results file. WHAT is safe, fast, price, or
@@ -37,7 +40,7 @@ if [[ -e $CODES/hang-$what ]]; then
   # The lock must still be there when a program is told to stop.
   trap '[[ -e .cache/engine.lock ]] || : >"$CODES/unlocked-early"; exit 2' TERM
   [[ $(<"$CODES/hang-$what") != deaf ]] || trap '' TERM
-  sleep 120 &
+  sleep "$GUARD" &
   echo "$$ $!" >"$CODES/pids"
   echo there >"$CODES/ready"
   wait
@@ -56,7 +59,7 @@ mv "$tmp/bin/go" "$tmp/go-lib"
 cat >"$tmp/bin/go" <<GO
 #!/usr/bin/env bash
 if [[ -e \$CODES/hang-go ]]; then
-  sleep 120 &
+  sleep "\$GUARD" &
   echo "\$\$ \$!" >"\$CODES/pids"
   echo there >"\$CODES/ready"
   wait
@@ -71,7 +74,7 @@ cat >"$tmp/bin/sleep" <<'SLEEP'
 [[ $1 == 30 ]] || exec /bin/sleep "$@"
 echo "sleep 30" >>"$CALLS"
 if [[ -e $CODES/hang-wait ]]; then
-  /bin/sleep 120 &
+  /bin/sleep "$GUARD" &
   echo "$$ $!" >"$CODES/pids"
   echo there >"$CODES/ready"
   wait
@@ -86,7 +89,7 @@ echo "$*" >>"$CODES/awake"
 i=0
 while kill -0 "$3" 2>/dev/null; do
   i=$((i + 1))
-  [ "$i" -lt 1200 ] || { : >"$CODES/awake-waited-for"; exit 0; }
+  [ "$i" -lt $((GUARD * 10)) ] || { : >"$CODES/awake-waited-for"; exit 0; }
   /bin/sleep 0.1
 done
 AWAKE
@@ -99,6 +102,15 @@ to=${*: -1}
 [[ ! -e $CODES/cp-signal || ${*: -2:1} != */$(<"$CODES/cp-signal") ]] || kill -TERM "$PPID"
 exec /bin/cp "$@"
 CP
+# $CODES/stop-at-rm: TERM to the script while it removes the old files, when it runs no program in a group.
+cat >"$tmp/bin/rm" <<'RM'
+#!/usr/bin/env bash
+if [[ -e $CODES/stop-at-rm && ${*: -1} == */safe.txt ]]; then
+  /bin/rm "$CODES/stop-at-rm"
+  kill -TERM "$PPID"
+fi
+exec /bin/rm "$@"
+RM
 chmod +x "$tmp/bin"/*
 
 # tiny: a new copy of the repository, with old files of an earlier run in both folders.
@@ -243,13 +255,16 @@ if part refused; then
 tiny && with safe 1 && with show-safe 1 && run
 is "a refused table ends with 1" test "$status" = 1
 is "it is not in results/, and nor is the old one" gone "$out" safe
-is "it is kept where it can be looked at" kept safe
-is "and that is said" says "safe is refused. Its files are in .cache/engine-tables/tables-"
-is "the other table is still made" new "$out" fast
+is "nor is the other one of the pair" gone "$out" fast
+is "both are kept where they can be looked at" eval 'kept safe && kept fast'
+is "and that is said" eval 'says "safe is refused." && ! says "fast is refused." &&
+  says "count only as a pair, so neither is in results/engine-mac. Both are in .cache/engine-tables/tables-"'
+is "the other table is still made" test "$(tools run)" = 2
 tiny && with fast 1 && with show-fast 1 && run
 is "a refused second table ends with 1" test "$status" = 1
-is "and is not published" gone "$out" fast
-is "the one that counts is" new "$out" safe
+is "neither it nor the one before it is published" gone "$out" safe fast
+is "both are kept" eval 'kept safe && kept fast'
+is "and which one was refused is said" eval 'says "fast is refused." && ! says "safe is refused."'
 tiny && with show-safe 1 && run
 is "a table that show refuses is not published either" test "$status" = 1 -a ! -e "$out/safe.json"
 tiny && with safe 1 && run
@@ -305,21 +320,24 @@ tiny && with price 4 && run price
 is "a price that ends with 4 ends with 2" ends 2 "price: the tool ended with 4"
 tiny && with show-fast 3 && run
 is "a show that ends with 3 ends with 2" ends 2 "show-fast: the tool ended with 3"
-is "and publishes nothing of that table" gone "$out" fast
+is "and publishes neither table" gone "$out" safe fast
 tiny && with nofile-safe && run
 is "a tool that says 0 and writes no file has not run" ends 2 "safe: the tool ended with 0 and left no"
 tiny && with notable-show-safe && run
 is "nor has a show that prints nothing" ends 2 "show-safe: the tool ended with 0 and left no"
 is "and nothing is published" gone "$out" safe
 tiny && with cp safe.txt && run
-is "a full disk at the second file ends with 2" ends 2 "copying safe to results/engine-mac failed"
-is "and leaves neither half in results/" gone "$out" safe
+is "a full disk at the second file ends with 2" ends 2 "copying to results/engine-mac failed"
+is "and leaves neither half in results/" gone "$out" safe fast
 is "while both are kept" kept safe
-is "and nothing more is made" test "$(tools run)" = 1
-tiny && with cp-signal safe.json && run
-is "a signal while the files are copied ends with 2" test "$status" = 2
-is "after both are there" new "$out" safe
-is "and before the next run" test "$(tools run)" = 1
+tiny && with cp fast.txt && run
+is "a full disk at the fourth file ends with 2" ends 2 "copying to results/engine-mac failed"
+is "and leaves none of the four" gone "$out" safe fast
+for file in safe.json safe.txt; do
+  tiny && with cp-signal "$file" && run
+  is "a signal while $file of the four is copied ends with 2" test "$status" = 2
+  is "after all four are there ($file)" new "$out" safe fast
+done
 # Started with bash and not through "env": the env of Ubuntu 26.04 puts /dev/null in place of a closed output.
 tiny && status=0 && { bash "$repo/scripts/engine-tables.sh" tables >&- 2>"$tmp/out" || status=$?; }
 is "with standard output closed it ends with 2" ends 2 "writing to standard output failed"
@@ -349,11 +367,17 @@ held() {
   perl -e '$SIG{HUP} = "DEFAULT"; exec @ARGV or exit 3' "$repo/scripts/engine-tables.sh" "$2" >"$tmp/out" 2>&1 &
   script=$!
   set +m
-  is "$1 is reached" read -r -t 120 -u 9
+  is "$1 is reached" read -r -t "$GUARD" -u 9
 }
-for stopped in "INT ends safe tables" "TERM ends safe tables" "HUP ends safe tables" "TERM deaf safe tables" \
-  "TERM ends fast tables" "TERM ends show-safe tables" "TERM ends go tables" "TERM ends price price" \
-  "TERM ends wait price" "-INT ends safe tables"; do
+# The trap that holds signals back while the lock is made must be gone by now: with it a stop that comes between
+# two programs is only noted, and the run goes on.
+tiny && with stop-at-rm && run tables
+is "a stop between two programs ends it with 2" test "$status" = 2
+is "and starts no tool, and leaves no lock" eval '[[ $(grep -c "^sametokens" "$CALLS") == 0 ]] && unlocked'
+# The two cases that a mistake can make wait come first: with a short GUARD the loop ends at the first failure.
+for stopped in "TERM ends wait price" "TERM deaf safe tables" "INT ends safe tables" "TERM ends safe tables" \
+  "HUP ends safe tables" "TERM ends fast tables" "TERM ends show-safe tables" "TERM ends go tables" \
+  "TERM ends price price" "-INT ends safe tables"; do
   read -r signal kind at what <<<"$stopped"
   tiny && with "hang-$at" "$kind"
   [[ $at != wait ]] || with uptime "load averages: 9.00 9.00 9.00"
@@ -369,10 +393,11 @@ for stopped in "INT ends safe tables" "TERM ends safe tables" "HUP ends safe tab
   case $at in
     safe | go) is "and no table, old or half made" gone "$out" safe fast ;;
     show-safe) is "and no table without its results file" gone "$out" safe fast ;;
-    fast) is "the table made before it stays, and no other" eval 'new "$out" safe && gone "$out" fast' ;;
+    fast) is "and no table, also not the one made before it" gone "$out" safe fast ;;
     price | wait) is "and no price, old or half made" gone "$out" price ;;
   esac
   exec 9>&-
+  [[ $GUARD == 120 || $failed == 0 ]] || break
 done
 fi
 finish

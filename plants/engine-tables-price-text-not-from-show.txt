@@ -1,10 +1,10 @@
 # The text of the price is what price printed, not what show makes of the file.
 file: scripts/engine-tables.sh
 old:
-|  show_and_publish price "$made"
+|  shown price "$made"
 |
 new:
-|  cp "$records/price.run.txt" "$records/price.txt" && publish price "$made"
+|  cp "$records/price.run.txt" "$records/price.txt" && code=$made
 |
 run: scripts/engine-tables-test.sh price
 says: FAIL    the command is the design's, one call, and the text comes from show

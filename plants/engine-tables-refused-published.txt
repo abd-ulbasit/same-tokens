@@ -1,6 +1,6 @@
 # A refused table is copied to results.
 file: scripts/engine-tables.sh
-old:   if (($2)); then
-new:   if (($2 > 1)); then
+old:   if ((safe || code)); then
+new:   if ((0)); then
 run: scripts/engine-tables-test.sh refused
 says: FAIL    it is not in results/, and nor is the old one

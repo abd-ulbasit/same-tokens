@@ -1,0 +1,11 @@
+# A stop between two programs is only noted, and the run goes on.
+file: scripts/engine-tables.sh
+old:
+|locked=$lock
+|trap 'exit 2' INT TERM HUP
+|
+new:
+|locked=$lock
+|
+run: GUARD=20 scripts/engine-tables-test.sh signals
+says: FAIL    a stop between two programs ends it with 2

@@ -1,0 +1,10 @@
+# A copy that fails removes only the table it was at.
+file: scripts/engine-tables.sh
+old:
+|      for each in "$@"; do
+|
+new:
+|      for each in "$name"; do
+|
+run: scripts/engine-tables-test.sh broken
+says: FAIL    and leaves none of the four
