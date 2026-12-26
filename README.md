@@ -236,8 +236,8 @@ is refused, and with 2 when it could not run.
 
 | Server | Command | What must be there first | How long |
 |---|---|---|---|
-| Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | over an hour and a half on an M1 Pro, worked out, not run yet TODO(result) |
-| Our engine, the price | `make engine-price` | the same, and a quiet machine | about 45 minutes, worked out, not run yet TODO(result) |
+| Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 80 on a GitHub machine |
+| Our engine, the price | `make engine-price` | the same, and a quiet machine | 34 minutes on a GitHub machine |
 | llama.cpp | `make models`, then `make tables` and `make speed` | see below | about 25 and 6 minutes on an M1 Pro |
 | vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | about two hours for each of its two tables, worked out, not run yet TODO(result) |
 
@@ -328,18 +328,20 @@ Want to guess first? Do it before you open a result.
 <details>
 <summary>Our engine, safe and fast path</summary>
 
-Answers out of 48 that differ from alone. TODO(result): one pair of tables for each machine.
+Answers out of 48 that differ from alone. An Apple M1 Pro and an AMD EPYC 7763 gave the same number in every cell.
 
 | Situation | Safe path: tokens | Safe path: scores | Fast path: tokens | Fast path: scores |
 |---|---|---|---|---|
-| Asked again, nobody else asking | TODO(result) | TODO(result) | TODO(result) | TODO(result) |
-| Asked together with seven others | TODO(result) | TODO(result) | TODO(result) | TODO(result) |
-| Together, with too little memory for all | TODO(result) | TODO(result) | TODO(result) | TODO(result) |
-| Cut off, the rest asked as a new request | TODO(result) | TODO(result) | TODO(result) | TODO(result) |
-| The server killed, the rest asked of a new server | TODO(result) | TODO(result) | TODO(result) | TODO(result) |
+| Asked again, nobody else asking | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 |
+| Asked together with seven others | 0 and 0 of 48 | 0 and 0 of 48 | 0 and 0 of 48 | **48 and 48 of 48** |
+| Together, with too little memory for all | 0 of 48 | 0 of 48 | 0 of 48 | **48 of 48** |
+| Cut off, the rest asked as a new request | 0, 0 and 0 of 48 | 0, 0 and 0 of 48 | 0 of 48 | **48 of 48** |
+| The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | 0, 0 and 0 of 48 | 0 of 48 | **48 of 48** |
 
-The fast table cuts at 64 only, the safe one at 32, 64 and 96. TODO(result): links to the tables of both machines. The counts of steps that these tables rest on come from the engine
-itself ([what the judge takes on trust](docs/milestones/5-interfaces.md)).
+The fast table cuts at 64 only, the safe one at 32, 64 and 96. The tables: M1 Pro [safe](results/engine-mac/safe.txt) and
+[fast](results/engine-mac/fast.txt), EPYC [safe](results/engine-runner/safe.txt) and [fast](results/engine-runner/fast.txt).
+The counts of steps that these tables rest on come from the engine itself
+([what the judge takes on trust](docs/milestones/5-interfaces.md)).
 
 </details>
 
@@ -387,7 +389,7 @@ number against another.
 
 | Where | What is compared | How much faster the other way is |
 |---|---|---|
-| Our engine, a GitHub machine | the fast path that is wrong on purpose, against the safe path, both with 8 at once | TODO(result) |
+| Our engine, [AMD EPYC 7763](results/engine-runner/price.txt) | the fast path that is wrong on purpose, against the safe path, both with 8 at once | 1.37 times (1.36 to 1.39) |
 | Our engine, an M1 Pro | the same | TODO(result), or why it is missing |
 | llama.cpp, M1 Pro, [8-bit](results/mac/q8_0-one.txt) | up to 512 tokens a step, against one token a step, which cannot combine | 3.79 times (3.61 to 4.28) |
 | llama.cpp, M1 Pro, [16-bit](results/mac/f16-one.txt) | the same | 2.78 times (2.74 to 3.17) |

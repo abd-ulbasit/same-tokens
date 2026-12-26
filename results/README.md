@@ -9,8 +9,8 @@ and when it is refused, is in the designs of [milestone 1](../docs/milestones/1.
 | `mac` | Apple M1 Pro | SmolLM2-135M, 8-bit (`q8_0`) and 16-bit (`f16`) |
 | `runner` | GitHub's free Linux machine: Intel Xeon 6973P-C for the 8-bit file, Intel Xeon Platinum 8573C for the 16-bit file. Which one a job gets is chance | the same two |
 | `larger` | the same kind of machine: Intel Xeon 6975P-C | SmolLM2-1.7B, 8-bit, one cut |
-| `engine-mac` | TODO(result) | our engine, SmolLM2-135M, 32-bit |
-| `engine-runner` | TODO(result) | the same |
+| `engine-mac` | Apple M1 Pro | our engine, SmolLM2-135M, 32-bit |
+| `engine-runner` | GitHub's free Linux machine: AMD EPYC 7763 | the same |
 | `vllm` | TODO(result): the processor of each of the two tables | vLLM v0.36.0, SmolLM2-135M, 32-bit (`float32`) and `bfloat16` (`auto`) |
 
 | File | What it is |
