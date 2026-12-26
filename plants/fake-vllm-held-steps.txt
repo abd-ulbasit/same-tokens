@@ -1,0 +1,8 @@
+# The held fake of vLLM makes its steps before the whole batch is there.
+file: internal/fake/vllm_hold.go
+old:
+|	s.working = true
+new:
+|	s.working = false
+run: go test -count=1 -run '^TestVLLMHeldReadsABatchInOneStep$' ./internal/fake
+says: --- FAIL: TestVLLMHeldReadsABatchInOneStep

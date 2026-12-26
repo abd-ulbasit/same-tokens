@@ -5,8 +5,8 @@ package main
 //
 //   - A stream is what gets killed. Its last token is held until the reader is
 //     gone, so it cannot have ended when the kill arrives.
-//   - Requests sent together are held until all of them are there, so that the
-//     first step of the fake has all of them, however late one of them is.
+//   - The fake makes no step before all requests that were sent together are
+//     there, so that its first step has all of them, however late one is.
 
 import (
 	"bytes"
@@ -33,49 +33,18 @@ func (b bench) vllmScript(first string) {
 		b.folder, first, asVLLM, os.Args[0]))
 }
 
-// batches holds requests back until as many are there as were sent together.
-// The first skip requests were sent one at a time.
-type batches struct {
-	skip, size int
-
-	mu      sync.Mutex
-	arrived int
-	open    chan struct{}
-}
-
-func (b *batches) wait(gone <-chan struct{}) {
-	b.mu.Lock()
-	b.arrived++
-	n := b.arrived - b.skip
-	if b.size == 0 || n <= 0 {
-		b.mu.Unlock()
-		return
-	}
-	if n%b.size == 1 {
-		b.open = make(chan struct{})
-	}
-	open := b.open
-	if n%b.size == 0 {
-		close(open)
-	}
-	b.mu.Unlock()
-	select {
-	case <-open:
-	case <-gone:
-	}
-}
-
-// batchesOf says what the server that is this start of a run is sent. The tool's
-// second server answers alone again and then twice together, its third answers
-// together with little memory. No other server is sent more than one at a time.
-func batchesOf(start int64, questions int) *batches {
+// batchesOf says what the server that is this start of a run is sent: so many
+// requests one at a time, and then batches of so many. The tool's second server
+// answers alone again and then twice together, its third answers together with
+// little memory. No other server is sent more than one at a time.
+func batchesOf(start int64, questions int) (alone, together int) {
 	switch start {
 	case 2:
-		return &batches{skip: questions, size: questions}
+		return questions, questions
 	case 3:
-		return &batches{size: questions}
+		return 0, questions
 	}
-	return &batches{}
+	return 0, 0
 }
 
 func serveVLLM(args []string) error {
@@ -100,15 +69,15 @@ func serveVLLM(args []string) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	handler, err := fake.NewVLLM(o)
-	if err != nil {
-		return err
-	}
 	starts, err := startNumber(o.State)
 	if err != nil {
 		return err
 	}
-	together := batchesOf(starts, *questions)
+	alone, together := batchesOf(starts, *questions)
+	handler, err := fake.NewVLLMHeld(o, alone, together)
+	if err != nil {
+		return err
+	}
 	var count sync.Mutex
 	requests := 0
 	held := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -132,7 +101,6 @@ func serveVLLM(args []string) error {
 		if err := json.Unmarshal(body, &q); err == nil && q.Stream {
 			w = &allButLastEvent{ResponseWriter: w, left: q.Length, gone: r.Context().Done()}
 		}
-		together.wait(r.Context().Done())
 		handler.ServeHTTP(w, r)
 	})
 	return http.ListenAndServe(fmt.Sprintf("127.0.0.1:%d", o.Port), held)
