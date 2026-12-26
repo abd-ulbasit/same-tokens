@@ -1,6 +1,6 @@
 # Milestone 4, for the builders
 
-**Owner: this whole file gives results away. Write your prediction for milestone 4 into the [notebook](../NOTEBOOK.md) before you read on.** The rules below say
+**This whole file gives results away. To guess first, use the [notebook](../NOTEBOOK.md).** The rules below say
 what each wrong version must show, and [Probes](#probes) what our tries gave.
 
 Goes with [4.md](4.md). A throwaway version of all of this gave the numbers under [Probes](#probes). What is not named here stays as in
@@ -558,7 +558,7 @@ Milestone 5 needs the same interface anyway, for "one more server". Until then t
 
 ## Probes
 
-**Owner: write your prediction for milestone 4 into the [notebook](../NOTEBOOK.md) before you read on.**
+**This part gives results away. To guess first, use the [notebook](../NOTEBOOK.md).**
 
 2026-12-25, M1 Pro, load 8 to 26, and 11 to 190 after the review, throwaway code. [Raw output](../evidence/milestone-4-probes.txt).
 

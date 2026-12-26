@@ -9,6 +9,9 @@ vLLM. The [engine](#the-engine) answers several questions at once, also over HTT
 [another one finishes the answer](#a-killed-answer-is-carried-on). What keeping every bit costs in speed is
 [measured too](#the-price-of-the-safe-path).
 
+**In short:** llama.cpp changed up to 21 of 48 answers when others asked at the same time ([below](#what-the-tool-found)). Our
+engine changed none, and no score either, [in the same situations](#what-was-found).
+
 ## What the tool found
 
 `sametokens` starts a model server, asks it 48 questions in five situations, and counts the answers that change, token by
@@ -174,7 +177,8 @@ with the other engine's mark, and the router says where it left the first one.
 "No difference" means: in these situations, for this model, on this type of processor. That two types of processor always give
 the same bits is not promised. Nor is an answer whose router dies: it is one program, and it keeps nothing on disk. Nor an
 answer whose engine hangs: the router waits. No signal but 9 was measured, and the kills say nothing about speed. Nothing
-is shown about thousands of positions, other models, or what the promise costs in a tuned engine. TODO(close) More ways to pass while being wrong are listed for
+is shown about thousands of positions, other models, or what the promise costs in a tuned engine. TODO(close)
+More ways to pass while being wrong are listed for
 [one question at a time](docs/milestones/2.md#how-this-could-pass-while-being-wrong),
 [many at once](docs/milestones/3.md#how-this-could-pass-while-being-wrong),
 [kills](docs/milestones/4.md#how-this-could-pass-while-being-wrong) and
@@ -199,8 +203,8 @@ make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. R
 
 On [GitHub](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml) each pull request runs `make check`, `make specs` and
 `make mutants` in parts that run side by side. After a merge, `main` does not run them again when exactly those files passed in the
-pull request. Every night at 21:23 UTC all of them run on `main`. `make check` took 36 and 45 minutes on a busy M1 Pro. With the planted mistakes one after
-the other and Go held to two processors it took over two hours there. A command that finds something wrong
+pull request. Every night at 21:23 UTC all of them run on `main`. `make check` took 36 and 45 minutes on a busy M1 Pro. With
+the planted mistakes one after the other and Go held to two processors it took over two hours there. A command that finds something wrong
 ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
 `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH` before `make specs`, which also downloads its checker into `~/.quint`.
 
@@ -217,8 +221,9 @@ promise the same bits for one type of processor.
 it says that question 2 calculated 16 rows from position 0 on. The package [internal/report](internal/report/report.go) says what each field means.
 
 The memory of the engine is also held against the [written model](specs/README.md) of who may use which block: `make check` takes
-every step in the map of that model, plays it with the real code and compares ([how](docs/milestones/3.md#how-we-know)). The hand-over has a written model too, and every step of it is played through the real router. To see
-only the memory's: `go test -run TestStories -v ./internal/memory`.
+every step in the map of that model, plays it with the real code and compares ([how](docs/milestones/3.md#how-we-know)). To see
+only that: `go test -run TestStories -v ./internal/memory`. The hand-over has a written model too, and every step of it is
+played through the real router.
 
 The program is `.cache/engine/bin/engine`. `-piece N` allows at most N rows in one step (0, the default: no limit).
 `-together N -blocks B`, both or neither, answers up to N questions at once in B shared blocks. `-serve ADDRESS` takes
@@ -237,11 +242,11 @@ is refused, and with 2 when it could not run.
 | Server | Command | What must be there first | How long |
 |---|---|---|---|
 | Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 80 on a GitHub machine |
-| Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 34 on a GitHub machine |
+| Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 33 on a GitHub machine, and up to 15 more until the machine is quiet |
 | llama.cpp | `make models`, then `make tables` and `make speed` | see below | about 25 and 6 minutes on an M1 Pro |
 | vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | about two hours for each of its two tables, worked out, not run yet TODO(result) |
 
-Who is calculated together with whom depends on timing. So your counts can differ from ours.
+Who is calculated together with whom depends on timing. So for llama.cpp and vLLM your counts can differ from ours. On the safe path of our engine they should not: every count is 0.
 
 ### Our engine
 
@@ -282,8 +287,8 @@ Your numbers replace those in `results/mac` or `results/runner`. `git diff 'resu
 Who is calculated together with whom depends on timing. So expect the counts of "together" and "too little memory" to move a
 little, and the speed too. Which answers change moves more: when we
 [measured a second time](docs/evidence/milestone-1-fresh-clone.txt) on the same Mac, 10 and 15 of the 48 answers asked
-together, and 22 of those with too little memory, had other tokens than before. Every answer of the other rows was the same. A row that says `REFUSED` has its reason below it, and the command ends with an error. Leave the
-lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all
+together, and 22 of those with too little memory, had other tokens than before. Every answer of the other rows was the same. A row that says
+`REFUSED` has its reason below it, and the command ends with an error. Leave the lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all
 on GitHub's machine.
 
 For another llama.cpp server, the command itself (`.cache/bin/sametokens`, built by `make tables`) takes the server's
@@ -318,8 +323,9 @@ The table of our engine has two columns more, `scores changed` and `at`: in how 
 differs. **llama.cpp and vLLM give no such fingerprint, so for them only tokens are compared.** A score can have changed
 where no token did.
 
-To print a table again from its file: `.cache/bin/sametokens show FILE`. To check the files: `make gate` for every table there is,
-and `go run ./cmd/gate milestone-5 results` and `go run ./cmd/gate vllm results/vllm` for all that our engine and vLLM must meet.
+To print a table again from its file: `.cache/bin/sametokens show FILE`. To check all the files:
+`make gate`. For one part alone: `go run ./cmd/gate milestone-5 results` for our engine, `go run ./cmd/gate vllm results/vllm`
+for vLLM.
 
 ### What was found
 
@@ -396,9 +402,9 @@ number against another.
 | llama.cpp, Intel Xeon 6973P-C, [8-bit](results/runner/q8_0-one.txt) | the same | 4.15 times (3.85 to 4.28) |
 | llama.cpp, Intel Xeon Platinum 8573C, [16-bit](results/runner/f16-one.txt) | the same | 3.47 times (3.38 to 3.59) |
 
-For our engine: each machine was measured once for this table, and the first measurement that counts is the result. The load before the
-first round was 1.92 on the M1 Pro and 1.36 on the EPYC. A second run on GitHub, only to compare, got another processor, an AMD
-EPYC 9V74: [1.35 times (1.34 to 1.36)](docs/evidence/price/runner-2.txt). This is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on
+For our engine: each machine was measured once for this table, and the first measurement that counts is the result. The load
+before the first round was 1.92 on the M1 Pro and 1.36 on the EPYC. A second run on GitHub, only to compare, got another
+processor, an AMD EPYC 9V74: [1.35 times (1.34 to 1.36)](docs/evidence/price/runner-2.txt). This is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on
 purpose and not tuned. It does not say what the promise costs in a tuned engine. Reading the questions is in the time, and only
 written tokens are counted.
 

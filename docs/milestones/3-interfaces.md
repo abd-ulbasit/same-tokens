@@ -348,7 +348,7 @@ Notes for single tasks:
 
 ## Probes
 
-**Owner: write your prediction for milestone 3 into the [notebook](../NOTEBOOK.md) before you read on.**
+**This part gives results away. To guess first, use the [notebook](../NOTEBOOK.md).**
 
 2026-12-24, M1 Pro, two threads, load 11 to 45, throwaway code. [Raw output](../evidence/milestone-3-probes.txt). SmolLM2-135M, the 32 questions above, 2,048 tokens.
 
