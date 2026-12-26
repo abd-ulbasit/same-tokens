@@ -62,12 +62,12 @@ func everyStepLogged(s subject) *refusal {
 			return refuse(LogDiffers, "the file has no sums of the server's log: make the run again")
 		}
 		if c.Steps.Lines != c.Calls || c.Steps.Odd != 0 {
-			return refuse(LogDiffers, "%d steps counted, the log has %d lines for them and %d of them odd: a line is missing, doubled, cut off, of another shape or of another server: look at the server's log and make the run again",
+			return refuse(LogDiffers, "%d steps counted, the log has %d lines for them and %d of them odd: a line is missing, doubled, cut off, of another shape or of another server: find out why in the server's log, then make the run again",
 				c.Calls, c.Steps.Lines, c.Steps.Odd)
 		}
 	}
 	if fell(*s.run.Before.Steps, *s.run.After.Steps) {
-		return refuse(LogDiffers, "a sum of the server's log fell or is below 0: make the run again")
+		return refuse(LogDiffers, "a sum of the server's log fell or is below 0: find out why in the server's log, then make the run again")
 	}
 	return nil
 }
@@ -100,8 +100,11 @@ func said(info, word string) (string, bool) {
 // the rows what they are called: the steps the command allows, and no step
 // planned before the one before it is done.
 func vllmSettings(s subject) *refusal {
-	if s.features == "" || s.server.Build == "" {
-		return refuse(NoSettings, "the file does not say the processor's features or the server's build: make the run again on Linux")
+	if s.features == "" {
+		return refuse(NoSettings, "the file does not say the processor's features, which only Linux tells: make the run there")
+	}
+	if s.server.Build == "" {
+		return refuse(NoSettings, "the file does not say the server's build: make the run again")
 	}
 	for _, word := range []string{"dtype", "max_seq_len", "seed", "enable_prefix_caching", "speculative_config",
 		"max_num_batched_tokens", "async_scheduling"} {
@@ -139,7 +142,7 @@ func everyReadExplained(s subject) *refusal {
 	reads := s.run.After.Steps.Reads - s.run.Before.Steps.Reads
 	pushed := s.run.After.Pushed - s.run.Before.Pushed
 	if reads-int64(len(s.want)) != pushed {
-		return refuse(LogDiffers, "the log has %d reads for %d questions and %d push-outs, each of which gives one read: a line is wrong, or somebody else used the server: make the run again", reads, len(s.want), pushed)
+		return refuse(LogDiffers, "the log has %d reads for %d questions and %d push-outs, each of which gives one read: a line is wrong, or somebody else used the server: find out why in the server's log, then make the run again", reads, len(s.want), pushed)
 	}
 	return nil
 }
@@ -151,7 +154,7 @@ func everyTokenPlaced(s subject) *refusal {
 	next := s.run.After.Steps.Next - s.run.Before.Steps.Next
 	written := s.run.After.Written - s.run.Before.Written
 	if written-reads != next {
-		return refuse(LogDiffers, "%d tokens written, the log gives %d from reads and %d from later steps: it does not add up, make the run again", written, reads, next)
+		return refuse(LogDiffers, "%d tokens written, the log gives %d from reads and %d from later steps: it does not add up, find out why in the server's log, then make the run again", written, reads, next)
 	}
 	return nil
 }
@@ -166,9 +169,9 @@ func extraContext(s subject) int64 {
 func everyContextTokenOnce(s subject) *refusal {
 	switch extra := extraContext(s); {
 	case extra < 0:
-		return refuse(Cached, "%d context tokens fewer than were read: the server did not calculate them, turn every cache off", -extra)
+		return refuse(Cached, "%d context tokens fewer than were read, although the log says that the prefix cache is off: another cache gave them, or a line is wrong: find out why in the server's log, then make the run again", -extra)
 	case extra > 0:
-		return refuse(Uncounted, "%d context tokens more than were read, although nobody was pushed out: make the run again", extra)
+		return refuse(Uncounted, "%d context tokens more than were read, although nobody was pushed out: find out why in the server's log, then make the run again", extra)
 	}
 	return nil
 }
@@ -184,12 +187,16 @@ func lostInLog(longest int) rule {
 			return everyContextTokenOnce(s)
 		}
 		lost := extra - pushed // both are 0 or more, so this cannot wrap
+		// Then the log is wrong, and more memory would not help.
+		if lost < 0 {
+			return refuse(PushedTooEarly, "%d context tokens more than were read in %d push-outs, each of which reads at least one more: it does not add up, find out why in the server's log, then make the run again", extra, pushed)
+		}
 		if !moreEach(lost, pushed, longest) {
 			return refuse(PushedTooEarly, "%d tokens lost in %d push-outs, the longest question has %d: nobody is sure to have begun its answer: raise -low-memory",
 				lost, pushed, longest)
 		}
 		if moreEach(lost, pushed, longest+s.length) {
-			return refuse(Uncounted, "%d tokens lost in %d push-outs: each can lose no more than a question of %d tokens and an answer of %d: the log does not add up, make the run again",
+			return refuse(Uncounted, "%d tokens lost in %d push-outs: each can lose no more than a question of %d tokens and an answer of %d: it does not add up, find out why in the server's log, then make the run again",
 				lost, pushed, longest, s.length)
 		}
 		return nil

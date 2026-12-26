@@ -21,7 +21,7 @@ func logOfKill(b base, k record.Kill, question []int) *refusal {
 		return why
 	}
 	if k.First.Before != known {
-		return refuse(LogDiffers, "the log of the server that was killed did not stand, before the question, where the file says it last did: something else was asked of it in between, or a reading is wrong: make the run again")
+		return refuse(LogDiffers, "before the question, the log of the server that was killed did not stand where the file's last request to it left it, or at nothing if there was none: something else was asked of it, or a reading is wrong: find out why in its log, then make the run again")
 	}
 	return oneReadInLog(*k.First, question, len(k.Received))
 }
@@ -58,21 +58,21 @@ func (b base) loggedBefore(k record.Kill) (record.Steps, *refusal) {
 // writes the line before a token can leave.
 func oneReadInLog(f record.FirstHalf, question []int, arrived int) *refusal {
 	if fell(f.Before, f.After) || f.Before.Odd != 0 || f.After.Odd != 0 {
-		return refuse(LogDiffers, "a sum of the log of the killed server fell or is below 0, or it has an odd line: make the run again")
+		return refuse(LogDiffers, "a sum of the log of the killed server fell or is below 0, or it has an odd line: find out why in its log, then make the run again")
 	}
 	lines, reads := f.After.Lines-f.Before.Lines, f.After.Reads-f.Before.Reads
 	context, next := f.After.Context-f.Before.Context, f.After.Next-f.Before.Next
 	switch {
 	case reads != 1:
-		return refuse(LogDiffers, "the killed server's log has %d reads, we sent 1 question: make the run again", reads)
+		return refuse(LogDiffers, "the killed server's log has %d reads, we sent 1 question: find out why in its log, then make the run again", reads)
 	case context < int64(len(question)):
-		return refuse(Cached, "the killed server's log has only %d context tokens for a question of %d: it did not calculate them all, turn every cache off", context, len(question))
+		return refuse(Cached, "the killed server's log has only %d context tokens for a question of %d: a cache gave the others, or a line is wrong: find out why in its log, then make the run again", context, len(question))
 	case context > int64(len(question)):
-		return refuse(Uncounted, "the killed server's log has %d context tokens for a question of %d: make the run again", context, len(question))
+		return refuse(Uncounted, "the killed server's log has %d context tokens for a question of %d: find out why in its log, then make the run again", context, len(question))
 	case next != lines-1:
-		return refuse(LogDiffers, "the killed server's log has %d steps and %d tokens from later steps, not one for each step but the first: make the run again", lines, next)
+		return refuse(LogDiffers, "the killed server's log has %d steps and %d tokens from later steps, not one for each step but the first: find out why in its log, then make the run again", lines, next)
 	case lines < int64(arrived):
-		return refuse(LogDiffers, "%d tokens arrived, the killed server's log has only %d steps: make the run again", arrived, lines)
+		return refuse(LogDiffers, "%d tokens arrived, the killed server's log has only %d steps: find out why in its log, then make the run again", arrived, lines)
 	}
 	return nil
 }

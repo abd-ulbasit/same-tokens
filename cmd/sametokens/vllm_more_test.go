@@ -73,7 +73,7 @@ func TestVLLMFileChangedByHand(t *testing.T) {
 		"5,000 more with too little memory": {low(judge.Uncounted, "more than a question of"), func(t *testing.T, r *record.Record) {
 			sums(t, r, record.LowMemory).After.Steps.Context += 5000
 		}},
-		"First.Before changed by 1": {killed(judge.LogDiffers, "did not stand, before the question"), func(_ *testing.T, r *record.Record) {
+		"First.Before changed by 1": {killed(judge.LogDiffers, "did not stand where the file's last request to it left it"), func(_ *testing.T, r *record.Record) {
 			r.Kills[1].First.Before.Lines++
 		}},
 		"uses-cache in the first half of a kill": {killed(judge.Cached, "the killed server's log has only"), func(_ *testing.T, r *record.Record) {

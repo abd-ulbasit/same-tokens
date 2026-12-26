@@ -56,7 +56,7 @@ var vllmDesign = map[string]struct {
 	// is held by file, in vllm_more_test.go.
 	"reads-more":            {want: allRows(judge.Uncounted, "context tokens more than were read")},
 	"reads-far-more":        {want: allRows(judge.Uncounted, "context tokens more than were read")},
-	"asked-before-the-kill": {want: inRows(judge.LogDiffers, "did not stand, before the question", "killed, cut 32")},
+	"asked-before-the-kill": {want: inRows(judge.LogDiffers, "did not stand where the file's last request to it left it", "killed, cut 32")},
 	"plans-ahead":           {want: allRows(judge.NoSettings, "the server's log does not say async_scheduling exactly once")},
 	"cache-on":              {want: allRows(judge.Cached, "the log does not say that the prefix cache is off")},
 	"drafts":                {want: allRows(judge.Drafts, "the server guessed ahead")},

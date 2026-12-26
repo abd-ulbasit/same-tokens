@@ -249,7 +249,7 @@ func TestVLLMContextTokensFewerThanRead(t *testing.T) {
 	r := vllmHonest()
 	r.Runs[iLow].After.Steps.Context -= 40 // 32 more than read, before
 	row := Table(r)[3]
-	if want := "8 context tokens fewer than were read: the server did not calculate them, turn every cache off"; row.Code != Cached || row.Refused != want {
+	if want := "8 context tokens fewer than were read, although the log says that the prefix cache is off: another cache gave them, or a line is wrong: find out why in the server's log, then make the run again"; row.Code != Cached || row.Refused != want {
 		t.Errorf("%q %q, want %q", row.Code, row.Refused, want)
 	}
 }
