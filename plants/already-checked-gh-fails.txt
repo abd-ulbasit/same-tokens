@@ -1,0 +1,6 @@
+# A request that fails gives a yes.
+file: scripts/already-checked.sh
+old: || no "asking for $1 failed"
+new: || { sure=1; echo yes; exit 0; }
+run: scripts/already-checked-test.sh
+says: FAIL    gh fails for pulls: got 0 yes, want no

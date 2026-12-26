@@ -1,0 +1,8 @@
+# The matrix leaves out a part of the plants.
+file: .github/workflows/check.yml
+old:
+|          - {name: "plants 3/5", run: "check-plants PLANTS_PART=3/5"}
+|
+new:
+run: scripts/check-yml-test.sh
+says: FAIL    the plants are run in the parts 1/N to N/N, once each

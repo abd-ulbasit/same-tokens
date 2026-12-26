@@ -242,8 +242,7 @@ func recount(run *kills.Run, want verdict.KillsReference) {
 	}
 }
 
-// fullSize reads the reference of one model. The paths are written whole:
-// scripts/verdicts-affected-test.sh finds them by their text.
+// fullSize reads the reference of one model.
 func fullSize(t *testing.T, model string) verdict.KillsReference {
 	t.Helper()
 	paths := [2]string{"../../reference/tokens.json", "../../reference/sampled.json"}

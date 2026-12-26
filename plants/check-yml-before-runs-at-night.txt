@@ -1,0 +1,8 @@
+# The run at night could leave the long jobs out.
+file: .github/workflows/check.yml
+old:
+|    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+new:
+|    if: github.event_name == 'schedule' || github.event_name == 'push' && github.ref == 'refs/heads/main'
+run: scripts/check-yml-test.sh
+says: FAIL    before runs on a push to main alone

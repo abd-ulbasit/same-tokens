@@ -1,0 +1,6 @@
+# check is green on main when nothing ran and nobody said that it need not.
+file: .github/workflows/check.yml
+old: [ "$EVENT $BEFORE $CHECKED $CODE $KILLS $SPECS $SLOW" = "push success yes skipped skipped skipped skipped" ]
+new: [ "$EVENT $CODE $KILLS $SPECS $SLOW" = "push skipped skipped skipped skipped" ]
+run: scripts/check-yml-test.sh
+says: FAIL    check is red on main when nothing ran without the yes

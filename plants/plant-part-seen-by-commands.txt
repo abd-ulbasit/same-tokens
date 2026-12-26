@@ -1,0 +1,6 @@
+# A command of a plant sees the part, and would run a part of its own plants.
+file: scripts/plant.sh
+old: unset PLANTS_PART MAKEFLAGS
+new: unset MAKEFLAGS
+run: scripts/plant-test.sh parts
+says: FAIL    the command of a plant does not see the part

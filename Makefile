@@ -7,7 +7,7 @@ export UV_PYTHON_PREFERENCE := only-managed
 UV := uv run --project reference --locked
 TOOL := $(UV) --only-group check
 
-.PHONY: help check check-go check-joined mutants check-shell check-affected check-python check-text check-tokens specs specs-write reference reference-write gate
+.PHONY: help check check-go check-joined mutants check-shell check-before check-python check-text check-tokens specs specs-write reference reference-write gate
 
 help: ## list the targets
 	@sed -n 's/^\([a-z-]*\):.*## \(.*\)/\1|\2/p' $(MAKEFILE_LIST) | awk -F'|' '{printf "%-16s %s\n", $$1, $$2}'
@@ -15,7 +15,7 @@ help: ## list the targets
 check: check-code check-plants check-kills ## all the cheap checks (no model, no cluster)
 
 .PHONY: check-code
-check-code: check-go check-joined check-size check-shell check-affected check-yml check-tables check-engine check-python check-text check-tokens gate ## make check without the planted mistakes: GitHub runs the two side by side
+check-code: check-go check-joined check-size check-shell check-before check-yml check-tables check-engine check-python check-text check-tokens gate ## make check without the planted mistakes: GitHub runs the two side by side
 
 check-go: ## format, vet, race and coverage of the Go code
 	scripts/check-go.sh
@@ -29,13 +29,14 @@ check-size: ## the engine has at most 3,000 lines, and the count can fail
 	scripts/check-size-test.sh
 	scripts/check-size.sh
 
-mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time (PACKAGE=folder for one)
-	scripts/check-go-test.sh
-	scripts/mutants.sh $(PACKAGE)
+# A part, as GitHub runs them, does not test the checks themselves: its job "code" does that once.
+mutants: ## show the Go checks can fail; then mutate the judging code, where a test must fail each time (PACKAGE=folder for one, PART=K/N for a part of it)
+	$(if $(PART),,scripts/check-go-test.sh)
+	scripts/mutants.sh $(PACKAGE) $(PART)
 
 .PHONY: check-plants
-check-plants: ## every mistake planted by plants/*.txt is still caught, and scripts/plant.sh can fail
-	scripts/plant-test.sh
+check-plants: ## every mistake planted by plants/*.txt is still caught, and scripts/plant.sh can fail (PLANTS_PART=K/N for a part)
+	$(if $(PLANTS_PART),,scripts/plant-test.sh)
 	scripts/plant.sh
 
 .PHONY: check-yml
@@ -50,8 +51,8 @@ check-kills: check-yml ## kills of processes with the tiny model: the right vers
 check-shell: ## shellcheck every shell script
 	$(TOOL) shellcheck $$(git ls-files --cached --others --exclude-standard "*.sh")
 
-check-affected: ## the list of files that cannot change what the mutation jobs find
-	scripts/verdicts-affected-test.sh
+check-before: ## what lets main skip the long jobs says yes only for a tree that passed them (no network)
+	scripts/already-checked-test.sh
 
 check-tables: ## scripts/llama-tables.sh removes old files first and keeps its exit codes (no model)
 	scripts/llama-tables-test.sh

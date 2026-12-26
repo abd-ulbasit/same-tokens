@@ -200,8 +200,8 @@ make kills         # kills of Pods in kind: 36 minutes on a busy M1 Pro
 make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. Run nothing else meanwhile
 ```
 
-`make check` takes [6 to 14 minutes](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml?query=branch%3Amain) on
-GitHub's machines, where its parts run side by side, and took 36 and 45 on a busy M1 Pro. With the planted mistakes one after
+On [GitHub](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml) each pull request runs `make check`, `make specs` and
+`make mutants` in parts that run side by side. `make check` took 36 and 45 minutes on a busy M1 Pro. With the planted mistakes one after
 the other and Go held to two processors it took over two hours there. A command that finds something wrong
 ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
 `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH` before `make specs`, which also downloads its checker into `~/.quint`.

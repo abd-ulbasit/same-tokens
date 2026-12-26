@@ -1,10 +1,10 @@
-# The step of the plants is passed over.
+# The step of the parts is passed over.
 file: .github/workflows/check.yml
 old:
-|      - run: make check-plants
+|      - run: make ${{ matrix.run }}
 |
 new:
-|      - run: make check-plants
+|      - run: make ${{ matrix.run }}
 |        if: false
 |
 run: scripts/check-yml-test.sh

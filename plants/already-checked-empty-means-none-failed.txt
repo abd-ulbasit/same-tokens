@@ -1,0 +1,6 @@
+# An empty answer of the filter counts as no failed job.
+file: scripts/already-checked.sh
+old: [ "$bad" = none ] ||
+new: [ "${bad:-none}" = none ] ||
+run: scripts/already-checked-test.sh
+says: FAIL    a failed job without a name: got 0 yes, want no

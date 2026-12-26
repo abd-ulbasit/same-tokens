@@ -1,0 +1,6 @@
+# A change falls between the parts and is never tried.
+file: internal/tools/mutate/parts.go
+old: if i%p.n == p.k-1 {
+new: if i%(p.n+1) == p.k-1 {
+run: go test ./internal/tools/mutate -run TestEveryChangeIsInExactlyOnePart
+says: --- FAIL: TestEveryChangeIsInExactlyOnePart

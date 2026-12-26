@@ -119,8 +119,7 @@ func TestKillsReferenceShape(t *testing.T) {
 	}
 }
 
-// killsReference reads the reference of one model, "" or "tiny". The paths are
-// written whole: scripts/verdicts-affected-test.sh finds them by their text.
+// killsReference reads the reference of one model, "" or "tiny".
 func killsReference(t *testing.T, model string) KillsReference {
 	t.Helper()
 	paths := [2]string{"../../reference/tokens.json", "../../reference/sampled.json"}

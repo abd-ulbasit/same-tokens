@@ -3,7 +3,7 @@
 # every way a plant can end. No model, no network.
 # Usage: plant-test.sh [PART], all parts without it: a plant needs only the part that
 # catches it. "one" is here; the parts about several plants at once, which need no Go,
-# are in plant-test-atonce.sh.
+# are in plant-test-atonce.sh, and "parts", about PLANTS_PART, is in plant-test-parts.sh.
 # What would go wrong if it were wrong: a plant that no test catches could pass for
 # caught, and the tests would look stronger than they are.
 # shellcheck disable=SC2016,SC2329 # plants keep their $NAMES for later; checks are passed to "is" by name
@@ -11,7 +11,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 only=${1:-}
 case $only in
-  '' | one | values | workers | results | signals) ;;
+  '' | one | values | workers | results | signals | parts) ;;
   # A name that no part has must not pass.
   *) echo "FAIL    there is no part '$only'" && exit 1 ;;
 esac
@@ -23,7 +23,7 @@ repo=$tmp/repo failed=0 status=0
 mkdir -p "$repo/scripts" "$repo/a" "$repo/b" "$repo/c" "$repo/cmd/tool" "$repo/.cache" "$tmp/own" "$tmp/outside"
 cp "$here/plant.sh" "$here/plant-workers.sh" "$repo/scripts/"
 export TMPDIR=$tmp/own SEEN=$tmp/seen # plant.sh must leave the first empty; run commands write to the second
-unset PLANTS_AT_ONCE                  # one at a time, until a check says otherwise
+unset PLANTS_AT_ONCE PLANTS_PART      # all plants, one at a time, until a check says otherwise
 
 printf 'module sample\n\ngo 1.26\n' >"$repo/go.mod"
 printf 'package a\n\nfunc Over(n int) bool {\n\treturn n >= 5\n}\n\nfunc Sum(n int) int {\n\tn += 2\n\tn += 3\n\treturn n\n}\n\nfunc Unused() int { return 7 }\n' >"$repo/a/a.go"
@@ -225,6 +225,8 @@ fi
 
 # shellcheck source=scripts/plant-test-atonce.sh
 . "$here/plant-test-atonce.sh"
+# shellcheck source=scripts/plant-test-parts.sh
+. "$here/plant-test-parts.sh"
 
 [ "$failed" -eq 0 ] && echo "ok      plants are judged as they should be"
 exit "$failed"
