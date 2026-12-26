@@ -158,7 +158,7 @@ sametokens price -server engine -questions questions/48-apart.json -length 64 -m
 ```
 
 - `-server llama.cpp|engine|vllm`, llama.cpp when it is missing. With `engine` and `vllm` the flag `-limit` and the word `{limit}` are refused. `{memory}` is blocks: of 16 tokens for our engine, of 32 for vLLM as we start it. `-also FILE`, as often as needed: more files whose sha256 goes into the head, for a server whose files the command does not name.
-- **256 blocks** are room for eight at once. **80** is a guess: with the tiny model 80 passed 3 of 3 tries, 72 passed 2, 56 none, 96 pushed nobody out (probe), and in the review it fit a slow engine that was played. The real one may need another. **It is chosen by push-outs and rows again, before anybody looks at the scores,** and then fixed in the gate.
+- **256 blocks** are room for eight at once. **80** is a guess: with the tiny model 80 passed 3 of 3 tries, 72 passed 2, 56 none, 96 pushed nobody out (probe), and in the review it fit a slow engine that was played. The real one may need another. **80 is tried. Only a refusal with `not-pushed-out` or `pushed-too-early` changes it,** in a pull request of the judge, because the gate asks for the number. No score is needed for that: the code of the refusal says enough.
 - Exit codes as before: 0 every row or the price counts, whatever it says; 1 something is refused; 2 the tool could not run. So the fast table ends with 0 too. **It is the gate that asks for a difference.**
 - The table for `engine` has two columns more, `scores changed` and `at`, a line that says which path, and below it: `Compared: a fingerprint of all scores for every new token.` For llama.cpp the text is, byte for byte, that of today. For vLLM it has three lines more, [below](#what-the-table-says).
 
@@ -308,7 +308,9 @@ The PRD: "A table with a refused row is not a result." That stays, for both tabl
 - **A table in which every row counts** goes to `results/vllm/`, `float32` or `auto`, as `.json` and `.txt`, whatever it says. The first that counts is the result. It is not made again: not for other numbers, and not for another processor.
 - **A table with a refused row** goes to `docs/evidence/vllm/` with its reason and **stays there,** also when a later one counts.
 - **It is made again only after a named fault was found and mended:** one of ours, or of the machine. The commit that adds the new table names the fault and the change that mended it. **That it was refused is no reason.** `control-changed` above all: to try until alone happens to repeat itself would be to choose the nicer half. If no fault is found, the refusal is the finding.
+- **A run that ends without a table** (a time limit, a stop, exit code 2) is treated as a refused one: its reason is written down, it is counted, and it is repeated only after the fault was named. A machine that GitHub took away is such a fault.
 - **The README says how many tables were refused and why,** beside the ones that count.
+- vLLM's two tables come from two machines anyway, so only the one that was refused is made again. The workflow can make one alone.
 
 `gate vllm results/vllm`:
 
@@ -318,7 +320,9 @@ The PRD: "A table with a refused row is not a result." That stays, for both tabl
 4. Every row counts. **It asks for no number,** also not for a 0 in float32, and prints "N of 48" for each row beside the processor.
 5. Each `.txt` is what `sametokens show` makes of its `.json`, with the three lines.
 
-If one of the two can never count, for example because `auto` does not repeat itself alone on that machine, **the gate stays red.** That is a finding for `docs/evidence/` and the owner. What the milestone then asks for is a change of this page, not something the gate gets round by itself.
+If one of the two can never count, for example because `auto` does not repeat itself alone on that machine, **`gate vllm` stays red.** That is a finding for `docs/evidence/` and the owner, and the milestone stays open. What it then asks for is a change of this page, not something the gate gets round by itself.
+
+**When the gates get into `make gate`,** and with it into every pull request: each right after its results are on `main`, in a pull request of the judge with nothing else in it. Before that they would stop all other work for results that are not made yet. The pull request with the results shows what its gate said, run by hand. If a table of vLLM never counts, `gate vllm` is not put there, and other work goes on.
 
 **Not seen by any check:** a run that was made and not told about, and whether a named fault was the real one. So the README links the list of all runs of the workflow, not only the two.
 
@@ -363,7 +367,7 @@ By plant: the judge takes a file without `Speaks` that has fingerprints; the new
 | `hides-a-read` (a push-out is counted, its second read is not in the log), `pushes-in-secret` (the other way round) | `log-differs` |
 | `reads-more` (a line with 50 more context tokens), nobody pushed out | `uncounted` |
 | the same with too little memory, 5,000 more in all | `uncounted`. **50 more there pass:** see "taken on trust" |
-| `asked-before-the-kill` (one question more between the second half and the next kill), or `First.Before` changed by 1 | `log-differs` |
+| `asked-before-the-kill` (one question that nobody sent, asked when the server starts: the fake cannot see when a second half is over), or `First.Before` changed by 1 | `log-differs` |
 | `plans-ahead` (the log does not say `'async_scheduling': False`) | `no-settings` |
 | a made-up kind that does not give `Lost` and has no rules for it (by file) | "too little memory" refused with `not-said`, all other rows count |
 | `uses-cache` (the first tokens of a question are not read) | `cached`; in the first half of a kill too |
@@ -423,12 +427,12 @@ The pull requests and their order are in [5.md](5.md#the-tasks). They are few be
 
 - **J4a and J4b are the ones to read slowly.** The reviewer looks for a file of llama.cpp that is refused today and counts tomorrow, and for a run of our engine with a kept block that counts. J2 has to be merged before.
 - **5.** For llama.cpp and vLLM the order and number of servers stay as they are.
-- **8.** A refused table is kept in `docs/evidence/` with its reason and made again. **A table that counts is never made again to get other numbers.**
+- **8.** Our engine's tables follow [the rules for vLLM's](#what-is-published-and-what-the-gate-asks): no second try without a named fault. A safe table refused with `control-changed` or `contradiction` is the finding of this milestone, not a reason to try again. **`safe` and `fast` count only as a pair, made by one call on one machine:** the script copies both or none, so a pair in which one is refused is made again as a pair, and stays in `docs/evidence/` whole.
 - **V1 to V3** change no rule for another server. In JV2 the one to read slowly is `lost`: the reviewer looks for a log that is wrong and passes with too little memory.
 
 ## Proposal for the PRD
 
-**1 to 6 are merged** ([pull request 172](https://github.com/abd-ulbasit/same-tokens/pull/172)). **7 is new: the owner said yes on 2026-12-26,** and the PRD has it with one sentence more.
+**1 to 6 are merged** ([pull request 172](https://github.com/abd-ulbasit/same-tokens/pull/172)). **7 is merged too** ([pull request 177](https://github.com/abd-ulbasit/same-tokens/pull/177)): the owner said yes on 2026-12-26. The words that hold are those in the PRD, below is what was proposed.
 
 For J0: 1 to 6 make nothing weaker. **7 widens what is accepted.** **Reason for 1 to 6:** the words "together" and "pushed out" are written for llama.cpp's counters, and a server that counts its steps needs the same idea in its own numbers. The sentence of milestone 1, "A table with a refused row is not a result", stays as it is, and holds for vLLM.
 
@@ -469,7 +473,7 @@ Added to rows that are there:
 
 "Does the stop rule apply?" one line more: "Milestone 5: no. Prices are published for GPUs and for one tiny model on a CPU. We found none for this model on a CPU, and no tool that does all five situations."
 
-**7. Words, *Pushed out*,** once more at the end. **This widens what the tool accepts.** Today the server's *counters* must show the tokens lost per push. vLLM has no such counter, so by the words of today its row is refused. With these words it would count:
+**7. Words, *Pushed out*,** once more at the end. **This widens what the tool accepts.** Before it, the server's *counters* had to show the tokens lost per push, and vLLM has no such counter:
 > vLLM does not count lost tokens either. It logs for each step how many tokens it read and wrote. The tool adds these lines up, refuses the run when they do not fit the server's counters, and the same limit holds. After a push-out no counter checks the tokens that were read again, and a table that uses this says so.
 
 **What speaks against it:** after a push-out no counter checks the context tokens of a line, and lost tokens are made of just those. The number of push-outs, the reads and the tokens written are checked. So a log that is wrong in this one number could make the row count although nobody had begun an answer. **What speaks for it:** in the trial the checks held in every batch, and a reviewer who worked the sums out again from vLLM's code found that honest lines cannot give too high a number (from the review, not kept in this repository).
