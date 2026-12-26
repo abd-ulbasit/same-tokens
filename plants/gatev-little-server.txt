@@ -1,0 +1,6 @@
+# Another run may be on the vLLM server with little memory.
+file: internal/gate/vllmmade.go
+old: lowServer(r.path, r.record, p)
+new: lowServer(r.path, r.record, &problems{})
+run: go test ./internal/gate -run '^TestVLLMLittleServer$'
+says: --- FAIL: TestVLLMLittleServer

@@ -72,12 +72,7 @@ func vllmServers(r result, t vllmTable, p *problems) {
 			break
 		}
 	}
-	low := ""
-	for _, run := range r.record.Runs {
-		if run.Situation == record.LowMemory {
-			low = run.Before.Start
-		}
-	}
+	low := lowServer(r.path, r.record, p)
 	for i, s := range r.head.Servers {
 		want := vllmMemory
 		if s.Start == low {

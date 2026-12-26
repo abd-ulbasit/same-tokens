@@ -6,7 +6,6 @@ package gate
 // docs/evidence/milestone-5-vllm.txt.
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/abd-ulbasit/same-tokens/internal/record"
@@ -48,10 +47,6 @@ type vllmTable struct{ name, dtype, took string }
 var vllmTables = []vllmTable{
 	{name: "float32", dtype: "float32", took: "torch.float32"},
 	{name: "auto", dtype: "auto", took: "torch.bfloat16"},
-}
-
-func vllmTableNamed(name string) vllmTable {
-	return vllmTables[slices.IndexFunc(vllmTables, func(t vllmTable) bool { return t.name == name })]
 }
 
 // command is that of the design, as a results file has it.

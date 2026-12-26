@@ -1,0 +1,6 @@
+# Another run may be on our engine with little memory.
+file: internal/gate/enginemade.go
+old: lowServer(f.path, f.record, p)
+new: lowServer(f.path, f.record, &problems{})
+run: go test ./internal/gate -run '^TestEngineLittleServer$'
+says: --- FAIL: TestEngineLittleServer

@@ -107,12 +107,7 @@ func engineAnswers(f *engineResult, d engineFileDesign) []record.Answer {
 // tables to the path of the file. The judge sees that Broken and the word in the
 // conditions agree, not which path a file should be of.
 func engineServers(f *engineResult, d engineFileDesign, p *problems) {
-	low := ""
-	for _, run := range f.record.Runs {
-		if run.Situation == record.LowMemory {
-			low = run.Before.Start
-		}
-	}
+	low := lowServer(f.path, f.record, p)
 	path := "safe"
 	if d.broken != "" {
 		path = "fast"

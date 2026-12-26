@@ -36,6 +36,10 @@ func vllmFilesListed() []record.File {
 	}
 }
 
+func vllmTableNamed(name string) vllmTable {
+	return vllmTables[slices.IndexFunc(vllmTables, func(t vllmTable) bool { return t.name == name })]
+}
+
 // logged adds to the two readings of a run a log that fits them: a read gives one
 // token, and every later step of a request one more.
 func logged(before, after *record.Counters, reads int64) {

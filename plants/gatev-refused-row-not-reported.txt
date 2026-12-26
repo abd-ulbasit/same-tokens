@@ -1,0 +1,6 @@
+# gate vllm passes a folder with a refused row.
+file: internal/gate/vllm.go
+old: vllmRows(r, p)...
+new: vllmRows(r, &problems{})...
+run: go test ./internal/gate -run '^TestVLLMOnDisk$'
+says: --- FAIL: TestVLLMOnDisk

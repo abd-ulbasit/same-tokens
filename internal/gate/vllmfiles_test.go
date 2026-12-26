@@ -14,17 +14,22 @@ import (
 	"github.com/abd-ulbasit/same-tokens/internal/table"
 )
 
+// writeTable writes a table's file and its text.
+func writeTable(t *testing.T, dir, name string, r *result) {
+	t.Helper()
+	put(t, filepath.Join(dir, name+".json"), string(bytesOf(t, func(w io.Writer) error { return record.Write(w, r.record) })))
+	put(t, filepath.Join(dir, name+".txt"), string(bytesOf(t, func(w io.Writer) error {
+		return table.Print(w, r.head, judge.Table(r.record), nil)
+	})))
+}
+
 // writeVLLM writes the folder vllm below parent, each table as "sametokens show"
 // prints it.
 func writeVLLM(t *testing.T, parent string) string {
 	t.Helper()
 	dir := mkdir(t, filepath.Join(parent, "vllm"))
 	for _, name := range []string{"float32", "auto"} {
-		r := honestVLLM(name)
-		put(t, filepath.Join(dir, name+".json"), string(bytesOf(t, func(w io.Writer) error { return record.Write(w, r.record) })))
-		put(t, filepath.Join(dir, name+".txt"), string(bytesOf(t, func(w io.Writer) error {
-			return table.Print(w, r.head, judge.Table(r.record), nil)
-		})))
+		writeTable(t, dir, name, honestVLLM(name))
 	}
 	return dir
 }
@@ -41,6 +46,14 @@ func TestVLLMOnDisk(t *testing.T) {
 		t.Errorf("notes: %q", notes)
 	}
 	problemsAre(t, Tables(results), nil)
+
+	// One row refused, with the table that says so.
+	spoilt := honestVLLM("auto")
+	spoilt.record.Kills[len(spoilt.record.Kills)-1].PortClosed = false
+	writeTable(t, dir, "auto", spoilt)
+	_, err = VLLM(dir)
+	problemsAre(t, err, []string{dir + `/auto.json: the row "killed", cut 96 is refused`})
+	writeTable(t, dir, "auto", honestVLLM("auto"))
 
 	// The two exchanged: each file is held to the design of its new name, which
 	// the judge does not know.
