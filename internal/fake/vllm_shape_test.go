@@ -301,16 +301,19 @@ func TestVLLMRefusesAsTheRealOne(t *testing.T) {
 func TestVLLMWantsJSONSaid(t *testing.T) {
 	t.Parallel()
 	const question = `{"model":"m","prompt":[1],"max_tokens":1,"temperature":0,"ignore_eos":true,"return_token_ids":true}`
+	const refusal = `{"error":{"message":"1 validation error:\n  Unsupported Media Type: Only 'application/json' is allowed",` +
+		`"type":"Bad Request","param":null,"code":400}}`
 	for kind, want := range map[string]int{
 		"application/json": 200, "Application/JSON; charset=utf-8": 200,
 		"": 400, "text/plain": 400, "application/jsonl": 400, "text/plain; application/json": 400,
+		"application/json ;charset=utf-8": 400,
 	} {
 		response, body := asksAs(t, kind, "POST", "/v1/completions", question)
 		if response.StatusCode != want {
 			t.Errorf("type %q: %s, want %d", kind, response.Status, want)
 		}
-		if want == 400 && !strings.Contains(body, "Only 'application/json' is allowed") {
-			t.Errorf("type %q: the refusal does not say why: %s", kind, body)
+		if want == 400 && body != refusal {
+			t.Errorf("type %q: got %s, want %s", kind, body, refusal)
 		}
 	}
 }

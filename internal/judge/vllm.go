@@ -101,7 +101,7 @@ func said(info, word string) (string, bool) {
 // planned before the one before it is done.
 func vllmSettings(s subject) *refusal {
 	if s.features == "" {
-		return refuse(NoSettings, "the file does not say the processor's features, which only Linux tells: make the run there")
+		return refuse(NoSettings, "the file does not name the processor's features: make the run on Linux on amd64, on a processor with avx2 or newer")
 	}
 	if s.server.Build == "" {
 		return refuse(NoSettings, "the file does not say the server's build: make the run again")

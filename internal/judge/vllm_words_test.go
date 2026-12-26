@@ -69,7 +69,7 @@ func TestVLLMWords(t *testing.T) {
 		{first, run(iFirst, func(x *record.Run) { x.After.Cached = 1 }),
 			"the server's counters of its prefix cache are not 0: turn the prefix cache off"},
 		{first, func(r *record.Record) { r.Features = "" },
-			alone + "the file does not say the processor's features, which only Linux tells: make the run there"},
+			alone + "the file does not name the processor's features: make the run on Linux on amd64, on a processor with avx2 or newer"},
 		{first, func(r *record.Record) {
 			for i := range r.Servers {
 				r.Servers[i].Build = ""

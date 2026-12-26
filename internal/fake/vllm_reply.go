@@ -5,6 +5,7 @@ package fake
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -87,7 +88,9 @@ func vllmJSON(value any) []byte {
 	return []byte(strings.TrimSuffix(text.String(), "\n"))
 }
 
-func vllmRefusal(w http.ResponseWriter, err error) {
+// vllmRefusal has the shape of every refusal of the real server. The kind tells
+// a request it could not read from a question it does not take.
+func vllmRefusal(w http.ResponseWriter, kind string, err error) {
 	vllmHeader(w)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusBadRequest)
@@ -98,7 +101,7 @@ func vllmRefusal(w http.ResponseWriter, err error) {
 		Type    string `json:"type"`
 		Param   any    `json:"param"`
 		Code    int    `json:"code"`
-	}{Message: err.Error(), Type: "BadRequestError", Code: 400}}))
+	}{Message: err.Error(), Type: kind, Code: 400}}))
 }
 
 // saysJSON is validate_json_request of the real server: only the type counts,
@@ -106,14 +109,14 @@ func vllmRefusal(w http.ResponseWriter, err error) {
 func saysJSON(header http.Header) error {
 	kind, _, _ := strings.Cut(strings.ToLower(header.Get("Content-Type")), ";")
 	if kind != "application/json" {
-		return fmt.Errorf("1 validation error:(path): Only 'application/json' is allowed")
+		return errors.New("1 validation error:\n  Unsupported Media Type: Only 'application/json' is allowed")
 	}
 	return nil
 }
 
 func (s *vllmServer) completions(w http.ResponseWriter, hr *http.Request) {
 	if err := saysJSON(hr.Header); err != nil {
-		vllmRefusal(w, err)
+		vllmRefusal(w, "Bad Request", err)
 		return
 	}
 	q, err := parseVLLM(hr.Body)
@@ -122,7 +125,7 @@ func (s *vllmServer) completions(w http.ResponseWriter, hr *http.Request) {
 		r, err = s.join(q)
 	}
 	if err != nil {
-		vllmRefusal(w, err)
+		vllmRefusal(w, "BadRequestError", err)
 		return
 	}
 	vllmHeader(w)
