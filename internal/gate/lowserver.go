@@ -8,14 +8,17 @@ package gate
 import "github.com/abd-ulbasit/same-tokens/internal/record"
 
 // lowServer gives the start mark of the server with little memory, and refuses
-// everything else that has it. Without a run of too little memory the mark is "",
-// which only a run that never had a server has: such a file is refused anyway.
+// everything else that has it. Without such a run, or when it never had a server,
+// the mark is "" and says nothing of the others: such a file is refused anyway.
 func lowServer(path string, r record.Record, p *problems) string {
 	low, its := "", -1
 	for i, run := range r.Runs {
 		if run.Situation == record.LowMemory {
 			low, its = run.Before.Start, i
 		}
+	}
+	if low == "" {
+		return ""
 	}
 	for i, run := range r.Runs {
 		if i != its && run.Before.Start == low {

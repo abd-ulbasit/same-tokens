@@ -1,0 +1,6 @@
+# Every run without a server is said to be on the one with little memory.
+file: internal/gate/lowserver.go
+old: if low == "" {
+new: if low == "never" {
+run: go test -run '^TestLittleServerThatNeverWas$' ./internal/gate
+says: --- FAIL: TestLittleServerThatNeverWas

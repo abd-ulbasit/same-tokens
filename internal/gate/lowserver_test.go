@@ -64,3 +64,13 @@ func TestVLLMLittleServer(t *testing.T) {
 		{"the second half of a kill", in(secondHalfOnLittle), "the kill of question 48, cut 96, " + onIt},
 	})
 }
+
+// Runs without a server are not on the one with little memory.
+func TestLittleServerThatNeverWas(t *testing.T) {
+	var p problems
+	low := record.Run{Situation: record.LowMemory}
+	r := record.Record{Runs: []record.Run{{Situation: record.Alone}, low}, Kills: []record.Kill{{Question: 1}}}
+	if mark := lowServer("f", r, &p); mark != "" || len(p) != 0 {
+		t.Errorf("%q, %v", mark, p)
+	}
+}
