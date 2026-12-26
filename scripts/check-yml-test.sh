@@ -127,6 +127,18 @@ is "make check-code runs this" grep -q '^check-code: .* check-yml ' Makefile
 is "and so does make check-kills" grep -q '^check-kills: check-yml ' Makefile
 is "which is the test of the script, then the script" diff <(recipe check-kills) \
   <(printf '%s\n' scripts/kills-test.sh "scripts/kills.sh processes")
+# Each gate is asked, and a failed one is not forgotten when the next one passes.
+is "make check-code asks the gates" grep -qE '^check-code: .* gate( |$)' Makefile
+is "make gate asks every gate and keeps every failure" diff <(recipe gate) - <<'GATE'
+@failed=0; \
+go run ./cmd/gate milestone-1 results/mac || failed=1; \
+go run ./cmd/gate evidence results/runner || failed=1; \
+go run ./cmd/gate evidence results/larger || failed=1; \
+go run ./cmd/gate tables results || failed=1; \
+go run ./cmd/gate milestone-5 results || failed=1; \
+go run ./cmd/gate vllm results/vllm || failed=1; \
+exit $$failed
+GATE
 # Either of the two makes a failed command of a recipe count for nothing, or not run at all.
 is "no recipe of the Makefile may fail unseen" eval '! grep -qE "\.IGNORE|MAKEFLAGS" Makefile'
 exit "$failed"

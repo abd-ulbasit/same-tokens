@@ -1,0 +1,8 @@
+# Nobody asks whether vLLM's two tables are there and count.
+file: Makefile
+old:
+|	go run ./cmd/gate vllm results/vllm || failed=1; \
+|
+new:
+run: scripts/check-yml-test.sh
+says: FAIL    make gate asks every gate and keeps every failure

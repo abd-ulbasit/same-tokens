@@ -1,0 +1,6 @@
+# The gate of our engine's tables says no, and make gate passes.
+file: Makefile
+old: go run ./cmd/gate milestone-5 results || failed=1; \
+new: go run ./cmd/gate milestone-5 results || :; \
+run: scripts/check-yml-test.sh
+says: FAIL    make gate asks every gate and keeps every failure
