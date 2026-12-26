@@ -1,0 +1,9 @@
+# Writing refuses the field and reading takes it: a file made by hand would count.
+file: internal/record/closed.go
+old:
+|	case *Record:
+|		return newField(*f)
+|
+new:
+run: go test ./internal/record
+says: --- FAIL: TestNewFieldsAreClosed

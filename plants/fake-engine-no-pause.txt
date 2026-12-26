@@ -1,0 +1,6 @@
+# No wait before the last token: a kill could come too late.
+file: internal/fake/engine.go
+old: wait += s.pause
+new: wait += 0
+run: go test ./internal/fake -run TestEngineWaitsBeforeTheLastToken
+says: --- FAIL: TestEngineWaitsBeforeTheLastToken

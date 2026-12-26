@@ -41,6 +41,11 @@ func Speed(s record.Speed) Price {
 // speedRounds gives the tokens per second of each round, as exact fractions.
 func speedRounds(s record.Speed) ([8]*big.Rat, *refusal) {
 	var rates [8]*big.Rat
+	// The price of one token per step is llama.cpp's: its counters and settings.
+	if s.Speaks != "" || len(s.Unsaid) > 0 {
+		return rates, refuse(NotSaid, "the judge has this price for llama.cpp alone, not for a server that speaks %q and does not say %q",
+			s.Speaks, s.Unsaid)
+	}
 	if why := speedShape(s); why != nil {
 		return rates, why
 	}
@@ -57,7 +62,7 @@ func speedRounds(s record.Speed) ([8]*big.Rat, *refusal) {
 		sub.alone = sub.server
 		why := firstRefusal(sub, append(everyRun(), ownServer, warmedUp, noSettings, likeRound(first, round.Limit), pushedOut, notTogether)...)
 		if why == nil {
-			rates[i], why = rate(round.Run)
+			rates[i], why = rate(round.Run, "run the speed comparison again")
 		}
 		if why != nil {
 			return rates, refuse(why.code, "round %d: %s", i+1, why.words)
@@ -140,11 +145,11 @@ func likeRound(first record.Server, limit int) rule {
 // rate is tokens written per second. The time is taken in whole nanoseconds, as
 // it was measured, so that the noise limit is decided without rounding: as
 // float64, 0.45 is more than 1.5 times 0.3.
-func rate(run record.Run) (*big.Rat, *refusal) {
+func rate(run record.Run, again string) (*big.Rat, *refusal) {
 	ns := math.Round(run.Seconds * 1e9)
 	// Written this way round, so that "not a number" is refused too.
 	if !(ns >= 1 && ns <= longestRound) {
-		return nil, refuse(Missing, "%v seconds is not a time that was measured: run the speed comparison again", run.Seconds)
+		return nil, refuse(Missing, "%v seconds is not a time that was measured: %s", run.Seconds, again)
 	}
 	written := big.NewRat(run.After.Written-run.Before.Written, 1)
 	return written.Mul(written, big.NewRat(1e9, int64(ns))), nil
@@ -171,10 +176,11 @@ func price(rates [8]*big.Rat) Price {
 		Ratio: number(middle(ratios)), Low: number(low), High: number(high)}
 }
 
-// middle of four numbers is the mean of the two middle ones.
-func middle(four []*big.Rat) *big.Rat {
-	sorted := slices.SortedFunc(slices.Values(four), (*big.Rat).Cmp)
-	sum := new(big.Rat).Add(sorted[1], sorted[2])
+// middle of an even count of numbers is the mean of the two middle ones.
+func middle(all []*big.Rat) *big.Rat {
+	sorted := slices.SortedFunc(slices.Values(all), (*big.Rat).Cmp)
+	half := len(sorted) / 2
+	sum := new(big.Rat).Add(sorted[half-1], sorted[half])
 	return sum.Quo(sum, big.NewRat(2, 1))
 }
 

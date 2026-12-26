@@ -125,7 +125,11 @@ first new token of each request, so the second engine starts again at 0, and one
 - It needs `make reference` first, Docker, `kind`, `kubectl`, `curl`, and the ports 23100 to 23102 free. Each engine holds about
   1.2 GB. With Colima, this folder must be under your home folder.
 - It makes the cluster `same-tokens-kills` and the image `same-tokens:kills`, deletes both at the end, and refuses if one of
-  them is there already. What was said and written is kept under `.cache/kills/`.
+  them is there already.
+- What was said and written is kept in `.cache/kills/passed-pods/`: `right`, `rule-4` (positions start again) and `rule-1` (the
+  fast path), after the [rule](docs/PRD.md#how-it-will-work) each one breaks. `.json` has every kill and every answer with its
+  fingerprints, `.txt` what the judge said, `.log` what the programs said. The package
+  [internal/kills](internal/kills/kills.go) says what each field means. A run that did not pass stays in a folder of its own.
 - It took 36 minutes on a busy M1 Pro. On GitHub it took
   [47 minutes](https://github.com/abd-ulbasit/same-tokens/actions/runs/51793101643): 31 for the job with the 100 kills, then
   15 for the one with the wrong versions.
@@ -134,7 +138,8 @@ first new token of each request, so the second engine starts again at 0, and one
   and not as wanted) or 2 (no verdict). A few `curl: (52)` or `curl: (56)` lines while a router starts are normal.
 
 `make check` kills processes too, with the tiny model, no Docker and no download. There a gate holds tokens back, so it tests the
-hand-over after many different numbers of tokens, but says nothing about an engine that dies while it calculates.
+hand-over after many different numbers of tokens, but says nothing about an engine that dies while it calculates. It leaves the
+same files in `.cache/kills/passed/`.
 
 **What was found** is in [docs/evidence/kills/](docs/evidence/kills/). To predict it first, fill in
 [the notebook](docs/NOTEBOOK.md) before you open it.
@@ -196,7 +201,8 @@ make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. R
 ```
 
 `make check` takes [6 to 14 minutes](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml?query=branch%3Amain) on
-GitHub's machines, where its parts run side by side, and took 36 and 45 on a busy M1 Pro. A command that finds something wrong
+GitHub's machines, where its parts run side by side, and took 36 and 45 on a busy M1 Pro. With the planted mistakes one after
+the other and Go held to two processors it took over two hours there. A command that finds something wrong
 ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
 `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH` before `make specs`, which also downloads its checker into `~/.quint`.
 

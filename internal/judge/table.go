@@ -21,10 +21,14 @@ const apartName = "sent together, calculated apart"
 // nothing else means anything: every row gets that code.
 func Table(r record.Record) []Row {
 	rows := expectedRows(r)
+	k, why := kindOf(r.Head)
+	if why != nil {
+		return refuseAll(rows, why.code, why.words)
+	}
 	if why := shape(r); why != nil {
 		return refuseAll(rows, why.code, "the file is not that of one whole run: "+why.words)
 	}
-	base, why := judgeAlone(r)
+	base, why := judgeAlone(r, k)
 	if why != nil {
 		alone := refused(Row{Name: record.Alone, Asked: r.Questions}, why)
 		return append([]Row{alone}, refuseAll(rows, why.code, "nothing to compare with: alone: "+why.words)...)

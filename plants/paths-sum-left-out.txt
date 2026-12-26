@@ -1,0 +1,6 @@
+# The price of the safe path: sum left out.
+file: internal/judge/paths.go
+old: pushedOut, rowsAddUp, twoPerStep, fingerprinted}
+new: pushedOut, twoPerStep, fingerprinted}
+run: go test -run TestPathsRoundRules ./internal/judge
+says: --- FAIL: TestPathsRoundRules

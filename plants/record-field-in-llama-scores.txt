@@ -1,0 +1,10 @@
+# A file of llama.cpp or a speed file borrows this field: scores.
+file: internal/record/closed.go
+old:
+|case len(a.Scores) > 0:
+|		return "Scores"
+new:
+|case len(a.Scores) > 9:
+|		return "Scores"
+run: go test ./internal/record -run '^TestNewFieldsAreClosed$'
+says: --- FAIL: TestNewFieldsAreClosed

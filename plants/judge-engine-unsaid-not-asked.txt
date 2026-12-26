@@ -1,0 +1,6 @@
+# The list of what was not said is not held against the kind.
+file: internal/judge/kinds.go
+old: if !slices.Equal(h.Unsaid, k.unsaid) {
+new: if !slices.Equal(h.Unsaid, k.unsaid) && h.Speaks == "" {
+run: go test -run 'TestUnknownKind' ./internal/judge
+says: --- FAIL: TestUnknownKind

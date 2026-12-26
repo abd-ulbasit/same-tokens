@@ -9,42 +9,34 @@ import (
 	"io"
 	"slices"
 	"strings"
+
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 )
 
-// Event is one piece of a streamed answer.
-type Event struct {
-	Tokens []int
-	// Count is the server's own count of tokens written so far. It can be more
-	// than the tokens received: b13647 leaves out of a stream the tokens that
-	// end in the middle of a character.
-	Count, Cached int
-	Final         bool
-}
-
-// Ask sends token numbers and returns the new ones, and how many of the sent
-// tokens the server says it took from its cache. Too few or too many tokens
-// are returned as they came.
-func (c Client) Ask(ctx context.Context, send []int, length int) (tokens []int, cached int, err error) {
+// Ask sends token numbers and returns the new ones in one event, with how many
+// of the sent tokens the server says it took from its cache. Too few or too many
+// tokens are returned as they came.
+func (c Client) Ask(ctx context.Context, send []int, length int) (client.Event, error) {
 	answer, err := c.ask(ctx, send, length)
 	if err != nil {
-		return nil, 0, fmt.Errorf("asking for %d tokens after %d tokens: %w", length, len(send), err)
+		return client.Event{}, fmt.Errorf("asking for %d tokens after %d tokens: %w", length, len(send), err)
 	}
-	return answer.Tokens, answer.Cached, nil
+	return answer, nil
 }
 
-func (c Client) ask(ctx context.Context, send []int, length int) (Event, error) {
+func (c Client) ask(ctx context.Context, send []int, length int) (client.Event, error) {
 	response, err := c.complete(ctx, send, length, false)
 	if err != nil {
-		return Event{}, err
+		return client.Event{}, err
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(response.Body)
 	if err != nil {
-		return Event{}, fmt.Errorf("the reply was cut off: %w, after %s", err, short(body))
+		return client.Event{}, fmt.Errorf("the reply was cut off: %w, after %s", err, client.Short(body))
 	}
 	answer, err := parseEvent(body)
 	if err == nil && !answer.Final {
-		err = fmt.Errorf("stop is false in a whole answer: %s", short(body))
+		err = fmt.Errorf("stop is false in a whole answer: %s", client.Short(body))
 	}
 	return answer, err
 }
@@ -58,8 +50,8 @@ func (c Client) ask(ctx context.Context, send []int, length int) (Event, error) 
 // server: a killed one can look like a normal end. With real kills at the final
 // event the error was nil once in three times, so nil does not show that the
 // server lived. nil does not say that every token arrived either; see
-// Event.Count.
-func (c Client) Stream(ctx context.Context, send []int, length int, each func(Event)) error {
+// client.Event.Count.
+func (c Client) Stream(ctx context.Context, send []int, length int, each func(client.Event)) error {
 	response, err := c.complete(ctx, send, length, true)
 	if err == nil {
 		defer response.Body.Close()
@@ -73,14 +65,14 @@ func (c Client) Stream(ctx context.Context, send []int, length int, each func(Ev
 
 // readEvents reads server-sent events, one "data: {...}" line each. Empty lines
 // and comment lines, which keep a connection alive, are passed over.
-func readEvents(stream io.Reader, each func(Event)) error {
+func readEvents(stream io.Reader, each func(client.Event)) error {
 	lines := bufio.NewReader(stream) // a line may be of any length
 	events, final := 0, false
 	for {
 		line, err := lines.ReadString('\n')
 		switch {
 		case errors.Is(err, io.EOF) && line != "":
-			return fmt.Errorf("cut off after %d events, in the line %s", events, short([]byte(line)))
+			return fmt.Errorf("cut off after %d events, in the line %s", events, client.Short([]byte(line)))
 		case errors.Is(err, io.EOF) && !final:
 			return fmt.Errorf("ended after %d events without a final one", events)
 		case errors.Is(err, io.EOF):
@@ -94,7 +86,7 @@ func readEvents(stream io.Reader, each func(Event)) error {
 		}
 		data, found := strings.CutPrefix(line, "data: ")
 		if !found || final {
-			return fmt.Errorf("unexpected line after %d events: %s", events, short([]byte(line)))
+			return fmt.Errorf("unexpected line after %d events: %s", events, client.Short([]byte(line)))
 		}
 		event, err := parseEvent([]byte(data))
 		if err != nil {
@@ -107,7 +99,7 @@ func readEvents(stream io.Reader, each func(Event)) error {
 
 // parseEvent reads one event, or a whole answer, which has the same fields.
 // Pointers tell a field that is missing from one that is 0.
-func parseEvent(data []byte) (Event, error) {
+func parseEvent(data []byte) (client.Event, error) {
 	var reply struct {
 		Tokens  []int `json:"tokens"`
 		Count   *int  `json:"tokens_predicted"`
@@ -117,7 +109,7 @@ func parseEvent(data []byte) (Event, error) {
 		} `json:"timings"`
 	}
 	if err := json.Unmarshal(data, &reply); err != nil {
-		return Event{}, fmt.Errorf("not the promised JSON: %w, in %s", err, short(data))
+		return client.Event{}, fmt.Errorf("not the promised JSON: %w, in %s", err, client.Short(data))
 	}
 	for name, missing := range map[string]bool{
 		"tokens":           reply.Tokens == nil,
@@ -126,13 +118,13 @@ func parseEvent(data []byte) (Event, error) {
 		"timings.cache_n":  reply.Timings.Cached == nil,
 	} {
 		if missing {
-			return Event{}, fmt.Errorf("no %s field in %s", name, short(data))
+			return client.Event{}, fmt.Errorf("no %s field in %s", name, client.Short(data))
 		}
 	}
 	if *reply.Count < 0 || *reply.Timings.Cached < 0 || slices.ContainsFunc(reply.Tokens, negative) {
-		return Event{}, fmt.Errorf("a negative number in %s", short(data))
+		return client.Event{}, fmt.Errorf("a negative number in %s", client.Short(data))
 	}
-	return Event{Tokens: reply.Tokens, Count: *reply.Count, Cached: *reply.Timings.Cached, Final: *reply.Stop}, nil
+	return client.Event{Tokens: reply.Tokens, Count: *reply.Count, Cached: *reply.Timings.Cached, Final: *reply.Stop}, nil
 }
 
 func negative(token int) bool { return token < 0 }

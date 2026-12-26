@@ -67,7 +67,7 @@ func TestAPortThatStillAnswersAfterTheKillIsSaidWhereTheCallerWants(t *testing.T
 	var problem string
 	var limit int
 	err := s.onServer(context.Background(), 1024, 1, func(r *running) *string {
-		listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(r.client.Port)))
+		listener, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(r.process.Port)))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -1,0 +1,6 @@
+# A second half that its own row refuses vouches for the engine killed next.
+file: internal/judge/engine_kill.go
+old: why = b.secondHalf(before, b.alone[before.Question-1].Sent)
+new: why = nil
+run: go test -run '^TestEngineKilledSecondHalfBefore$' ./internal/judge
+says: --- FAIL: TestEngineKilledSecondHalfBefore

@@ -3,6 +3,7 @@ package record
 import (
 	"bytes"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -27,9 +28,38 @@ func seeds(f *testing.F, full, empty []byte) {
 	}
 }
 
-// Whatever Read accepts, Write gives back byte for byte.
+// closedSeeds are good files with one new field each, as a later writer would
+// write them.
+func closedSeeds(f *testing.F) {
+	for _, c := range closed {
+		r := fullRecord()
+		c.table(&r)
+		text, err := layout(r, r.Head)
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(text)
+		if c.speed != nil {
+			s := fullSpeed()
+			c.speed(&s)
+			if text, err = layout(s, s.Head); err != nil {
+				f.Fatal(err)
+			}
+			f.Add(text)
+		}
+	}
+}
+
+// hasNewKey says that a text has the key of a new field. Inside a text the
+// quotes are escaped, so none of these can match there. Start is left out: a
+// server has that key too.
+var newKey = regexp.MustCompile(`"(?i:Speaks|Unsaid|Broken|Counted|Scores|Marked)":`)
+
+// Whatever Read accepts, Write gives back byte for byte, and only a table of our
+// engine has a new field.
 func FuzzRead(f *testing.F) {
 	seeds(f, written(f, fullRecord()), written(f, Record{Head: Head{Format: 1}}))
+	closedSeeds(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		r, err := Read(bytes.NewReader(data))
 		if err != nil {
@@ -38,11 +68,15 @@ func FuzzRead(f *testing.F) {
 		if again := written(t, r); !bytes.Equal(again, data) {
 			t.Errorf("accepted %q, writes %q", data, again)
 		}
+		if r.Speaks != "engine" && newKey.Match(data) {
+			t.Errorf("accepted a new field: %q", data)
+		}
 	})
 }
 
 func FuzzReadSpeed(f *testing.F) {
 	seeds(f, writtenSpeed(f, fullSpeed()), writtenSpeed(f, Speed{Head: Head{Format: 1}}))
+	closedSeeds(f)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		s, err := ReadSpeed(bytes.NewReader(data))
 		if err != nil {
@@ -50,6 +84,9 @@ func FuzzReadSpeed(f *testing.F) {
 		}
 		if again := writtenSpeed(t, s); !bytes.Equal(again, data) {
 			t.Errorf("accepted %q, writes %q", data, again)
+		}
+		if newKey.Match(data) || s.Speaks != "" {
+			t.Errorf("accepted a new field: %q", data)
 		}
 	})
 }

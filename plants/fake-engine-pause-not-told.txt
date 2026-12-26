@@ -1,0 +1,6 @@
+# A fake inside a test waits although it was not told to.
+file: internal/fake/engine.go
+old: pause: o.Pause,
+new: pause: lastTokenPause,
+run: go test -run '^TestEnginePausesOnlyWhenTold$' ./internal/fake
+says: --- FAIL: TestEnginePausesOnlyWhenTold

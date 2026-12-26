@@ -1,0 +1,6 @@
+# The program does not wait before the last token.
+file: cmd/fakeserver/main.go
+old: engine.Lie, engine.State, engine.Pause = o.Lie, o.State, fake.EnginePause
+new: engine.Lie, engine.State = o.Lie, o.State
+run: go test -run '^TestEngineProgramPauses$' ./cmd/fakeserver
+says: --- FAIL: TestEngineProgramPauses

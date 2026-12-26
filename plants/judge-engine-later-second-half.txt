@@ -1,0 +1,6 @@
+# A second half from after the kill counts as one from before.
+file: internal/judge/engine_kill.go
+old: case second[0] >= self:
+new: case second[0] == self:
+run: go test -run '^TestEngineMarks$' ./internal/judge
+says: --- FAIL: TestEngineMarks

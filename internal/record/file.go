@@ -11,7 +11,7 @@ import (
 	"unicode/utf8"
 )
 
-// format is the number both kinds of file carry. It goes up when the meaning of
+// format is the number every kind of file carries. It goes up when the meaning of
 // a file changes, so that an old file is not judged as a new one.
 const format = 1
 
@@ -62,14 +62,22 @@ func write(w io.Writer, file any, head Head) error {
 // A new line starts before each of these keys, and before each object in a list,
 // which is told by its first key. A text cannot match: its quotes are escaped.
 var (
-	ownLine   = []string{"System", "Command", "Files", "QuestionsSHA256", "Servers", "Cuts", "Runs", "Kills", "Rounds", "Answers", "Rest"}
-	listFirst = []string{"Name", "Start", "Situation", "Question", "Limit"}
+	ownLine   = []string{"System", "Command", "Files", "QuestionsSHA256", "Servers", "Cuts", "Runs", "Kills", "Switch", "Rounds", "Answers", "Rest"}
+	listFirst = []string{"Name", "Start", "Situation", "Question", "Limit", "Fast"}
 
 	negative = regexp.MustCompile(`"(\w+)":-`) // a number on its own, not in a list
 )
 
-// encode gives the one text a file has.
+// encode gives the one text a file has, when it may be a file at all.
 func encode(file any, head Head) ([]byte, error) {
+	if name := newField(file); name != "" {
+		return nil, fmt.Errorf("the file has %s, a field that only a table or a price of our engine may have: the judge has no rules for it here", name)
+	}
+	return layout(file, head)
+}
+
+// layout is the text of a file, whichever fields it has.
+func layout(file any, head Head) ([]byte, error) {
 	if head.Format != format {
 		return nil, fmt.Errorf("Format is %d, want %d", head.Format, format)
 	}

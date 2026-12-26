@@ -55,7 +55,7 @@ func TestEveryCounterShowsAnOverlap(t *testing.T) {
 func TestCompareRefusesWhatItCannotCompare(t *testing.T) {
 	alone := honest().Runs[iAlone].Answers
 	var row Row
-	why := base{alone: alone}.compare(&row, alone[:2])
+	why := base{alone: alone}.compare(&row, alone[:2], 0)
 	if why == nil || why.code != Missing || why.words != "not one answer for each question: make the run again" {
 		t.Errorf("got %+v", why)
 	}

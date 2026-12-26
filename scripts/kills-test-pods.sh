@@ -287,7 +287,8 @@ for during in "kind-delete|after a failure|fail-kind-load|2" "kind-delete|at the
   set +m
   is "$slow $when is reached" read -r -t 60 -u 9
   kill -INT -- "-$script"
-  kill -TERM -- "-$script"
+  # A script that wrongly ends at the first signal can be gone by now. The checks below say so, not this kill.
+  kill -TERM -- "-$script" 2>/dev/null || true
   echo >&8
   status=0 && { wait "$script" || status=$?; }
   is "signals during $slow $when: it ends with $code" test "$status" = "$code"

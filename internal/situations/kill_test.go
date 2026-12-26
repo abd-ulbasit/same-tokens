@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
-	"github.com/abd-ulbasit/same-tokens/internal/llama"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
@@ -282,12 +282,12 @@ func TestACancelDuringTheKillsLeavesNoServer(t *testing.T) {
 
 func TestEveryEventIsKept(t *testing.T) {
 	var k record.Kill
-	heard(&k, llama.Event{Tokens: []int{5}, Count: 1})
-	heard(&k, llama.Event{Tokens: []int{6, 7}, Count: 3, Cached: 2})
+	heard(&k, client.Event{Tokens: []int{5}, Count: 1})
+	heard(&k, client.Event{Tokens: []int{6, 7}, Count: 3, Cached: 2})
 	if k.Final || !slices.Equal(k.Received, []int{5, 6, 7}) || !slices.Equal(k.Counts, []int{1, 3}) || k.Cached != 2 {
 		t.Errorf("%+v", k)
 	}
-	heard(&k, llama.Event{Tokens: []int{}, Count: 3, Final: true})
+	heard(&k, client.Event{Tokens: []int{}, Count: 3, Final: true})
 	if !k.Final || len(k.Received) != 3 || len(k.Counts) != 2 || k.Cached != 2 {
 		t.Errorf("after the final event: %+v", k)
 	}

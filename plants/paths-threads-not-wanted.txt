@@ -1,0 +1,10 @@
+# The price of the safe path: threads not wanted.
+file: internal/judge/paths_command.go
+old:
+|if !ok {
+|		return refuse(NoSettings
+new:
+|if !ok && threads > 0 {
+|		return refuse(NoSettings
+run: go test -run TestPathsThreads ./internal/judge
+says: --- FAIL: TestPathsThreads

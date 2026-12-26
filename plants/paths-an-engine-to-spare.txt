@@ -1,0 +1,6 @@
+# The price of the safe path: an engine to spare.
+file: internal/judge/paths.go
+old: if len(p.Servers) != pathRounds {
+new: if len(p.Servers) < pathRounds {
+run: go test -run TestPathsServers ./internal/judge
+says: --- FAIL: TestPathsServers

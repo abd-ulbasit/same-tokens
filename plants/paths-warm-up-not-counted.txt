@@ -1,0 +1,6 @@
+# The price of the safe path: warm up not counted.
+file: internal/judge/paths.go
+old: case before.Asked < warmUp:
+new: case before.Asked < 0:
+run: go test -run TestPathsRoundRules ./internal/judge
+says: --- FAIL: TestPathsRoundRules

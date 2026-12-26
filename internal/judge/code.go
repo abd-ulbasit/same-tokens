@@ -34,8 +34,15 @@ const (
 	StillAnswers   Code = "still-answers"
 	SameStart      Code = "same-start"
 	LostToken      Code = "lost-token"
-	Rounds         Code = "rounds" // missing, in the wrong order, or not "together"
+	Rounds         Code = "rounds"        // missing, in the wrong order, or not "together"
+	NotSaid        Code = "not-said"      // the rule needs a number that this server does not give
+	OtherEngine    Code = "other-engine"  // a token with the mark of another start
+	Uncounted      Code = "uncounted"     // more rows than the questions explain
+	NoScores       Code = "no-scores"     // a fingerprint is missing or malformed, or one is there where none can be
+	Contradiction  Code = "contradiction" // another token, and the same fingerprint at its place
 	TooNoisy       Code = "too-noisy"
+	TooBusy        Code = "too-busy"   // the price of the safe path: the machine was not quiet
+	WrongPath      Code = "wrong-path" // the price of the safe path: a round did not take its path
 )
 
 // Row is one line of the table. A refused row carries no numbers, so that nobody
@@ -44,13 +51,17 @@ type Row struct {
 	Name           string // a situation, or "sent together, calculated apart"
 	Cut            int    // 0 when there is none
 	Run            int    // 1 or 2 for the two together runs, else 0
-	Asked, Changed int
-	First, Last    int     // earliest and latest position of a first difference, from 1; 0 when none
-	PerStep        float64 // requests per step, at least; 0 where it decides nothing
-	PerCall        float64 // tokens written per call; 0 where it decides nothing
-	Pushed         int64
-	Code           Code
-	Refused        string // the reason in words, "" when the row counts
+	Asked, Changed int    // Changed: answers with another token
+	First, Last    int    // earliest and latest position of a first difference, from 1; 0 when none
+	// The fingerprints of the scores, for a server that gives them. Compared is
+	// how many were held against "alone": 0 means not compared, not "0 differ".
+	Compared, OtherScores   int     // OtherScores: answers with another fingerprint
+	ScoresFirst, ScoresLast int     // as First and Last
+	PerStep                 float64 // requests per step, at least; our engine: tokens written per step; 0 where it decides nothing
+	PerCall                 float64 // tokens written per call; 0 where it decides nothing
+	Pushed                  int64
+	Code                    Code
+	Refused                 string // the reason in words, "" when the row counts
 }
 
 // Price is what one token per step costs in speed. A refused price carries no

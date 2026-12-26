@@ -1,0 +1,6 @@
+# The block of the engine is taken to be 8 tokens.
+file: internal/judge/engine.go
+old: const blockSize = 16
+new: const blockSize = 8
+run: go test -run 'TestSameBeginning' ./internal/judge
+says: --- FAIL: TestSameBeginning

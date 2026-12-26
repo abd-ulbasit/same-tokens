@@ -1,0 +1,6 @@
+# The price of the safe path: fewer warm up rows taken.
+file: internal/judge/paths.go
+old: case before.Rows != first.Rows:
+new: case before.Rows > first.Rows:
+run: go test -run TestPathsRoundRules ./internal/judge
+says: --- FAIL: TestPathsRoundRules

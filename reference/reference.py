@@ -1,16 +1,16 @@
 """The outside reference: the exact tokens a well-known library gives for 16 questions.
 
-Our own engine will be judged against reference/tokens.json, and milestone 1 sends the token numbers
-in questions/48.json. If this script or those files were wrong, a wrong engine could pass, or a server
-could be asked something else than we say.
+Our own engine will be judged against reference/tokens.json, and the tool sends the token numbers in
+questions/48.json and questions/48-apart.json. If this script or those files were wrong, a wrong engine could
+pass, or a server could be asked something else than we say.
 
-    reference.py compare        check 48.json with the tokenizer, answer again, compare with the committed files
+    reference.py compare        check the question files with the tokenizer, answer again, compare with the old files
     reference.py write          answer again and replace tokens.json, values.json, sampled.json and the files of
                                 reference/tiny/ (not its weights)
     reference.py write values   replace only values.json
     reference.py write tiny     replace only the files in reference/tiny/
     reference.py write sampled  replace only the two sampled.json
-    reference.py questions      write questions/48.json with the tokenizer (needs no weights)
+    reference.py questions      write both question files with the tokenizer (needs no weights)
     reference.py form           only check that the committed files are well formed (needs no library)
     reference.py tiny [FOLDER]  make the weights of the tiny model, once (see tiny.py)
 
@@ -62,6 +62,11 @@ ASKED = ROOT / "questions" / "48.json"
 # be what Go reads. "questions" prints the sum to paste here. An edit of the file and this line together
 # passes "form": "compare" then catches other token numbers, but not reworded texts.
 ASKED_SHA256 = "3b6b835e88d97eaaaed643534f3b2eb4666ecd68f4782d9acc28e9b978b6d79d"
+# The same questions for our engine, which keeps blocks of 16 tokens and finds them again: three have a shorter
+# opening, so that nobody finds a block of somebody else (docs/milestones/5-interfaces.md). llama.cpp keeps 48.json.
+APART = ROOT / "questions" / "48-apart.json"
+APART_SHA256 = "3f3b503c015b7c62b415f17d2294037a55cfdfb1a0c1d3a5d74047d686e689b7"
+BLOCK = 16  # tokens
 
 MODEL = "HuggingFaceTB/SmolLM2-135M"
 COMMIT = "93efa2f097d58c2a74874c7e644dbc9b0cee75a2"
@@ -132,6 +137,9 @@ ENDINGS = [
     "the start and say that",
 ]
 ASKED_TEXTS = [opening + ending for ending in ENDINGS for opening in OPENINGS]
+# Opening 9, cut: questions 9, 25 and 41.
+APART_OPENINGS = [*OPENINGS[:8], "The recipe calls for two cups of flour,", *OPENINGS[9:]]
+APART_TEXTS = [opening + ending for ending in ENDINGS for opening in APART_OPENINGS]
 
 
 def download(weights=True):
@@ -208,6 +216,7 @@ def check_forms():
     check_form(choices.PATH, choices.problems)  # first: a slip in the formula is said as one
     check_form(TOKENS, problems)
     check_form(ASKED, asked_problems)
+    check_form(APART, apart_problems)
     check_form(VALUES, layer_problems)
     tiny.form()
     check_form(SAMPLED, sampled_problems)
@@ -249,23 +258,47 @@ def write(which):
         print(f'now set in reference/reference.py: SAMPLED_SHA256 = "{sha256(SAMPLED)}"')
 
 
-def tokenize_asked():
-    """The text of questions/48.json as the pinned tokenizer makes it."""
+def tokenize(texts):
+    """The text of a question file as the pinned tokenizer makes it."""
     folder = download(weights=False)
     from transformers import AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(folder)
-    rows = [{"number": n, "text": t, "tokens": tokenizer(t)["input_ids"]} for n, t in enumerate(ASKED_TEXTS, 1)]
+    rows = [{"number": n, "text": t, "tokens": tokenizer(t)["input_ids"]} for n, t in enumerate(texts, 1)]
     return render({"model": MODEL, "commit": COMMIT, "questions": rows})
 
 
-def asked_problems(text):
-    """What is wrong with the text of questions/48.json; empty when nothing is."""
+def question_problems(text, texts, pinned, constant):
+    """What is wrong with the text of a question file; empty when nothing is."""
     found = []
-    if hashlib.sha256(text.encode()).hexdigest() != ASKED_SHA256:
-        found.append("the file's sha256 differs from ASKED_SHA256 in reference.py")
-    if [q["text"] for q in json.loads(text)["questions"]] != ASKED_TEXTS:
-        found.append(f"the texts are not the {len(ASKED_TEXTS)} in reference.py, in order")
+    if hashlib.sha256(text.encode()).hexdigest() != pinned:
+        found.append(f"the file's sha256 differs from {constant} in reference.py")
+    if [q["text"] for q in json.loads(text)["questions"]] != texts:
+        found.append(f"the texts are not the {len(texts)} in reference.py, in order")
+    return found
+
+
+def asked_problems(text):
+    return question_problems(text, ASKED_TEXTS, ASKED_SHA256, "ASKED_SHA256")
+
+
+def apart_problems(text):
+    shared = shared_beginnings(json.loads(text)["questions"])
+    return shared + question_problems(text, APART_TEXTS, APART_SHA256, "APART_SHA256")
+
+
+def shared_beginnings(questions):
+    """Every question that begins with the same block of tokens as an earlier one.
+
+    A question of exactly one block counts too: with a token of its answer behind it, a longer one could find it.
+    """
+    found, seen = [], {}
+    for question in questions:
+        if len(question["tokens"]) < BLOCK:
+            continue
+        earlier = seen.setdefault(tuple(question["tokens"][:BLOCK]), question["number"])
+        if earlier != question["number"]:
+            found.append(f"questions {earlier} and {question['number']} begin with the same {BLOCK} tokens")
     return found
 
 
@@ -285,19 +318,27 @@ def problems(text):
     return found
 
 
-def write_asked():
-    text = tokenize_asked()
-    ASKED.parent.mkdir(exist_ok=True)
-    ASKED.write_text(text)
+def write_questions(path, texts, constant):
+    text = tokenize(texts)
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(text)
     lengths = [len(q["tokens"]) for q in json.loads(text)["questions"]]
-    print(f"wrote {ASKED.relative_to(ROOT)}: {len(lengths)} questions, {sum(lengths)} tokens, ", end="")
+    print(f"wrote {path.relative_to(ROOT)}: {len(lengths)} questions, {sum(lengths)} tokens, ", end="")
     print(f"shortest {min(lengths)}, longest {max(lengths)}")
-    print(f'now set in reference/reference.py: ASKED_SHA256 = "{sha256(ASKED)}"')
+    print(f'now set in reference/reference.py: {constant} = "{sha256(path)}"')
+
+
+def compare_questions(path, texts):
+    name = path.relative_to(ROOT)
+    if tokenize(texts) != path.read_text():
+        sys.exit(f"DIFFERENT. {name} is not what the pinned tokenizer gives")
+    print(f"same    all {len(texts)} questions in {name} have the tokenizer's numbers")
 
 
 def main(mode, rest):
     if mode == "questions":
-        write_asked()
+        write_questions(ASKED, ASKED_TEXTS, "ASKED_SHA256")
+        write_questions(APART, APART_TEXTS, "APART_SHA256")
         return
     if mode == "tiny":
         tiny.make(*map(Path, rest))
@@ -308,13 +349,12 @@ def main(mode, rest):
     check_forms()
     if mode == "form":
         check_pins()
-        print("ok      reference/tokens.json, reference/values.json and questions/48.json are well formed")
+        print("ok      reference/tokens.json, reference/values.json and both files in questions/ are well formed")
         return
     tiny.compare()  # first: it needs no download
     sampled.compare(sampled.TINY, "tiny model", sampled.produce_tiny(sampled.seeds_of(sampled.TINY)))
-    if tokenize_asked() != ASKED.read_text():
-        sys.exit("DIFFERENT. questions/48.json is not what the pinned tokenizer gives")
-    print(f"same    all {len(ASKED_TEXTS)} questions in questions/48.json have the tokenizer's numbers")
+    compare_questions(ASKED, ASKED_TEXTS)
+    compare_questions(APART, APART_TEXTS)
     old, (new, now) = json.loads(TOKENS.read_text()), produce()
     difference = compare_tokens(old, new)
     if difference:

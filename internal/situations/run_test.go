@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/abd-ulbasit/same-tokens/internal/llama"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 	"github.com/abd-ulbasit/same-tokens/internal/server"
 )
@@ -61,6 +62,7 @@ func fakePlan(t *testing.T) (p Plan, pids string) {
 		"-state", t.TempDir(), "-np", "8", "-ub", "{limit}", "-c", "{memory}")
 	questions := [][]int{{11}, {21, 22}, {31, 32, 33}, {41, 42, 43, 44}, {51, 52}, {61, 62, 63}}
 	return Plan{
+		Kind:    llama.Kind,
 		Command: command, Questions: questions, Length: 32, AtOnce: 4, Cuts: []int{8, 16},
 		Memory: 1024, LowMemory: 64, Limit: 512,
 		StartLimit: time.Minute, AnswerLimit: time.Minute, Logs: filepath.Join(t.TempDir(), "logs"),

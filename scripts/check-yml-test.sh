@@ -19,7 +19,7 @@
 set -euo pipefail
 CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.."
 yml=.github/workflows/check.yml
-wanted=35bb9a71c98fc9b12831051f2e26b2228ccf85bd2c2d216ceaa4966dce2343ab
+wanted=aa096e1f4c9be58117f073be5083f34de5c56ef04e242f0bc8ce1bb6d99885eb
 failed=0
 
 is() { # is MEANING command...

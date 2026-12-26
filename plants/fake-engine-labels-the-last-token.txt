@@ -1,0 +1,6 @@
+# A block that holds the last known token is filed, so another finds it.
+file: internal/fake/engine_line.go
+old: end < len(r.known) {
+new: end <= len(r.known) {
+run: go test ./internal/fake -run TestEnginePlansAsTheRealOne
+says: --- FAIL: TestEnginePlansAsTheRealOne

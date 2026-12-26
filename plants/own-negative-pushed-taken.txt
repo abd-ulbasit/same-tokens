@@ -1,0 +1,6 @@
+# No engine can say a negative number of push-outs.
+file: internal/own/own.go
+old: s.Rows, s.Pushed) < 0:
+new: s.Rows) < 0:
+run: go test -run TestStatesThatAreRefused ./internal/own
+says: --- FAIL: TestStatesThatAreRefused

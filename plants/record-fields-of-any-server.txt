@@ -1,0 +1,6 @@
+# Any name opens the fields.
+file: internal/record/closed.go
+old: if f.Speaks == "engine" {
+new: if f.Speaks != "" {
+run: go test ./internal/record -run '^TestNewFieldsOfOtherServers$'
+says: --- FAIL: TestNewFieldsOfOtherServers

@@ -1,0 +1,33 @@
+# The reader passes over an answer's mark when it is that of the run's server.
+file: internal/record/file.go
+old:
+|	if err := json.Unmarshal(data, file); err != nil {
+|
+new:
+|	var marks struct {
+|		Runs []struct {
+|			Before  struct{ Start string }
+|			Answers []struct{ Start string }
+|		}
+|		Kills []struct {
+|			Before struct{ Start string }
+|			Rest   struct{ Start string }
+|		}
+|	}
+|	_ = json.Unmarshal(data, &marks)
+|	for _, k := range marks.Kills {
+|		if k.Rest.Start == k.Before.Start {
+|			data = bytes.ReplaceAll(data, []byte(`,"Start":"`+k.Rest.Start+`"}`), []byte("}"))
+|		}
+|	}
+|	for _, run := range marks.Runs {
+|		for _, a := range run.Answers {
+|			if a.Start == run.Before.Start {
+|				data = bytes.ReplaceAll(data, []byte(`,"Start":"`+a.Start+`"}`), []byte("}"))
+|			}
+|		}
+|	}
+|	if err := json.Unmarshal(data, file); err != nil {
+|
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: as the engine: Answer.Start: a file with a field of milestone 5 counts a row

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abd-ulbasit/same-tokens/internal/client"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
 
@@ -59,7 +60,8 @@ var (
 const asSent = "[504,3575,282,4649,314]"
 
 func TestAskReadsTheSavedAnswer(t *testing.T) {
-	tokens, cached, err := completion(t, asSent, 16, false, "answer.json").Ask(context.Background(), question, 16)
+	answer, err := completion(t, asSent, 16, false, "answer.json").Ask(context.Background(), question, 16)
+	tokens, cached := answer.Tokens, answer.Cached
 	if err != nil || cached != 0 || !slices.Equal(tokens, answered) {
 		t.Errorf("got %v, cached %d, %v; want %v, 0, nil", tokens, cached, err, answered)
 	}
@@ -69,7 +71,8 @@ func TestAskReadsTheSavedAnswer(t *testing.T) {
 func TestAskReturnsWhatCame(t *testing.T) {
 	for _, tokens := range [][]int{{}, {0}, {7, 0, 9}} {
 		text, _ := jsonEvent(tokens, len(tokens), 4, true)
-		got, cached, err := serve(t, reply(text)).Ask(context.Background(), question, 2)
+		answer, err := serve(t, reply(text)).Ask(context.Background(), question, 2)
+		got, cached := answer.Tokens, answer.Cached
 		if err != nil || cached != 4 || !slices.Equal(got, tokens) {
 			t.Errorf("%v: got %v, cached %d, %v", tokens, got, cached, err)
 		}
@@ -77,9 +80,9 @@ func TestAskReturnsWhatCame(t *testing.T) {
 }
 
 // streamed returns the events of a saved stream and all their tokens.
-func streamed(t *testing.T, client Client, send []int, length int) (events []Event, tokens []int) {
+func streamed(t *testing.T, c Client, send []int, length int) (events []client.Event, tokens []int) {
 	t.Helper()
-	err := client.Stream(context.Background(), send, length, func(e Event) {
+	err := c.Stream(context.Background(), send, length, func(e client.Event) {
 		events = append(events, e)
 		tokens = append(tokens, e.Tokens...)
 	})

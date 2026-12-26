@@ -1,0 +1,6 @@
+# The engine's counts get a third number, behind a nil pointer.
+file: internal/record/record.go
+old: Asked, Rows int64
+new: Asked, Rows, More int64
+run: go test ./internal/judge -run '^TestNoFieldIsForgotten$'
+says: the record has a field "Counted.More"

@@ -1,0 +1,6 @@
+# The named rule needs no mark.
+file: internal/judge/engine.go
+old: !strings.HasSuffix(s.Info, mark) || 
+new:
+run: go test ./internal/judge -run '^TestEngineSaysItsPathTwice$'
+says: --- FAIL: TestEngineSaysItsPathTwice

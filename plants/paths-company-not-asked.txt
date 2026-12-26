@@ -1,0 +1,6 @@
+# The price of the safe path: company not asked.
+file: internal/judge/paths_numbers.go
+old: if low, high := ends(perStep); high.Cmp(
+new: if low, high := ends(perStep); low.Sign() < 0 && high.Cmp(
+run: go test -run TestPathsCompany ./internal/judge
+says: --- FAIL: TestPathsCompany

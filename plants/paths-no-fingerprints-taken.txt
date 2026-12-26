@@ -1,0 +1,6 @@
+# The price of the safe path: no fingerprints taken.
+file: internal/judge/scores.go
+old: bad := len(scores) != n
+new: bad := false
+run: go test -run TestPathsRoundRules ./internal/judge
+says: --- FAIL: TestPathsRoundRules

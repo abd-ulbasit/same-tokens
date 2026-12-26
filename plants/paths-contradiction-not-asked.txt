@@ -1,0 +1,6 @@
+# A fast round counts although another token has no other score.
+file: internal/judge/paths.go
+old: case round.Fast && contradiction != nil:
+new: case round.Fast && contradiction != nil && found.OtherScores == 0:
+run: go test ./internal/judge -run '^TestPathsTaken$'
+says: --- FAIL: TestPathsTaken

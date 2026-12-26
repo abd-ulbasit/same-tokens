@@ -1,0 +1,6 @@
+# The fields are let in for a table of any server, not only of our engine.
+file: internal/record/closed.go
+old: if f.Speaks == "engine" {
+new: if f.Speaks != "never" {
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: written as the record writes it

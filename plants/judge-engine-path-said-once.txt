@@ -1,0 +1,6 @@
+# A table of the fast path from which Broken was taken counts as safe.
+file: internal/judge/kinds.go
+old: noServer, saysItsPath, ownMarks
+new: noServer, ownMarks
+run: go test ./internal/judge -run '^TestEngineSaysItsPathTwice$'
+says: --- FAIL: TestEngineSaysItsPathTwice

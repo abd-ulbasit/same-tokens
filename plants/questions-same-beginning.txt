@@ -1,0 +1,5 @@
+# The questions for our engine are those of llama.cpp: three begin with the same 19 tokens.
+file: questions/48-apart.json
+whole: questions/48.json
+run: python3 reference/reference.py form
+says: questions 9 and 25 begin with the same 16 tokens

@@ -1,0 +1,6 @@
+# A field that only a later server has is a field of the file all the same.
+file: internal/record/closed.go
+old: for _, s := range h.Servers {
+new: for _, s := range h.Servers[:min(1, len(h.Servers))] {
+run: go test ./internal/record
+says: --- FAIL: TestNewFieldsAreClosed

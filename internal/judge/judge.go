@@ -10,6 +10,7 @@ import (
 // base is what the rows are judged against: the first "alone", once it has passed.
 type base struct {
 	record record.Record
+	kind   kind
 	server record.Server
 	alone  []record.Answer // question 1 first
 }
@@ -39,15 +40,15 @@ func findServer(r record.Record, start string) (record.Server, bool) {
 	return found[0], true
 }
 
-func judgeAlone(r record.Record) (base, *refusal) {
+func judgeAlone(r record.Record, k kind) (base, *refusal) {
 	at, why := onlyRuns(r, record.Alone, 0, 1)
 	if why != nil {
 		return base{}, why
 	}
-	b := base{record: r, alone: byQuestion(r.Runs[at[0]].Answers, r.Questions), server: aloneServer(r)}
+	b := base{record: r, kind: k, alone: byQuestion(r.Runs[at[0]].Answers, r.Questions), server: aloneServer(r)}
 	// Alone is its own measure of what was sent; the rest of its rules are those of every run.
 	s := b.subject(at[0], b.alone, 0)
-	why = firstRefusal(s, append(everyRun(), notAlone, pushedOut)...)
+	why = firstRefusal(s, b.oneAtATime()...)
 	return b, why
 }
 
@@ -75,24 +76,36 @@ func (b base) control() *refusal {
 		return why
 	}
 	s := b.subject(at[0], b.alone, 0)
-	if why := firstRefusal(s, append(everyRun(), newServer, notAlone, pushedOut)...); why != nil {
+	if why := firstRefusal(s, b.oneAtATime(newServer)...); why != nil {
 		why.words = "alone, again: " + why.words
 		return why
 	}
-	var row Row
-	why = b.compare(&row, s.run.Answers)
-	if why == nil && row.Changed != 0 {
+	row, why := b.again(Row{})
+	switch {
+	case why != nil:
+		return why
+	case row.Changed != 0:
 		return refuse(ControlChanged, "%d of %d answers changed when asked again with nobody else there, the first at position %d: no difference can be told from this",
 			row.Changed, b.record.Questions, row.First)
+	case row.OtherScores != 0:
+		return refuse(ControlChanged, "%d of %d answers had other scores when asked again with nobody else there, the first at position %d: no difference can be told from this",
+			row.OtherScores, b.record.Questions, row.ScoresFirst)
 	}
-	return why
+	return nil
+}
+
+// again compares "alone, again", of which there is one run: see control.
+func (b base) again(row Row) (Row, *refusal) {
+	why := b.compare(&row, b.record.Runs[runsOf(b.record, record.AloneAgain, 0)[0]].Answers, 0)
+	return row, why
 }
 
 // judge fills in one expected row.
 func (b base) judge(row Row) Row {
 	var why *refusal
 	switch row.Name {
-	case record.AloneAgain: // the control has passed, so nothing changed
+	case record.AloneAgain: // the control has passed: nothing changed, and this says how much was compared
+		row, why = b.again(row)
 	case record.LowMemory:
 		row, why = b.lowMemory(row)
 	case record.Finished:
@@ -106,40 +119,4 @@ func (b base) judge(row Row) Row {
 		return refused(row, why)
 	}
 	return row
-}
-
-// compare counts the answers that differ from "alone". The rule "missing" has
-// made sure of one answer to every question; should a change ever let another
-// list through, it is refused here and not counted as 0 changed.
-func (b base) compare(row *Row, answers []record.Answer) *refusal {
-	all := byQuestion(answers, len(b.alone))
-	if len(all) != len(b.alone) {
-		return refuse(Missing, "not one answer for each question: make the run again")
-	}
-	for i, a := range all {
-		// What was sent after the question is the first part of the answer.
-		whole := slices.Concat(a.Sent[len(b.alone[i].Sent):], a.Tokens)
-		at := firstDifference(b.alone[i].Tokens, whole)
-		if at == 0 {
-			continue
-		}
-		row.Changed++
-		if row.First == 0 {
-			row.First = at
-		}
-		row.First = min(row.First, at)
-		row.Last = max(row.Last, at)
-	}
-	return nil
-}
-
-// firstDifference is the position, from 1, of the first different token, or 0.
-// Both have the same length: see wrongLength.
-func firstDifference(alone, other []int) int {
-	for i, token := range alone {
-		if token != other[i] {
-			return i + 1
-		}
-	}
-	return 0
 }

@@ -1,6 +1,6 @@
 # What the judge reads through must start its mutation job.
 file: scripts/verdicts-affected.sh
-old: internal/sums/* | internal/memory/*
-new: internal/wire/* | internal/sums/* | internal/memory/*
+old: cmd/* | internal/llama/*
+new: cmd/* | internal/wire/* | internal/llama/*
 run: scripts/verdicts-affected-test.sh
 says: internal/wire/any.go: got no, want yes

@@ -18,10 +18,10 @@ func (b base) finished(row Row) (Row, *refusal) {
 		want = append(want, record.Answer{Question: a.Question, Sent: sent})
 	}
 	s := b.subject(at[0], want, row.Cut)
-	if why := firstRefusal(s, append(everyRun(), notAlone, pushedOut)...); why != nil {
+	if why := firstRefusal(s, b.oneAtATime()...); why != nil {
 		return row, why
 	}
-	why = b.compare(&row, s.run.Answers)
+	why = b.compare(&row, s.run.Answers, row.Cut)
 	return row, why
 }
 
@@ -32,19 +32,24 @@ func (b base) together(row Row) (Row, *refusal) {
 	}
 	s := b.subject(at[row.Run-1], b.alone, 0)
 	run := s.run
-	if why := firstRefusal(s, append(everyRun(), pushedOut, noSettings, notTogether)...); why != nil {
+	after := slices.Concat([]rule{pushedOut}, b.kind.exact, b.kind.together)
+	if why := firstRefusal(s, b.all(after...)...); why != nil {
 		return row, why
 	}
 	written, calls := run.After.Written-run.Before.Written, run.After.Calls-run.Before.Calls
-	if s.server.LargestStep == 1 {
+	switch {
+	case b.record.Speaks != "":
+		// A server that counts its steps: no estimate is needed.
+		row.PerStep = float64(written) / float64(calls)
+	case s.server.LargestStep == 1:
 		row.PerCall = float64(written) / float64(calls)
-	} else {
+	default:
 		// For show only; notTogether decides in whole numbers. Multiplied out, so
 		// that exactly 2 is shown as 2.
 		step, calculated := float64(s.server.LargestStep), written+run.After.Read-run.Before.Read
 		row.PerStep = float64(written) * step / (float64(calls)*step + float64(calculated))
 	}
-	why = b.compare(&row, run.Answers)
+	why = b.compare(&row, run.Answers, 0)
 	return row, why
 }
 
@@ -97,11 +102,11 @@ func (b base) lowMemory(row Row) (Row, *refusal) {
 	}
 	s := b.subject(at[0], b.alone, 0)
 	longest := len(slices.MaxFunc(b.alone, func(x, y record.Answer) int { return cmp.Compare(len(x.Sent), len(y.Sent)) }).Sent)
-	if why := firstRefusal(s, append(everyRun(), notPushedOut, pushedTooEarly(longest))...); why != nil {
+	if why := firstRefusal(s, b.all(b.kind.low(longest)...)...); why != nil {
 		return row, why
 	}
 	row.Pushed = s.run.After.Pushed - s.run.Before.Pushed
-	why = b.compare(&row, s.run.Answers)
+	why = b.compare(&row, s.run.Answers, 0)
 	return row, why
 }
 
@@ -117,12 +122,17 @@ func notPushedOut(s subject) *refusal {
 func pushedTooEarly(longest int) rule {
 	return func(s subject) *refusal {
 		pushed, lost := s.run.After.Pushed-s.run.Before.Pushed, s.run.After.Lost-s.run.Before.Lost
-		// Divided, not multiplied: pushed * longest could overflow.
-		whole, rest := lost/pushed, lost%pushed
-		if whole < int64(longest) || whole == int64(longest) && rest == 0 {
+		if !moreEach(lost, pushed, longest) {
 			return refuse(PushedTooEarly, "%d tokens lost in %d push-outs, the longest question has %d: nobody is sure to have begun its answer",
 				lost, pushed, longest)
 		}
 		return nil
 	}
+}
+
+// moreEach says that total, shared among the push-outs, is more than longest.
+func moreEach(total, pushed int64, longest int) bool {
+	// Divided, not multiplied: pushed * longest could overflow.
+	whole, rest := total/pushed, total%pushed
+	return whole > int64(longest) || whole == int64(longest) && rest != 0
 }

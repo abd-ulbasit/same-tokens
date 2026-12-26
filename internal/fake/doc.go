@@ -1,5 +1,7 @@
 // Package fake is a server that speaks the part of llama.cpp's API that the tool
-// uses, and answers from a rule instead of a model.
+// uses, and answers from a rule instead of a model. It can also speak like our
+// own engine: that fake is in the files engine*.go and shares only the rule, the
+// mark in the state folder and a few timings with the other.
 //
 // It exists so that the tool can be tested against a server whose right table is
 // known in advance. It has a small real scheduler: requests are combined into

@@ -1,0 +1,6 @@
+# The judge no longer looks for drafts.
+file: internal/judge/rules.go
+old: cached, drafts, noServer
+new: cached, noServer
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: want "drafts": the rule is not reached

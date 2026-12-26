@@ -10,6 +10,8 @@ import (
 
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
+
+	"github.com/abd-ulbasit/same-tokens/internal/llama"
 )
 
 // llama.cpp can say it is ready before its log holds the settings.
@@ -54,7 +56,7 @@ func TestALogWithoutItsLastSettingIsADoubt(t *testing.T) {
 		{"the server ends", someSettings, "the server ended", true},
 	} {
 		done := make(chan struct{})
-		r := &running{done: done}
+		r := &running{client: llama.Client{}, done: done}
 		limit := 100 * time.Millisecond
 		if c.ends {
 			limit = time.Hour
@@ -76,7 +78,7 @@ func TestALogWithoutItsLastSettingIsADoubt(t *testing.T) {
 // written all it will: its log is read once more.
 func TestTheSettingsAreReadOnceTheLineIsThere(t *testing.T) {
 	path := logFile(t, someSettings)
-	r := &running{done: make(chan struct{})}
+	r := &running{client: llama.Client{}, done: make(chan struct{})}
 	ctx, cancel := r.within(context.Background(), patience)
 	defer cancel()
 	time.AfterFunc(100*time.Millisecond, func() {

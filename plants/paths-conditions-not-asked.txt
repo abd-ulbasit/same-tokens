@@ -1,0 +1,6 @@
+# The price of the safe path: conditions not asked.
+file: internal/judge/paths.go
+old: if why := saysWrong(server); why != "" {
+new: if why := saysWrong(server); why == "?" {
+run: go test -run TestPathsConditions ./internal/judge
+says: --- FAIL: TestPathsConditions

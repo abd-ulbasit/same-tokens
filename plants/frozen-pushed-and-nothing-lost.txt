@@ -1,0 +1,6 @@
+# A push-out that lost nothing is not held to the longest question.
+file: internal/judge/situations.go
+old: if !moreEach(lost, pushed, longest) {
+new: if lost != 0 && !moreEach(lost, pushed, longest) {
+run: go test ./internal/judge -run '^TestFrozenVerdicts$'
+says: pushed out and nothing lost: read true

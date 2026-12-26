@@ -1,0 +1,6 @@
+# An answer that lacks tokens would pass for a whole one.
+file: internal/own/answer.go
+old: if n != length {
+new: if n < 0 {
+run: go test -run TestAnswersThatAreRefused ./internal/own
+says: --- FAIL: TestAnswersThatAreRefused

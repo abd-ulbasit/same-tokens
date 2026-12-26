@@ -151,6 +151,8 @@ func noServer(s subject) *refusal {
 // mark differs by nature, and the memory is what "too little" changes.
 func differing(s, alone record.Server) string {
 	switch {
+	case s.Broken != alone.Broken:
+		return "rule that is broken on purpose"
 	case s.Build != alone.Build:
 		return "build"
 	case s.Info != alone.Info:

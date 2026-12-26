@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/abd-ulbasit/same-tokens/internal/llama"
 	"github.com/abd-ulbasit/same-tokens/internal/situations"
 )
 
@@ -28,7 +29,7 @@ func parseOptions(verb string, args []string) (options, error) {
 	if at < 0 || at == len(args)-1 {
 		return o, fmt.Errorf("%w: the server's command goes after --", errUsage)
 	}
-	o.plan.Command = args[at+1:]
+	o.plan.Command, o.plan.Kind = args[at+1:], llama.Kind
 	flags := newFlags(verb)
 	flags.StringVar(&o.out, "o", "", "")
 	flags.StringVar(&o.questions, "questions", "questions/48.json", "")

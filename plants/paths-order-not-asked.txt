@@ -1,0 +1,6 @@
+# The price of the safe path: order not asked.
+file: internal/judge/paths.go
+old: if round.Fast != (i%4 == 1 || i%4 == 2) {
+new: if i < 0 {
+run: go test -run TestPathsOrder ./internal/judge
+says: --- FAIL: TestPathsOrder

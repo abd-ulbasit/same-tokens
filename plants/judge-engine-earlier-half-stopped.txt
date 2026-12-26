@@ -1,0 +1,10 @@
+# A kill with a problem still shows what the killed engine had kept.
+file: internal/judge/engine_kill.go
+old:
+|why := stoppedKill(before)
+|	if why == nil {
+|		why = firstPartShort(before)
+|	}
+new: why := firstPartShort(before)
+run: go test ./internal/judge -run '^TestEngineKilledSecondHalfBefore$'
+says: --- FAIL: TestEngineKilledSecondHalfBefore
