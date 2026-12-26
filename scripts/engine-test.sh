@@ -43,7 +43,7 @@ other_bits() {
 
 if part lock; then
 # Whoever finds the lock looks for what holds it. So each script that takes it names every command that does.
-takers=$(grep -l '^ *lock=\.cache/engine\.lock\|>\.cache/engine\.lock' "$here"/scripts/*.sh | grep -v -- '-test' | sed 's|.*/||' | tr '\n' ' ')
+takers=$(grep -l '^ *lock=\.cache/engine\.lock\|>\.cache/engine\.lock' "$here"/scripts/*.sh | grep -v -- '-test[^/]*$' | sed 's|.*/||' | tr '\n' ' ')
 is "five scripts take the engine's lock" test "$takers" = "engine-tables.sh engine.sh kills.sh together.sh vllm-table.sh "
 for script in $takers; do
   for command in engine engine-speed engine-tables engine-price together kills second-server; do

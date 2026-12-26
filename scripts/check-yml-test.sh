@@ -129,8 +129,8 @@ is "which is the test of the script, then the script" diff <(recipe check-kills)
   <(printf '%s\n' scripts/kills-test.sh "scripts/kills.sh processes")
 # The gates, with a "go" that only writes down what it was asked and fails where it is told to. So it does not
 # matter how the Makefile loses a gate or a failure: another recipe, a prefix, another shell.
-is "make check-code asks the gates" grep -qE '^check-code: .* gate( |$)' Makefile
-is "a file called gate does not stand in for them" grep -qE '^\.PHONY: .* gate( |$)' Makefile
+is "make check-code asks the gates" grep -qE '^check-code: [^#]* gate( |$)' Makefile
+is "a file called gate does not stand in for them" grep -qE '^\.PHONY: [^#]* gate( |$)' Makefile
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 printf '%s\n' '#!/bin/sh' 'echo "$*" >>"$ASKED"' '[ "$(grep -c . "$ASKED")" != "$FAILS" ]' >"$tmp/go"
