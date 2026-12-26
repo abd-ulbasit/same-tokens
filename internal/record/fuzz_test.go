@@ -53,7 +53,7 @@ func closedSeeds(f *testing.F) {
 // hasNewKey says that a text has the key of a new field. Inside a text the
 // quotes are escaped, so none of these can match there. Start is left out: a
 // server has that key too.
-var newKey = regexp.MustCompile(`"(?i:Speaks|Unsaid|Broken|Counted|Scores|Marked)":`)
+var newKey = regexp.MustCompile(`"(?i:Speaks|Unsaid|Broken|Counted|Scores|Marked|Features|Steps|First)":`)
 
 // Whatever Read accepts, Write gives back byte for byte, and only a table of our
 // engine has a new field.

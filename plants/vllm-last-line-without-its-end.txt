@@ -1,0 +1,11 @@
+# A last line that is half written is counted.
+file: internal/vllm/log.go
+old:
+|		if errors.Is(err, io.EOF) {
+new:
+|		if errors.Is(err, io.EOF) && line != "" {
+|			return take(number, line)
+|		}
+|		if errors.Is(err, io.EOF) {
+run: go test -p 2 -run TestStepsOfALogCutAtEveryByte ./internal/vllm
+says: --- FAIL: TestStepsOfALogCutAtEveryByte

@@ -1,0 +1,9 @@
+HTTP/1.1 200 OK
+date: Fri, 25 Dec 2026 16:03:56 GMT
+server: uvicorn
+content-length: 601
+content-type: application/json
+vary: Origin
+connection: close
+
+{"id":"cmpl-b2798116531e1333","object":"text_completion","created":1798214636,"model":"m","choices":[{"index":0,"text":"\n    if n == 0:\n       ","logprobs":null,"finish_reason":"length","stop_reason":null,"token_ids":[472,585,304,1758,216,32,42,448],"prompt_logprobs":null,"prompt_token_ids":[1604,3987,46477,24,94,727],"routed_experts":null,"weight_versions":null}],"service_tier":null,"system_fingerprint":"vllm-0.36.0-a06e89a1","usage":{"prompt_tokens":6,"total_tokens":14,"completion_tokens":8,"completion_tokens_details":null},"kv_transfer_params":null,"ec_transfer_params":null,"metrics":null}

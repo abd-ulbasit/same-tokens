@@ -42,6 +42,7 @@ type session struct {
 	plan    Plan
 	record  record.Record
 	checked bool // the head has been written once, to see that it can be
+	logLate bool // a server's log was waited for to the limit, see lateWait
 }
 
 // Run puts the server through the situations, in the order of the table. What
@@ -185,6 +186,7 @@ func (s *session) onServer(ctx context.Context, memory, limit int, use func(*run
 	first := len(s.record.Servers) == 0
 	log := fmt.Sprintf("server-%d.log", len(s.record.Servers)+1)
 	r := s.plan.start(ctx, memory, limit, log)
+	r.logLate = &s.logLate
 	var problem *string // nil until use has returned
 	defer func() {
 		if stopped := r.stop(); problem != nil {

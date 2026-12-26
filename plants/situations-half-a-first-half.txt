@@ -1,0 +1,13 @@
+# Half a first half is written, with zeros for the other.
+file: internal/situations/kill.go
+old:
+|if before != nil && after != nil {
+|
+new:
+|if before != nil {
+|		if after == nil {
+|			after = &record.Steps{}
+|		}
+|
+run: go test -p 2 -run TestAFirstHalfIsWholeOrNotThere ./internal/situations
+says: --- FAIL: TestAFirstHalfIsWholeOrNotThere

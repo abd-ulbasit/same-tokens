@@ -44,6 +44,10 @@ type Head struct {
 	// file from before them keeps its bytes. See closed.go.
 	Speaks string   `json:",omitempty"` // which kind of server, "" is llama.cpp
 	Unsaid []string `json:",omitempty"` // the numbers this kind never says: 0 or false there means nothing
+
+	// Features is for vLLM alone: which of avx2, avx512f, avx512_bf16, amx_tile
+	// and amx_bf16 the processor has, as Linux says.
+	Features string `json:",omitempty"`
 }
 
 type Server struct {
@@ -62,7 +66,19 @@ type Counters struct {
 	Start                                              string
 	Calls, Read, Cached, Written, Pushed, Lost, Drafts int64
 	Counted                                            *Counted `json:",omitempty"` // nil when the server does not count them
+	// Steps is the server's log so far, read right after the counters. vLLM alone.
+	Steps *Steps `json:",omitempty"`
 }
+
+// Steps are the sums over all lines a server wrote for its steps since it started.
+type Steps struct {
+	Lines, Odd           int64 // Odd: of another shape, "(dummy)", or not numbered 0, 1, 2 and so on
+	Reads, Context, Next int64 // "context requests", "context tokens", "generation tokens"
+}
+
+// FirstHalf is the log of a server that is killed: before its question, and after
+// its death. vLLM alone.
+type FirstHalf struct{ Before, After Steps }
 
 // Counted is what a server that counts every row of its sums says about them.
 type Counted struct {
@@ -104,6 +120,8 @@ type Kill struct {
 
 	Scores []string `json:",omitempty"` // fingerprints of Received
 	Marked string   `json:",omitempty"` // the start mark in the lines of Received
+
+	First *FirstHalf `json:",omitempty"` // of the server that is killed
 }
 
 type Record struct {

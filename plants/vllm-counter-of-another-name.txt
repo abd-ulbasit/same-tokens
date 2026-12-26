@@ -1,0 +1,8 @@
+# The counter "by source" is read under the name of the counter itself.
+file: internal/vllm/counters.go
+old: values[line[:end]] = append(values[line[:end]], strings.TrimSpace(rest))
+new:
+|name := strings.Replace(line[:end], "_by_source", "", 1)
+|		values[name] = append(values[name], strings.TrimSpace(rest))
+run: go test -p 2 -run TestCounterMissingOrTwice ./internal/vllm
+says: --- FAIL: TestCounterMissingOrTwice

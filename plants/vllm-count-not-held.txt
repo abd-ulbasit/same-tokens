@@ -1,0 +1,6 @@
+# An answer whose count is not the number of its tokens is taken.
+file: internal/vllm/reply.go
+old: if count != tokens {
+new: if count < 0 {
+run: go test -p 2 -run TestHandmadeReplyThatIsNotAsPromised ./internal/vllm
+says: --- FAIL: TestHandmadeReplyThatIsNotAsPromised

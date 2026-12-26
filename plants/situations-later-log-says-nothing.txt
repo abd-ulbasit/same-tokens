@@ -1,0 +1,10 @@
+# After one full wait a row that lacks a line looks whole.
+file: internal/situations/steps.go
+old: if over {
+new:
+|if over && r.logLate != nil && *r.logLate {
+|			return steps, nil
+|		}
+|		if over {
+run: go test -p 2 -run TestALogIsWaitedForOnce ./internal/situations
+says: --- FAIL: TestALogIsWaitedForOnce

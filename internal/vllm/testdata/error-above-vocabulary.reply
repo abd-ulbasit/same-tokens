@@ -1,0 +1,9 @@
+HTTP/1.1 400 Bad Request
+date: Fri, 25 Dec 2026 16:03:57 GMT
+server: uvicorn
+content-length: 109
+content-type: application/json
+vary: Origin
+connection: close
+
+{"error":{"message":"Token id 999999 is out of vocabulary","type":"BadRequestError","param":null,"code":400}}

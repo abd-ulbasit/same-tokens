@@ -1,6 +1,6 @@
 # -limit is taken for our engine, which has none.
 file: cmd/sametokens/flags.go
-old: case engine && limited:
-new: case engine && limited && o.plan.Limit > 4096:
+old: case blocks && limited:
+new: case blocks && limited && o.plan.Limit > 4096:
 run: go test -run TestServerThatIsRefused ./cmd/sametokens
 says: --- FAIL: TestServerThatIsRefused

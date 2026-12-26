@@ -1,0 +1,10 @@
+# A line of a step in another shape is passed over in silence.
+file: internal/vllm/log.go
+old:
+|			sums.Odd++
+|			return nil
+new:
+|			sums.Lines--
+|			return nil
+run: go test -p 2 -run TestHandmadeStepsThatAreOdd ./internal/vllm
+says: --- FAIL: TestHandmadeStepsThatAreOdd

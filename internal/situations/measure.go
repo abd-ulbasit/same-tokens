@@ -4,6 +4,7 @@ package situations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -26,7 +27,7 @@ func (s *session) measure(ctx context.Context, r *running, run record.Run, asks 
 //
 // Without the counters before it, a run could never count. Its questions are
 // then not asked: a frozen server would cost a limit for them and one more for
-// the counters after.
+// the counters after. A log that is behind is noted, and the run goes on.
 func (r *running) measure(ctx context.Context, run record.Run, asks []question, atOnce int,
 	limit time.Duration) record.Run {
 	note(&run.Problem, r.doubt)
@@ -35,8 +36,9 @@ func (r *running) measure(ctx context.Context, run record.Run, asks []question, 
 		return run
 	}
 	var err error
-	if run.Before, err = r.counters(ctx, limit); err != nil {
-		note(&run.Problem, err)
+	run.Before, err = r.counters(ctx, limit)
+	note(&run.Problem, err)
+	if err != nil && !errors.Is(err, errLogBehind) {
 		return run
 	}
 	run.Load, err = load()

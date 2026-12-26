@@ -1,0 +1,6 @@
+# An answer with fewer tokens than asked for is passed on as if it were whole.
+file: internal/vllm/completion.go
+old: if got != asked {
+new: if got > asked {
+run: go test -p 2 -run 'TestARealAnswerThatIsShort|TestHandmadeStreamThatIsShortOrLong' ./internal/vllm
+says: --- FAIL: TestARealAnswerThatIsShort

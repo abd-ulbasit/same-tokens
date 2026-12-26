@@ -1,0 +1,6 @@
+# A started server whose log lacks a setting is waited for to the end of the start.
+file: internal/vllm/settings.go
+old: return server, complete, nil
+new: return server, complete && len(info) == len(words), nil
+run: go test -p 2 -run TestHandmadeSettingsOfAStartedServerThatLacksAWord ./internal/vllm
+says: --- FAIL: TestHandmadeSettingsOfAStartedServerThatLacksAWord

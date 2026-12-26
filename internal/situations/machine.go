@@ -25,6 +25,21 @@ func processor() (string, error) {
 	return strings.TrimSpace(text), nil
 }
 
+// processorFeatures is what Linux says the processor has of features. Elsewhere
+// nothing says it, the field stays empty, and judge refuses a file that needs it.
+//
+// A variable so that a test can play the machine.
+var processorFeatures = func() (string, error) {
+	if runtime.GOOS != "linux" {
+		return "", nil
+	}
+	text, err := os.ReadFile("/proc/cpuinfo")
+	if err != nil {
+		return "", fmt.Errorf("finding the features of the processor: %w", err)
+	}
+	return features(string(text))
+}
+
 // load is the load average of the last minute.
 func load() (float64, error) {
 	text, err := ask("vm.loadavg", "/proc/loadavg")

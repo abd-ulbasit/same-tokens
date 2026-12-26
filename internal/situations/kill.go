@@ -91,6 +91,10 @@ func (s *session) firstHalf(ctx context.Context, r *running, k *record.Kill) (gi
 			note(&k.Problem, notClosed(r.process.Port, end.Open))
 		}
 	}
+	// Of a server with a log of its steps: before the question, and after its
+	// death, below.
+	before, stepsErr := r.stepsNow()
+	note(&k.Problem, stepsErr)
 	counted := 0 // the server's last count, the final event's included
 	err := r.client.Stream(ctx, s.plan.Questions[k.Question-1], s.plan.Length, func(e client.Event) {
 		heard(k, e)
@@ -114,6 +118,12 @@ func (s *session) firstHalf(ctx context.Context, r *running, k *record.Kill) (gi
 		}
 	}
 	kill()
+	after, stepsErr := r.stepsNow()
+	note(&k.Problem, stepsErr)
+	// Both or neither: half of it would read as a log with nothing in it.
+	if before != nil && after != nil {
+		k.First = &record.FirstHalf{Before: *before, After: *after}
+	}
 	return giveUp
 }
 

@@ -71,7 +71,7 @@ var (
 // encode gives the one text a file has, when it may be a file at all.
 func encode(file any, head Head) ([]byte, error) {
 	if name := newField(file); name != "" {
-		return nil, fmt.Errorf("the file has %s, a field that only a table or a price of our engine may have: the judge has no rules for it here", name)
+		return nil, fmt.Errorf("the file has %s, %s: the judge has no rules for it here", name, whoMayHave(name))
 	}
 	return layout(file, head)
 }
