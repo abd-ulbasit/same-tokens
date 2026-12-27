@@ -4,10 +4,10 @@ Ask a language model the same question twice with randomness turned off. On a sh
 answer? This project asks when a model server's answer changes although the question did not, and builds a small engine
 made so that it does not. The plan is in [docs/PRD.md](docs/PRD.md).
 
-**Status: milestones 1 to 4 are done. The results of milestone 5 are in, and its check on a fresh clone is left.** The
-[tool](#sametokens-for-three-servers) measures llama.cpp, our engine and vLLM. The [engine](#the-engine) answers several
-questions at once, also over HTTP, and when it is killed, [another one finishes the answer](#a-killed-answer-is-carried-on).
-What keeping every bit costs in speed is [measured too](#the-price-of-the-safe-path).
+**Status: all five milestones are done.** The [tool](#sametokens-for-three-servers) measures llama.cpp, our engine and vLLM.
+The [engine](#the-engine) answers several questions at once, also over HTTP, and when it is killed, [another one finishes
+the answer](#a-killed-answer-is-carried-on). What keeping every bit costs in speed is [measured
+too](#the-price-of-the-safe-path).
 
 **In short.** The numbers are answers out of 48 that changed when others asked at the same time. A format says how the numbers
 of the model are stored: `f16` and `bfloat16` both take 16 bits, in different ways.
@@ -48,12 +48,12 @@ model, on an Apple M1 Pro. The numbers come from [these](results/mac/q8_0-normal
 Another processor and a larger model have tables of their own in [results/](results/README.md). All of this is about these
 situations, these models and these types of processor.
 
-The tool refuses a row when the server's own counters do not show that the situation really happened: a server that
-says it works on eight requests but takes them one by one gets no result for "together". It is tested against a
-[fake server that lies](#see-it-catch-a-lie). What it cannot see is
-[written down](docs/milestones/1.md#how-this-could-pass-while-being-wrong) too. One such thing: the results file names the
-libraries beside the server's program. A server installed from system packages often loads its libraries from other folders, and
-the file does not name those.
+The tool refuses a row when the server's own counters do not show that the situation really happened: a server that says it
+works on eight requests but takes them one by one gets no result for "together". It is tested against a [fake server that
+lies](#see-it-catch-a-lie). What it cannot see is [written down](docs/milestones/1.md#how-this-could-pass-while-being-wrong)
+too. One such thing: the results file names only the libraries beside the server's program. In our tables llama.cpp has its
+own libraries beside it, and our engine has none. For vLLM the file names three packages, and
+[scripts/vllm.lock](scripts/vllm.lock) fixes the others.
 
 ## The engine
 
@@ -315,11 +315,13 @@ command after `--`:
   llama-server -lv 4 -m model.gguf -np 8 -kvu --metrics --port '{port}' -c '{memory}' -ub '{limit}'
 ```
 
-It fills in the words in braces. `-limit` is the most tokens calculated at once. `-memory` and `-low-memory` are in tokens;
-the low one must be too small for eight answers. llama.cpp must be from 2026-12-18 or later: older ones lack a counter, and
-rows are refused. From system packages its libraries are [not all named](#what-the-tool-found) in the file. This uses the
-graphics chip if there is one; add `--device none -ngl 0` for the processor alone. The questions are token numbers of
-SmolLM2. For another model, give a file in the form of `questions/48.json` with `-questions`.
+It fills in the words in braces. `-limit` is the most tokens calculated at once. `-memory` and `-low-memory` are in tokens; the
+low one must be too small for eight answers. llama.cpp must be from 2026-12-18 or later: older ones lack a counter, and rows are
+refused. This uses the graphics chip if there is one; add `--device none -ngl 0` for the processor alone. The questions are
+token numbers of SmolLM2. For another model, give a file in the form of `questions/48.json` with `-questions`.
+
+**A server installed from system packages** often loads its libraries from other folders than its own. The results file does not
+name those, and the tool does not warn. On Linux `ldd` and the path of the program show where most of them are.
 
 ### vLLM
 
