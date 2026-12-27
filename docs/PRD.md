@@ -1,6 +1,6 @@
 # Same tokens: what we are building
 
-Status: accepted by the owner on 2026-12-23. Being built, one milestone at a time.
+Status: accepted by the owner on 2026-12-23. All five milestones are done since 2026-12-27; the [README](../README.md) says what works.
 Written 2026-12-23. Facts marked (spike) were measured that day; see [Evidence](#evidence).
 
 ## In one minute
@@ -181,7 +181,6 @@ An optional extra, only if you enjoy the first model: prove the block counter co
 | Read the model line by line, remove one condition, predict, run it | Writes the model and explains any line you ask about |
 | Read one part of the engine each week and explain it in [the notebook](NOTEBOOK.md): how a score is made, how memory is shared, how a request is pushed out | Keeps each part small enough to read in one sitting |
 | Decide which promise is worth its price in speed | Measures the price |
-| Find the planted mistake, once per milestone | Has a separate session hide it, and reveals it after your answer |
 
 **What you will learn:** what a model does with your text, step by step; why servers combine requests; how memory
 for earlier tokens is stored, shared and taken away; why computer sums depend on their order; and how to stop and
@@ -219,6 +218,10 @@ Taken on 2026-12-26, during milestone 5.
 
 6. **For vLLM, and for no other server, the tokens lost in a push-out may come from its log.** vLLM has no counter for them, so by the old words its row "too little memory" could never count, and milestone 5 could not end with vLLM. The owner was asked: "may the count of tokens lost when vLLM runs out of memory come from its log? No counter double-checks that number, so the table would say so." The owner said yes. This accepts more than before: a log that is wrong in this number could make the row count although no request had begun its answer. It cannot change how many answers differ. The number of push-outs, the reads and the tokens written are still held against the counters, and no other rule gets weaker.
 
+Taken on 2026-12-27, when milestone 5 was finished.
+
+7. **The exercise with the hidden mistakes is dropped.** Once per milestone, a separate session was to hide a mistake in the code for the owner to find. It had not been done in any milestone. The owner was asked whether to drop it, and said yes. It was never part of a "Done when", and it decided nothing. The mistakes in `plants/`, which show that our checks can fail, are something else and stay as they are.
+
 ## Evidence
 
 The raw files are in [evidence/](evidence/README.md).
@@ -231,5 +234,5 @@ Measured on 2026-12-23 on an M1 Pro, on the CPU only.
 - **The 16-bit file:** together changed 0 of 48 in one session and 1 of 48 in another; low memory changed 1.
 - **A well-known library** (PyTorch with Transformers), 64 questions, memory thrown away and rebuilt after 32, 64 or 96 tokens: 0 changed in 32-bit; 1, 0 and 0 in 16-bit float; 15, 2 and 0 in bfloat16.
 - **An early test of rule 1** in a throwaway Python version, where a maths library does the sums. There the way to get one fixed order was to always compute in blocks of the same size, one position at a time. Differing scores went from nearly all to zero, and speed from 49.5 to 29.6 tokens a second: 16 questions, 48 tokens each, one block size, one run for speed.
-- The model used is a specific version of SmolLM2-135M, recorded in the reference files. One model. All the changes above were measured on one machine; how this behaves on larger models or other processors is not known yet.
+- The model used is a specific version of SmolLM2-135M, recorded in the reference files. One model. All the changes above were measured on one machine. A larger model and other processors were measured later: see [the results](../results/README.md).
 - **Another processor, the easy case:** in 32-bit, one question at a time, PyTorch gave the same 1,024 tokens on a GitHub runner (Intel Xeon 8370C) as on the M1 Pro. One run. It compares tokens, not scores.
