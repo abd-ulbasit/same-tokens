@@ -1,6 +1,6 @@
 # Same tokens: what we are building
 
-Status: accepted by the owner on 2026-12-23. Being built, one milestone at a time.
+Status: accepted by the owner on 2026-12-23. All five milestones are done since 2026-12-27; the [README](../README.md) says what works.
 Written 2026-12-23. Facts marked (spike) were measured that day; see [Evidence](#evidence).
 
 ## In one minute
