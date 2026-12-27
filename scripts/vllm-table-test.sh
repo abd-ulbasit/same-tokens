@@ -211,7 +211,7 @@ model=$repo/.cache/hf/hub/models--x/snapshots/c
 w=.cache/vllm-table/wheels
 is "the command is the design's" diff \
   <(grep '^sametokens run' "$CALLS" | sed 's# -o [^ ]* -logs [^ ]*##; s#+cpu-[^ ]*\.whl#.whl#g') \
-  <(echo "sametokens run -server vllm -questions questions/48.json -cuts 32,64,96 -memory 128 -low-memory 29\
+  <(echo "sametokens run -server vllm -questions questions/48.json -cuts 32,64,96 -memory 128 -low-memory 29 -start-limit 1h\
  -also $w/vllm-0.36.0.whl -also $w/triton-3.8.0.whl -also $w/torch-2.14.0.whl -also $model/model.safetensors\
  -- python -m vllm.entrypoints.cli.main serve $model --host 127.0.0.1 --port {port} --served-model-name m --dtype float32\
  --seed 0 --no-enable-prefix-caching --enable-logging-iteration-details --max-num-batched-tokens 2048\

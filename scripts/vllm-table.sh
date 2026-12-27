@@ -216,10 +216,12 @@ shm_say() {
 }
 
 # measure DTYPE QUESTIONS OUT LOGS TABLE: one run of the tool. It returns 0 or 1.
+# The hour is for the first start alone. vLLM compiles small programs then and keeps them for the later starts.
+# Without AVX-512 one of them takes half an hour in bfloat16. Stopped before its end it would begin again each time.
 measure() {
   local status=0
   child "$work/bin/sametokens" run -server vllm -questions "$2" -cuts "$cuts" -memory "$memory" \
-    -low-memory "$low_memory" -also "$wheels/$vllm_wheel" -also "$wheels/$triton_wheel" -also "$wheels/$torch_wheel" \
+    -low-memory "$low_memory" -start-limit 1h -also "$wheels/$vllm_wheel" -also "$wheels/$triton_wheel" -also "$wheels/$torch_wheel" \
     -also "$model/model.safetensors" -o "$3" -logs "$4" -- \
     python -m vllm.entrypoints.cli.main serve "$model" --host 127.0.0.1 --port '{port}' --served-model-name m \
     --dtype "$1" --seed 0 --no-enable-prefix-caching --enable-logging-iteration-details --max-num-batched-tokens 2048 \
