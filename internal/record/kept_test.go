@@ -86,7 +86,7 @@ func TestEachFileIsReadAsItsKind(t *testing.T) {
 	table, speed, price := written(t, fullRecord()), writtenSpeed(t, fullSpeed()), writtenPrice(t, fullPrice())
 	for path, data := range map[string][]byte{
 		"results/mac/q8_0-one.json":              table,
-		"results/mac/q8_0-speed.json":        speed,
+		"results/mac/q8_0-speed.json":            speed,
 		"results/engine-mac/safe.json":           table,
 		"results/engine-mac/price.json":          price,
 		"docs/evidence/price/runner-2.json":      price,
