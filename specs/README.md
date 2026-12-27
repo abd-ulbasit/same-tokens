@@ -40,8 +40,8 @@ listed too. `all { }` means all of these must hold. `any { }` means the checker 
 
 ## Exercise, before you run anything
 
-Want to guess first? For each break, say whether the promise will fail, and what is the **shortest story** you can
-think of that breaks it. Then run it and compare.
+For each break, write in [the notebook](../docs/NOTEBOOK.md): will the promise fail, and what is the **shortest
+story** you can think of that breaks it? Then run it and compare.
 
 ```bash
 specs/check.sh still_free
@@ -51,7 +51,7 @@ specs/check.sh keeps_label
 
 Each prints the shortest story there is, one step at a time, showing only what that step changed.
 
-After that, remove one condition from the unbroken model yourself, guess, and run the check again. `WRONG blocks.map`
+After that, remove one condition from the unbroken model yourself, predict, and run the check again. `WRONG blocks.map`
 is expected then, because the model changed. To see the story, and then to put the model back:
 
 ```bash
