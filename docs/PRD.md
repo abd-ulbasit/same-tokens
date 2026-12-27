@@ -181,7 +181,6 @@ An optional extra, only if you enjoy the first model: prove the block counter co
 | Read the model line by line, remove one condition, predict, run it | Writes the model and explains any line you ask about |
 | Read one part of the engine each week and explain it in [the notebook](NOTEBOOK.md): how a score is made, how memory is shared, how a request is pushed out | Keeps each part small enough to read in one sitting |
 | Decide which promise is worth its price in speed | Measures the price |
-| Find the planted mistake, once per milestone | Has a separate session hide it, and reveals it after your answer |
 
 **What you will learn:** what a model does with your text, step by step; why servers combine requests; how memory
 for earlier tokens is stored, shared and taken away; why computer sums depend on their order; and how to stop and
@@ -218,6 +217,10 @@ Taken on 2026-12-24, when milestone 1 was finished.
 Taken on 2026-12-26, during milestone 5.
 
 6. **For vLLM, and for no other server, the tokens lost in a push-out may come from its log.** vLLM has no counter for them, so by the old words its row "too little memory" could never count, and milestone 5 could not end with vLLM. The owner was asked: "may the count of tokens lost when vLLM runs out of memory come from its log? No counter double-checks that number, so the table would say so." The owner said yes. This accepts more than before: a log that is wrong in this number could make the row count although no request had begun its answer. It cannot change how many answers differ. The number of push-outs, the reads and the tokens written are still held against the counters, and no other rule gets weaker.
+
+Taken on 2026-12-27, when milestone 5 was finished.
+
+7. **The exercise with the hidden mistakes is dropped.** Once per milestone, a separate session was to hide a mistake in the code for the owner to find. It had not been done in any milestone. The owner was asked whether to drop it, and said yes. It was never part of a "Done when", and it decided nothing. The mistakes in `plants/`, which show that our checks can fail, are something else and stay as they are.
 
 ## Evidence
 
