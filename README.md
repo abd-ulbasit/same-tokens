@@ -4,21 +4,21 @@ Ask a language model the same question twice with randomness turned off. On a sh
 answer? This project asks when a model server's answer changes although the question did not, and builds a small engine
 made so that it does not. The plan is in [docs/PRD.md](docs/PRD.md).
 
-**Status: milestones 1 to 4 are done. The results of milestone 5 are in, and its check on a fresh clone is left.** The
-[tool](#sametokens-for-three-servers) measures llama.cpp, our engine and vLLM. The [engine](#the-engine) answers several
-questions at once, also over HTTP, and when it is killed, [another one finishes the answer](#a-killed-answer-is-carried-on).
-What keeping every bit costs in speed is [measured too](#the-price-of-the-safe-path).
+**Status: all five milestones are done.** The [tool](#sametokens-for-three-servers) measures llama.cpp, our engine and vLLM.
+The [engine](#the-engine) answers several questions at once, also over HTTP, and when it is killed, [another one finishes
+the answer](#a-killed-answer-is-carried-on). What keeping every bit costs in speed is [measured
+too](#the-price-of-the-safe-path).
 
 **In short.** The numbers are answers out of 48 that changed when others asked at the same time. A format says how the numbers
 of the model are stored: `f16` and `bfloat16` both take 16 bits, in different ways.
 
-- **llama.cpp** changed 20 to 27 with an 8-bit file of a small model, on [two types of processor](results/README.md). With a
-  16-bit file (`f16`) it changed none [in these tables](#what-the-tool-found), and 1 now and then in early runs with other
-  questions.
+- **llama.cpp** changed 20 to 27 with an 8-bit file of a small model, on an [Apple](results/mac/q8_0-normal.txt) and an
+  [Intel](results/runner/q8_0-normal.txt) processor. With a 16-bit file (`f16`) it changed none [in these
+  tables](#what-the-tool-found), and 1 now and then in [early runs](docs/evidence/llama-cpp-cause.txt) with other questions.
 - **vLLM** changed 22 to 26 [in `bfloat16`](#what-was-found), the format it picks by itself for this model, and none in 32-bit.
 - **Our engine** calculates in 32-bit and changed none. For it we can compare the scores too: a score is the number that the
   model gives to each possible next token. On its [safe path](#several-at-once) every score stayed the same. On its fast path,
-  wrong on purpose, scores changed in all 48 answers. So the comparison can see it when something changes.
+  wrong on purpose, scores changed in [all 48 answers](#what-was-found). So the comparison can see it when something changes.
 
 **Only numbers in the same format may be set side by side:** those of our engine and of vLLM in 32-bit. llama.cpp has no table
 in 32-bit, so nothing here says that one server is better than another. "0 of 48" does not mean "never".
@@ -48,12 +48,12 @@ model, on an Apple M1 Pro. The numbers come from [these](results/mac/q8_0-normal
 Another processor and a larger model have tables of their own in [results/](results/README.md). All of this is about these
 situations, these models and these types of processor.
 
-The tool refuses a row when the server's own counters do not show that the situation really happened: a server that
-says it works on eight requests but takes them one by one gets no result for "together". It is tested against a
-[fake server that lies](#see-it-catch-a-lie). What it cannot see is
-[written down](docs/milestones/1.md#how-this-could-pass-while-being-wrong) too. One such thing: the results file names the
-libraries beside the server's program. A server installed from system packages often loads its libraries from other folders, and
-the file does not name those.
+The tool refuses a row when the server's own counters do not show that the situation really happened: a server that says it
+works on eight requests but takes them one by one gets no result for "together". It is tested against a [fake server that
+lies](#see-it-catch-a-lie). What it cannot see is [written down](docs/milestones/1.md#how-this-could-pass-while-being-wrong)
+too. One such thing: the results file names only the libraries beside the server's program. In our tables llama.cpp has its
+own libraries beside it, and our engine has none. For vLLM the file names three packages, and
+[scripts/vllm.lock](scripts/vllm.lock) fixes the others.
 
 ## The engine
 
@@ -256,8 +256,8 @@ is refused, and with 2 when it could not run.
 
 | Server | Command | What must be there first | How long |
 |---|---|---|---|
-| Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 80 on a GitHub machine |
-| Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 33 on a GitHub machine, and up to 15 more until the machine is quiet |
+| Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 70 to 80 on a GitHub machine |
+| Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 24 to 33 on a GitHub machine, and up to 15 more until the machine is quiet |
 | llama.cpp | `make models`, then `make tables` and `make speed` | see below | about 25 and 6 minutes on an M1 Pro |
 | vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | a bit over two hours for `float32` on a GitHub machine, an hour and a half for `auto`. On an AMD EPYC 7763 `auto` takes up to five and a quarter hours, worked out and not run |
 
@@ -315,11 +315,13 @@ command after `--`:
   llama-server -lv 4 -m model.gguf -np 8 -kvu --metrics --port '{port}' -c '{memory}' -ub '{limit}'
 ```
 
-It fills in the words in braces. `-limit` is the most tokens calculated at once. `-memory` and `-low-memory` are in tokens;
-the low one must be too small for eight answers. llama.cpp must be from 2026-12-18 or later: older ones lack a counter, and
-rows are refused. From system packages its libraries are [not all named](#what-the-tool-found) in the file. This uses the
-graphics chip if there is one; add `--device none -ngl 0` for the processor alone. The questions are token numbers of
-SmolLM2. For another model, give a file in the form of `questions/48.json` with `-questions`.
+It fills in the words in braces. `-limit` is the most tokens calculated at once. `-memory` and `-low-memory` are in tokens; the
+low one must be too small for eight answers. llama.cpp must be from 2026-12-18 or later: older ones lack a counter, and rows are
+refused. This uses the graphics chip if there is one; add `--device none -ngl 0` for the processor alone. The questions are
+token numbers of SmolLM2. For another model, give a file in the form of `questions/48.json` with `-questions`.
+
+**A server installed from system packages** often loads its libraries from other folders than its own. The results file does not
+name those, and the tool does not warn. On Linux `ldd` and the path of the program show where most of them are.
 
 ### vLLM
 
@@ -339,7 +341,10 @@ The table of our engine has two columns more, `scores changed` and `at`: in how 
 differs. **llama.cpp and vLLM give no such fingerprint, so for them only tokens are compared.** A score can have changed
 where no token did.
 
-To print a table again from its file: `.cache/bin/sametokens show FILE`. To check all the files:
+To print a table again from its file: `.cache/bin/sametokens show FILE`. The tables of llama.cpp with one token at a time have
+two lines about speed, which come from another file: `show` leaves them out. What most fields of a file mean is said beside them
+in [internal/record](internal/record/record.go), and where the counters come from in the designs, for
+[llama.cpp](docs/milestones/1-interfaces.md) and for [the other two](docs/milestones/5-interfaces.md). To check all the files:
 `make gate`. For one part alone: `go run ./cmd/gate milestone-5 results` for our engine, `go run ./cmd/gate vllm results/vllm`
 for vLLM.
 
@@ -361,7 +366,8 @@ Answers out of 48 that differ from alone. An Apple M1 Pro and an AMD EPYC 7763 g
 | The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | 0, 0 and 0 of 48 | 0 of 48 | **48 of 48** |
 
 The fast table cuts at 64 only, the safe one at 32, 64 and 96. The tables: M1 Pro [safe](results/engine-mac/safe.txt) and
-[fast](results/engine-mac/fast.txt), EPYC [safe](results/engine-runner/safe.txt) and [fast](results/engine-runner/fast.txt).
+[fast](results/engine-mac/fast.txt), EPYC [safe](results/engine-runner/safe.txt) and [fast](results/engine-runner/fast.txt),
+from [this run](https://github.com/abd-ulbasit/same-tokens/actions/runs/52011159795).
 The counts of steps that these tables rest on come from the engine itself
 ([what the judge takes on trust](docs/milestones/5-interfaces.md)).
 
@@ -380,8 +386,11 @@ Answers out of 48 with a token that differs from alone.
 | Cut off, the rest asked as a new request | 0, 0 and 0 of 48 | **7, 5 and 2 of 48** |
 | The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | **7, 5 and 2 of 48** |
 
-The tables: [`float32`](results/vllm/float32.txt) and [`auto`](results/vllm/auto.txt), both on an Intel Xeon Platinum 8573C and cut
-at 32, 64 and 96.
+The tables: [`float32`](results/vllm/float32.txt) from [this
+run](https://github.com/abd-ulbasit/same-tokens/actions/runs/52017959120), which GitHub shows as failed because its `auto` table
+was refused, and [`auto`](results/vllm/auto.txt) from [this
+one](https://github.com/abd-ulbasit/same-tokens/actions/runs/52052643716). Both on an Intel Xeon Platinum 8573C and cut at 32,
+64 and 96.
 
 - Asked together twice in `bfloat16`, the same 22 answers changed both times, to the same tokens.
 - **The kill is not to blame here either.** At each cut, the answers that changed after a kill are those that changed as a new
@@ -410,12 +419,12 @@ If one of our engine's two tables is refused, both stay, and we give the numbers
 Refused so far: none of our engine, **one of vLLM**. The first [`auto` table](docs/evidence/vllm/auto-refused-1.txt) was made on an AMD
 EPYC 7763. The server was not ready within 5 minutes, five times, so no question was asked. On that processor
 vLLM compiles one small program for about half an hour at its first start in `bfloat16`, and our tool stopped it each time before
-it was done.
-Now a start gets an hour ([how we know](docs/milestones/5-interfaces.md#its-run-v3)).
+it was done. Now a start gets an hour ([how we know](docs/milestones/5-interfaces.md#its-run-v3)).
 
-Every run is in the list of
-[our engine's runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/engine-tables.yml) and of
-[vLLM's runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/vllm-table.yml). No check can show that we hid none.
+Every official run on GitHub is in the list of [our engine's
+runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/engine-tables.yml) and of [vLLM's
+runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/vllm-table.yml). For the tables made on the Mac there are
+only the files. No check can show that we hid a run.
 
 ### The price of the safe path
 
@@ -427,18 +436,26 @@ number against another.
 
 | Where | What is compared | How much faster the other way is |
 |---|---|---|
-| Our engine, [AMD EPYC 7763](results/engine-runner/price.txt) | the fast path that is wrong on purpose, against the safe path, both with 8 at once | 1.37 times (1.36 to 1.39) |
+| Our engine, [AMD EPYC 7763](results/engine-runner/price.txt) ([run](https://github.com/abd-ulbasit/same-tokens/actions/runs/52011159795)) | the fast path that is wrong on purpose, against the safe path, both with 8 at once | 1.37 times (1.36 to 1.39) |
 | Our engine, [Apple M1 Pro](results/engine-mac/price.txt) | the same | 1.16 times (1.15 to 1.19) |
 | llama.cpp, M1 Pro, [8-bit](results/mac/q8_0-one.txt) | up to 512 tokens a step, against one token a step, which cannot combine | 3.79 times (3.61 to 4.28) |
 | llama.cpp, M1 Pro, [16-bit](results/mac/f16-one.txt) | the same | 2.78 times (2.74 to 3.17) |
 | llama.cpp, Intel Xeon 6973P-C, [8-bit](results/runner/q8_0-one.txt) | the same | 4.15 times (3.85 to 4.28) |
 | llama.cpp, Intel Xeon Platinum 8573C, [16-bit](results/runner/f16-one.txt) | the same | 3.47 times (3.38 to 3.59) |
 
-For our engine: each machine was measured once for this table, and the first measurement that counts is the result. The load
-before the first round was 1.92 on the M1 Pro and 1.36 on the EPYC. A second run on GitHub, only to compare, got another
-processor, an AMD EPYC 9V74: [1.35 times (1.34 to 1.36)](docs/evidence/price/runner-2.txt). This is the price of one fixed order
-of the sums inside this engine, in plain Go. The fast path is wrong on purpose and not tuned. It does not say what the promise
-costs in a tuned engine. Reading the questions is in the time, and only written tokens are counted.
+**The price depends on the processor.** Each machine in the table was measured once for it, and the first measurement that
+counts is the result. Two more on GitHub, only to compare, got other processors: [1.35 times (1.34 to
+1.36)](docs/evidence/price/runner-2.txt) on an AMD EPYC 9V74, and [1.10 times (1.10 to
+1.11)](docs/evidence/price/fresh-clone.txt) on an Intel Xeon 6975P-C. The last one was measured by the fresh clone. The code of
+the engine was the same each time, but not the version of Go: 1.26.2 on the M1 Pro, 1.26.11 in the fresh clone, and 1.26.12 in
+the other two on GitHub. We did not look into why the numbers lie so far apart.
+
+`make engine-price` begins only when the load is under 2: it was 1.92 on the M1 Pro and 1.36 on the EPYC 7763. Later it is
+higher, with the engine's own four threads in it.
+
+This is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on purpose and not
+tuned. It does not say what the promise costs in a tuned engine. Reading the questions is in the time, and only written tokens
+are counted.
 
 What others measured on GPUs, each in its own way:
 
