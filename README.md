@@ -446,8 +446,9 @@ number against another.
 **The price depends on the processor.** Each machine in the table was measured once for it, and the first measurement that
 counts is the result. Two more on GitHub, only to compare, got other processors: [1.35 times (1.34 to
 1.36)](docs/evidence/price/runner-2.txt) on an AMD EPYC 9V74, and [1.10 times (1.10 to
-1.11)](docs/evidence/price/fresh-clone.txt) on an Intel Xeon 6975P-C. The last one was measured by the fresh clone, with the
-same code but built with Go 1.26.11 instead of 1.26.12. We did not look into why the numbers lie so far apart.
+1.11)](docs/evidence/price/fresh-clone.txt) on an Intel Xeon 6975P-C. The last one was measured by the fresh clone. The code of
+the engine was the same each time, but not the version of Go: 1.26.2 on the M1 Pro, 1.26.11 in the fresh clone, and 1.26.12 in
+the other two on GitHub. We did not look into why the numbers lie so far apart.
 
 `make engine-price` begins only when the load is under 2: it was 1.92 on the M1 Pro and 1.36 on the EPYC 7763. Later it is
 higher, with the engine's own four threads in it.

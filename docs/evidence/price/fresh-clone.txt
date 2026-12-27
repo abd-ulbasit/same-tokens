@@ -1,6 +1,6 @@
 The price that the fresh clone of milestone 5 measured on 2026-12-27 on a machine of GitHub, only to compare. This is the
 table that make engine-price wrote there, as the log of the run has it: https://github.com/abd-ulbasit/same-tokens/actions/runs/52077633726
-The engine's code is that of the official price, but built with Go 1.26.11 instead of 1.26.12.
+The engine's code is that of the official price on GitHub, but built with Go 1.26.11 instead of 1.26.12.
 Its file with every token was not kept.
 
 Processor: Intel(R) Xeon(R) 6975P-C
