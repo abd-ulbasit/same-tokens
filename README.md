@@ -51,7 +51,9 @@ situations, these models and these types of processor.
 The tool refuses a row when the server's own counters do not show that the situation really happened: a server that
 says it works on eight requests but takes them one by one gets no result for "together". It is tested against a
 [fake server that lies](#see-it-catch-a-lie). What it cannot see is
-[written down](docs/milestones/1.md#how-this-could-pass-while-being-wrong) too.
+[written down](docs/milestones/1.md#how-this-could-pass-while-being-wrong) too. One such thing: the results file names the
+libraries beside the server's program. A server installed from system packages often loads its libraries from other folders, and
+the file does not name those.
 
 ## The engine
 
@@ -314,10 +316,10 @@ command after `--`:
 ```
 
 It fills in the words in braces. `-limit` is the most tokens calculated at once. `-memory` and `-low-memory` are in tokens;
-the low one must be too small for eight answers. llama.cpp must be from 2026-12-18 or later: older ones lack a counter,
-and rows are refused. This uses the graphics chip if there is one; add `--device none -ngl 0` for the processor alone.
-The questions are token numbers of SmolLM2. For another model, give a file in the form of `questions/48.json` with
-`-questions`.
+the low one must be too small for eight answers. llama.cpp must be from 2026-12-18 or later: older ones lack a counter, and
+rows are refused. From system packages its libraries are [not all named](#what-the-tool-found) in the file. This uses the
+graphics chip if there is one; add `--device none -ngl 0` for the processor alone. The questions are token numbers of
+SmolLM2. For another model, give a file in the form of `questions/48.json` with `-questions`.
 
 ### vLLM
 
