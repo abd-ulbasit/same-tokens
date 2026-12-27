@@ -4,19 +4,24 @@ Ask a language model the same question twice with randomness turned off. On a sh
 answer? This project asks when a model server's answer changes although the question did not, and builds a small engine
 made so that it does not. The plan is in [docs/PRD.md](docs/PRD.md).
 
-**Status: milestones 1 to 4 are done. The results of milestone 5 are in, and its check on a fresh clone is left.** The [tool](#sametokens-for-three-servers) measures llama.cpp, our engine and
-vLLM. The [engine](#the-engine) answers several questions at once, also over HTTP, and when it is killed,
-[another one finishes the answer](#a-killed-answer-is-carried-on). What keeping every bit costs in speed is
-[measured too](#the-price-of-the-safe-path).
+**Status: milestones 1 to 4 are done. The results of milestone 5 are in, and its check on a fresh clone is left.** The
+[tool](#sametokens-for-three-servers) measures llama.cpp, our engine and vLLM. The [engine](#the-engine) answers several
+questions at once, also over HTTP, and when it is killed, [another one finishes the answer](#a-killed-answer-is-carried-on).
+What keeping every bit costs in speed is [measured too](#the-price-of-the-safe-path).
 
-**In short:** with an 8-bit file of a small model, llama.cpp changed 20 to 27 of 48 answers when others asked at the same time,
-on [two types of processor](results/README.md). With a 16-bit file it changed none [in these tables](#what-the-tool-found), and
-1 of 48 now and then in early runs with other questions. In 32-bit [our engine and vLLM](#what-was-found) changed none.
-In `bfloat16`, the format that vLLM picks by itself for this model, vLLM changed 22 to 26 of 48 when others asked at the same time.
-**Only numbers in the same format may be set side by side:** those of our engine and of vLLM in 32-bit. llama.cpp has no table in
-32-bit, so nothing here says that one server is better than another. What our engine adds is that its safe path kept every score
-the same too, and that the comparison can see it when that is not so: its fast path, wrong on purpose, changed scores in all 48
-answers.
+**In short.** The numbers are answers out of 48 that changed when others asked at the same time. A format says how the numbers
+of the model are stored: `f16` and `bfloat16` both take 16 bits, in different ways.
+
+- **llama.cpp** changed 20 to 27 with an 8-bit file of a small model, on [two types of processor](results/README.md). With a
+  16-bit file (`f16`) it changed none [in these tables](#what-the-tool-found), and 1 now and then in early runs with other
+  questions.
+- **vLLM** changed 22 to 26 [in `bfloat16`](#what-was-found), the format it picks by itself for this model, and none in 32-bit.
+- **Our engine** calculates in 32-bit and changed none. For it we can compare the scores too: a score is the number that the
+  model gives to each possible next token. On its [safe path](#several-at-once) every score stayed the same. On its fast path,
+  wrong on purpose, scores changed in all 48 answers. So the comparison can see it when something changes.
+
+**Only numbers in the same format may be set side by side:** those of our engine and of vLLM in 32-bit. llama.cpp has no table
+in 32-bit, so nothing here says that one server is better than another. "0 of 48" does not mean "never".
 
 ## What the tool found
 
@@ -51,7 +56,8 @@ says it works on eight requests but takes them one by one gets no result for "to
 ## The engine
 
 A program in plain Go that reads the file of a small model, [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M),
-and answers with it: token numbers in, token numbers out. It takes this file, known by its sha256, or the tiny made-up one of the tests, and no other. No library does the sums. It runs on the processor alone, in 32-bit.
+and answers with it: token numbers in, token numbers out. It takes this file, known by its sha256, or the tiny made-up one of
+the tests, and no other. No library does the sums. It runs on the processor alone, in 32-bit.
 
 - **The right answer.** For 16 questions of 64 tokens each it gives the tokens that a
   [well-known library](https://github.com/huggingface/transformers) gives. For question 16 the numbers inside the model are nearly
@@ -223,8 +229,9 @@ milestone 2 engine on an M1 Pro. On an Apple silicon Mac a difference fails. On 
 promise the same bits for one type of processor.
 
 `make together` leaves the same in `.cache/together/`: `ask.json`, and `alone.json`, `again.json`, `together.json` and
-`fast.json` for its four runs. They look like `whole.json`. The list `steps` at their end has a line for each step: `[2,0,16]` in
-it says that question 2 calculated 16 rows from position 0 on. The package [internal/report](internal/report/report.go) says what each field means.
+`fast.json` for its four runs. They look like `whole.json`. The list `steps` at their end has a line for each step: `[2,0,16]`
+in it says that question 2 calculated 16 rows from position 0 on. The package [internal/report](internal/report/report.go) says
+what each field means.
 
 The memory of the engine is also held against the [written model](specs/README.md) of who may use which block: `make check` takes
 every step in the map of that model, plays it with the real code and compares ([how](docs/milestones/3.md#how-we-know)). To see
@@ -233,8 +240,8 @@ played through the real router.
 
 The program is `.cache/engine/bin/engine`. `-piece N` allows at most N rows in one step (0, the default: no limit).
 `-together N -blocks B`, both or neither, answers up to N questions at once in B shared blocks. `-serve ADDRESS` takes
-questions over HTTP, in place of `-ask` and `-out`, and needs `-together` and `-blocks`. `-break-rule-1` takes the fast path that is wrong on
-purpose, and `-break-rule-4`, only with `-serve`, counts positions from the first new token of each request.
+questions over HTTP, in place of `-ask` and `-out`, and needs `-together` and `-blocks`. `-break-rule-1` takes the fast path
+that is wrong on purpose, and `-break-rule-4`, only with `-serve`, counts positions from the first new token of each request.
 
 How to read and repeat the speed runs: [beside the measurements](docs/evidence/README.md#speed-of-our-own-engine).
 
@@ -250,9 +257,10 @@ is refused, and with 2 when it could not run.
 | Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 80 on a GitHub machine |
 | Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 33 on a GitHub machine, and up to 15 more until the machine is quiet |
 | llama.cpp | `make models`, then `make tables` and `make speed` | see below | about 25 and 6 minutes on an M1 Pro |
-| vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | a bit over two hours for `float32` on a GitHub machine, an hour and a half for `auto`. On an AMD EPYC 7763 `auto` takes over five hours, worked out and not run |
+| vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | a bit over two hours for `float32` on a GitHub machine, an hour and a half for `auto`. On an AMD EPYC 7763 `auto` takes up to five and a quarter hours, worked out and not run |
 
-Who is calculated together with whom depends on timing. So for llama.cpp and vLLM your counts can differ from ours. On the safe path of our engine they should not: every count is 0.
+Who is calculated together with whom depends on timing. So for llama.cpp and vLLM your counts can differ from ours. On the safe
+path of our engine they should not: every count is 0.
 
 ### Our engine
 
@@ -291,11 +299,11 @@ Your numbers replace those in `results/mac` or `results/runner`. `git diff 'resu
 `git checkout results` brings ours back. `make tables` takes the speed out of a table until `make speed` has run.
 
 Who is calculated together with whom depends on timing. So expect the counts of "together" and "too little memory" to move a
-little, and the speed too. Which answers change moves more: when we
-[measured a second time](docs/evidence/milestone-1-fresh-clone.txt) on the same Mac, 10 and 15 of the 48 answers asked
-together, and 22 of those with too little memory, had other tokens than before. Every answer of the other rows was the same. A row that says
-`REFUSED` has its reason below it, and the command ends with an error. Leave the lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all
-on GitHub's machine.
+little, and the speed too. Which answers change moves more: when we [measured a second
+time](docs/evidence/milestone-1-fresh-clone.txt) on the same Mac, 10 and 15 of the 48 answers asked together, and 22 of those
+with too little memory, had other tokens than before. Every answer of the other rows was the same. A row that says `REFUSED` has
+its reason below it, and the command ends with an error. Leave the lid of a laptop open. `make larger` makes the table of the
+larger model: a download of 3.4 GB, and half an hour in all on GitHub's machine.
 
 For another llama.cpp server, the command itself (`.cache/bin/sametokens`, built by `make tables`) takes the server's
 command after `--`:
@@ -335,7 +343,7 @@ for vLLM.
 
 ### What was found
 
-Want to guess first? Do it before you open a result.
+The short version is at the top of this page. Want to guess the details first? Do it before you open a result.
 
 <details>
 <summary>Our engine, safe and fast path</summary>
@@ -426,9 +434,9 @@ number against another.
 
 For our engine: each machine was measured once for this table, and the first measurement that counts is the result. The load
 before the first round was 1.92 on the M1 Pro and 1.36 on the EPYC. A second run on GitHub, only to compare, got another
-processor, an AMD EPYC 9V74: [1.35 times (1.34 to 1.36)](docs/evidence/price/runner-2.txt). This is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on
-purpose and not tuned. It does not say what the promise costs in a tuned engine. Reading the questions is in the time, and only
-written tokens are counted.
+processor, an AMD EPYC 9V74: [1.35 times (1.34 to 1.36)](docs/evidence/price/runner-2.txt). This is the price of one fixed order
+of the sums inside this engine, in plain Go. The fast path is wrong on purpose and not tuned. It does not say what the promise
+costs in a tuned engine. Reading the questions is in the time, and only written tokens are counted.
 
 What others measured on GPUs, each in its own way:
 
