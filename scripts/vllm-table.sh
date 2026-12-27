@@ -216,8 +216,8 @@ shm_say() {
 }
 
 # measure DTYPE QUESTIONS OUT LOGS TABLE: one run of the tool. It returns 0 or 1.
-# The hour is for the first start alone. vLLM compiles small programs then and keeps them for the later starts.
-# Without AVX-512 one of them takes half an hour in bfloat16. Stopped before its end it would begin again each time.
+# Every start gets an hour, and the first can need it: vLLM then compiles small programs and keeps them for the later
+# ones. On an AMD EPYC 7763 one of them takes half an hour in bfloat16. Stopped before its end, it begins again.
 measure() {
   local status=0
   child "$work/bin/sametokens" run -server vllm -questions "$2" -cuts "$cuts" -memory "$memory" \

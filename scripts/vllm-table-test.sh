@@ -236,6 +236,7 @@ is "the space of the RAM disk before and after is kept" eval \
 tiny && run auto
 is "the other format counts too" counted auto
 is "and is asked for by its name" grep -q ' --dtype auto ' "$CALLS"
+is "with an hour for a start" grep -q '^sametokens run .* -start-limit 1h .* --dtype auto ' "$CALLS"
 tiny && VLLM_X=1 HF_TOKEN=x PYTHONPATH=x TORCH_X=1 OMP_NUM_THREADS=1 MKL_X=1 ONEDNN_X=1 DNNL_X=1 ATEN_X=1 CUDA_X=1 \
   UV_INDEX_URL=x PIP_INDEX_URL=x LD_LIBRARY_PATH=/x GOFLAGS=-race CGO_ENABLED=1 run float32
 is "settings from outside reach neither the server nor the install nor the build" eval \
@@ -332,6 +333,7 @@ is "it says the codes, the sizes and the times" eval \
 is "of both formats" eval '[[ -s $(echo "$repo"/.cache/vllm-table/*/float32-codes.txt) && -s $(echo "$repo"/.cache/vllm-table/*/auto-codes.txt) ]]'
 is "each measured as itself" eval \
   '[[ $(grep -c "^sametokens run .* --dtype float32 " "$CALLS") == 1 && $(grep -c "^sametokens run .* --dtype auto " "$CALLS") == 1 ]]'
+is "each with an hour for a start" test "$(grep -c '^sametokens run .* -start-limit 1h ' "$CALLS")" = 2
 is "with the RAM disk after each as well as before" eval \
   'grep -q "^after: " "$repo"/.cache/vllm-table/*/float32-shm.txt && grep -q "^after: " "$repo"/.cache/vllm-table/*/auto-shm.txt'
 is "and nothing that the tool wrote is left or shown" clear_of_answers
