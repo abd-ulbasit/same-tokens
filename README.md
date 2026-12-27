@@ -247,7 +247,7 @@ is refused, and with 2 when it could not run.
 | Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 80 on a GitHub machine |
 | Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 33 on a GitHub machine, and up to 15 more until the machine is quiet |
 | llama.cpp | `make models`, then `make tables` and `make speed` | see below | about 25 and 6 minutes on an M1 Pro |
-| vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | about two hours for each of its two tables, worked out, not run yet TODO(result) |
+| vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | a bit over two hours for `float32` on a GitHub machine, TODO(auto) for `auto` |
 
 Who is calculated together with whom depends on timing. So for llama.cpp and vLLM your counts can differ from ours. On the safe path of our engine they should not: every count is 0.
 
@@ -361,13 +361,15 @@ Answers out of 48 with a token that differs from alone.
 
 | Situation | `float32` | `auto` (`bfloat16`) |
 |---|---|---|
-| Asked again, nobody else asking | TODO(result) | TODO(result) |
-| Asked together with seven others | TODO(result) | TODO(result) |
-| Together, with too little memory for all | TODO(result) | TODO(result) |
-| Cut off, the rest asked as a new request | TODO(result) | TODO(result) |
-| The server killed, the rest asked of a new server | TODO(result) | TODO(result) |
+| Asked again, nobody else asking | 0 of 48 | TODO(auto) |
+| Asked together with seven others | 0 and 0 of 48 | TODO(auto) |
+| Together, with too little memory for all | 0 of 48 | TODO(auto) |
+| Cut off, the rest asked as a new request | 0, 0 and 0 of 48 | TODO(auto) |
+| The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | TODO(auto) |
 
-TODO(result): links to both tables, and the processor of each.
+The tables: [`float32`](results/vllm/float32.txt), on an Intel Xeon Platinum 8573C, and TODO(auto). Both cut at 32, 64 and 96.
+Our engine also calculates in 32-bit, so the tokens of its safe path and those of the `float32` table may be set side by side:
+on both sides none changed. The processors differ, and so do three of the 48 questions. vLLM's scores are not compared at all.
 
 **What these tables do not show,** or rest on less than the others:
 
@@ -383,8 +385,14 @@ TODO(result): links to both tables, and the processor of each.
 </details>
 
 **Refused tables.** A table is made again only after a named fault was mended, and the refused one stays.
-If one of our engine's two
-tables is refused, both stay, and we give the numbers of the other one too. Refused so far: TODO(result), with the reason for each. Every run is in the list of
+If one of our engine's two tables is refused, both stay, and we give the numbers of the other one too.
+
+Refused so far: none of our engine, **one of vLLM**. The first [`auto` table](docs/evidence/vllm/auto-refused-1.txt) was made on an AMD
+EPYC 7763. The server was not ready within 5 minutes, five times, so no question was asked. On a processor without AVX-512
+vLLM compiles one small program for about half an hour at its first start, and our tool stopped it each time before it was done.
+Now a start gets an hour ([how we know](docs/milestones/5-interfaces.md#its-run-v3)).
+
+Every run is in the list of
 [our engine's runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/engine-tables.yml) and of
 [vLLM's runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/vllm-table.yml). No check can show that we hid none.
 

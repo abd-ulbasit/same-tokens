@@ -11,7 +11,7 @@ and when it is refused, is in the designs of [milestone 1](../docs/milestones/1.
 | `larger` | the same kind of machine: Intel Xeon 6975P-C | SmolLM2-1.7B, 8-bit, one cut |
 | `engine-mac` | Apple M1 Pro | our engine, SmolLM2-135M, 32-bit |
 | `engine-runner` | GitHub's free Linux machine: AMD EPYC 7763 | the same |
-| `vllm` | TODO(result): the processor of each of the two tables | vLLM v0.36.0, SmolLM2-135M, 32-bit (`float32`) and `bfloat16` (`auto`) |
+| `vllm` | GitHub's free Linux machines: Intel Xeon Platinum 8573C for `float32`, TODO(auto) for `auto` | vLLM v0.36.0, SmolLM2-135M, 32-bit (`float32`) and `bfloat16` (`auto`) |
 
 | File | What it is |
 |---|---|
@@ -24,7 +24,9 @@ In `engine-mac` and `engine-runner`, `safe` and `fast` are the tables of the saf
 purpose, and `price` is what the safe path costs. In `vllm`, `float32` and `auto` are its two tables. Each is a `.json` with
 everything that was seen and a `.txt` made from it. `make engine-tables`, `make engine-price` and `make second-server` make
 them. From the top of the repository,
-`go run ./cmd/gate milestone-5 results` and `go run ./cmd/gate vllm results/vllm` check them. TODO(result): the runs on GitHub that made them.
+`go run ./cmd/gate milestone-5 results` and `go run ./cmd/gate vllm results/vllm` check them.
+The runs on GitHub that made them: [`engine-runner`](https://github.com/abd-ulbasit/same-tokens/actions/runs/52011159795),
+[`vllm/float32`](https://github.com/abd-ulbasit/same-tokens/actions/runs/52017959120), TODO(auto).
 
 `make gate` makes every table here again from its file and compares. `make tables` and `make speed` measure anew, and replace
 the folder of the machine they run on. `runner` and `larger` were made by
