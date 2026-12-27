@@ -4,8 +4,24 @@ Ask a language model the same question twice with randomness turned off. On a sh
 answer? This project asks when a model server's answer changes although the question did not, and builds a small engine
 made so that it does not. The plan is in [docs/PRD.md](docs/PRD.md).
 
-**Status: milestone 4 of 5.** The [tool](#what-the-tool-found) that measures a server works. The [engine](#the-engine) answers
-several questions at once, also over HTTP, and when it is killed, [another one finishes the answer](#a-killed-answer-is-carried-on).
+**Status: milestones 1 to 4 are done. The results of milestone 5 are in, and its check on a fresh clone is left.** The
+[tool](#sametokens-for-three-servers) measures llama.cpp, our engine and vLLM. The [engine](#the-engine) answers several
+questions at once, also over HTTP, and when it is killed, [another one finishes the answer](#a-killed-answer-is-carried-on).
+What keeping every bit costs in speed is [measured too](#the-price-of-the-safe-path).
+
+**In short.** The numbers are answers out of 48 that changed when others asked at the same time. A format says how the numbers
+of the model are stored: `f16` and `bfloat16` both take 16 bits, in different ways.
+
+- **llama.cpp** changed 20 to 27 with an 8-bit file of a small model, on [two types of processor](results/README.md). With a
+  16-bit file (`f16`) it changed none [in these tables](#what-the-tool-found), and 1 now and then in early runs with other
+  questions.
+- **vLLM** changed 22 to 26 [in `bfloat16`](#what-was-found), the format it picks by itself for this model, and none in 32-bit.
+- **Our engine** calculates in 32-bit and changed none. For it we can compare the scores too: a score is the number that the
+  model gives to each possible next token. On its [safe path](#several-at-once) every score stayed the same. On its fast path,
+  wrong on purpose, scores changed in all 48 answers. So the comparison can see it when something changes.
+
+**Only numbers in the same format may be set side by side:** those of our engine and of vLLM in 32-bit. llama.cpp has no table
+in 32-bit, so nothing here says that one server is better than another. "0 of 48" does not mean "never".
 
 ## What the tool found
 
@@ -40,7 +56,8 @@ says it works on eight requests but takes them one by one gets no result for "to
 ## The engine
 
 A program in plain Go that reads the file of a small model, [SmolLM2-135M](https://huggingface.co/HuggingFaceTB/SmolLM2-135M),
-and answers with it: token numbers in, token numbers out. It takes this file, known by its sha256, or the tiny made-up one of the tests, and no other. No library does the sums. It runs on the processor alone, in 32-bit.
+and answers with it: token numbers in, token numbers out. It takes this file, known by its sha256, or the tiny made-up one of
+the tests, and no other. No library does the sums. It runs on the processor alone, in 32-bit.
 
 - **The right answer.** For 16 questions of 64 tokens each it gives the tokens that a
   [well-known library](https://github.com/huggingface/transformers) gives. For question 16 the numbers inside the model are nearly
@@ -82,8 +99,7 @@ The last lines say how it ended:
 - No verdict, the script ends with 2: the judge refused (`refused, comparing ...`, then `could not be judged`), or something
   could not run, and a line that starts with `together:` says what.
 
-**What was found.** To predict it first, fill in [the notebook](docs/NOTEBOOK.md) before you open this or the
-[files](docs/evidence/together/).
+**What was found.** Want to guess first? Do it before you open this or the [files](docs/evidence/together/).
 
 <details>
 <summary>Show the result</summary>
@@ -141,8 +157,7 @@ first new token of each request, so the second engine starts again at 0, and one
 hand-over after many different numbers of tokens, but says nothing about an engine that dies while it calculates. It leaves the
 same files in `.cache/kills/passed/`.
 
-**What was found** is in [docs/evidence/kills/](docs/evidence/kills/). To predict it first, fill in
-[the notebook](docs/NOTEBOOK.md) before you open it.
+**What was found** is in [docs/evidence/kills/](docs/evidence/kills/). Want to guess first? Do it before you open it.
 
 #### Try it by hand
 
@@ -173,15 +188,13 @@ with the other engine's mark, and the router says where it left the first one.
 
 "No difference" means: in these situations, for this model, on this type of processor. That two types of processor always give
 the same bits is not promised. Nor is an answer whose router dies: it is one program, and it keeps nothing on disk. Nor an
-answer whose engine hangs: the router waits. No signal but 9 was measured, and the kills say nothing about speed. That
-`sametokens` catches the fast path is not shown: here the engine's own judge does it. Nor is anything about thousands of
-positions. More ways to pass while being wrong are listed for
+answer whose engine hangs: the router waits. No signal but 9 was measured, and the kills say nothing about speed. Nothing
+is shown about thousands of positions, other models, or what the promise costs in a tuned engine.
+More ways to pass while being wrong are listed for
 [one question at a time](docs/milestones/2.md#how-this-could-pass-while-being-wrong),
-[many at once](docs/milestones/3.md#how-this-could-pass-while-being-wrong) and
-[kills](docs/milestones/4.md#how-this-could-pass-while-being-wrong).
-
-**Next, milestone 5:** the price in speed of the safe path, and `sametokens` with our engine as one more server
-([plan](docs/PRD.md#milestones)).
+[many at once](docs/milestones/3.md#how-this-could-pass-while-being-wrong),
+[kills](docs/milestones/4.md#how-this-could-pass-while-being-wrong) and
+[the tables and the price](docs/milestones/5.md#how-this-could-pass-while-being-wrong).
 
 ### Run it
 
@@ -201,8 +214,9 @@ make engine-speed  # only on an M1 Pro: three more speed runs, then the judge. R
 ```
 
 On [GitHub](https://github.com/abd-ulbasit/same-tokens/actions/workflows/check.yml) each pull request runs `make check`, `make specs` and
-`make mutants` in parts that run side by side. `make check` took 36 and 45 minutes on a busy M1 Pro. With the planted mistakes one after
-the other and Go held to two processors it took over two hours there. A command that finds something wrong
+`make mutants` in parts that run side by side. After a merge, `main` does not run them again when exactly those files passed in the
+pull request. Every night at 21:23 UTC all of them run on `main`. `make check` took 36 and 45 minutes on a busy M1 Pro. With
+the planted mistakes one after the other and Go held to two processors it took over two hours there. A command that finds something wrong
 ends with an error of `make`. Without one it passed. On a Mac with Homebrew Java, run
 `export PATH=/opt/homebrew/opt/openjdk/bin:$PATH` before `make specs`, which also downloads its checker into `~/.quint`.
 
@@ -215,41 +229,81 @@ milestone 2 engine on an M1 Pro. On an Apple silicon Mac a difference fails. On 
 promise the same bits for one type of processor.
 
 `make together` leaves the same in `.cache/together/`: `ask.json`, and `alone.json`, `again.json`, `together.json` and
-`fast.json` for its four runs. They look like `whole.json`. The list `steps` at their end has a line for each step: `[2,0,16]` in
-it says that question 2 calculated 16 rows from position 0 on. The package [internal/report](internal/report/report.go) says what each field means.
+`fast.json` for its four runs. They look like `whole.json`. The list `steps` at their end has a line for each step: `[2,0,16]`
+in it says that question 2 calculated 16 rows from position 0 on. The package [internal/report](internal/report/report.go) says
+what each field means.
 
 The memory of the engine is also held against the [written model](specs/README.md) of who may use which block: `make check` takes
-every step in the map of that model, plays it with the real code and compares ([how](docs/milestones/3.md#how-we-know)). The hand-over has a written model too, and every step of it is played through the real router. To see
-only the memory's: `go test -run TestStories -v ./internal/memory`.
+every step in the map of that model, plays it with the real code and compares ([how](docs/milestones/3.md#how-we-know)). To see
+only that: `go test -run TestStories -v ./internal/memory`. The hand-over has a written model too, and every step of it is
+played through the real router.
 
 The program is `.cache/engine/bin/engine`. `-piece N` allows at most N rows in one step (0, the default: no limit).
 `-together N -blocks B`, both or neither, answers up to N questions at once in B shared blocks. `-serve ADDRESS` takes
-questions over HTTP, in place of `-ask` and `-out`, and needs `-together` and `-blocks`. `-break-rule-1` takes the fast path that is wrong on
-purpose, and `-break-rule-4`, only with `-serve`, counts positions from the first new token of each request.
+questions over HTTP, in place of `-ask` and `-out`, and needs `-together` and `-blocks`. `-break-rule-1` takes the fast path
+that is wrong on purpose, and `-break-rule-4`, only with `-serve`, counts positions from the first new token of each request.
 
 How to read and repeat the speed runs: [beside the measurements](docs/evidence/README.md#speed-of-our-own-engine).
 
-## Measure a server yourself
+## sametokens for three servers
 
-You need the same as for the engine, and `curl`. Run these from this folder, in this order:
+The tool puts a server through the situations of [the first table](#what-the-tool-found) and writes a table. It knows three
+servers: our engine, llama.cpp and vLLM. A table that says something is `REFUSED` gives the reason below that row, and such
+a table is not a result. The command ends with 0 when every row counts, **whatever the numbers say**, with 1 when something
+is refused, and with 2 when it could not run.
+
+| Server | Command | What must be there first | How long |
+|---|---|---|---|
+| Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 80 on a GitHub machine |
+| Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 33 on a GitHub machine, and up to 15 more until the machine is quiet |
+| llama.cpp | `make models`, then `make tables` and `make speed` | see below | about 25 and 6 minutes on an M1 Pro |
+| vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | a bit over two hours for `float32` on a GitHub machine, an hour and a half for `auto`. On an AMD EPYC 7763 `auto` takes up to five and a quarter hours, worked out and not run |
+
+Who is calculated together with whom depends on timing. So for llama.cpp and vLLM your counts can differ from ours. On the safe
+path of our engine they should not: every count is 0.
+
+### Our engine
+
+`make engine-tables` asks the engine on its safe path and then on the [fast path](#several-at-once) that is wrong on purpose.
+It writes `safe` and `fast`, each as `.json` and `.txt`, to `results/engine-mac` on a Mac and `results/engine-runner` on Linux.
+It removes the two tables that are there before it starts, and copies both new ones or neither: they count only as a pair.
+`make engine-price` waits up to 15 minutes for a quiet machine and writes `price`. What is refused stays in
+`.cache/engine-tables/`. `git checkout results` brings our files back.
+
+One table of your own, of the safe path:
+
+```bash
+mkdir -p .cache/bin && go build -o .cache/bin/ ./cmd/sametokens ./cmd/engine
+.cache/bin/sametokens run -server engine -questions questions/48-apart.json -memory 256 -low-memory 80 -o mine.json -- \
+  .cache/bin/engine -serve '127.0.0.1:{port}' -model "$(find -L .cache/hf -name model.safetensors)" \
+  -sizes smollm2 -together 8 -blocks '{memory}' -threads 4
+```
+
+`-memory` and `-low-memory` are blocks of 16 tokens here. The questions are those of llama.cpp with three shorter openings,
+so that no two begin with the same 16 tokens: the tool refuses a run in which one question finds another's memory. So the
+tool does not test shared blocks. [`make together`](#several-at-once) does.
+
+### llama.cpp
+
+You need what [Run it](#run-it) names, and `curl`. Run these from this folder, in this order:
 
 ```bash
 make check     # lint and tests, no model
 make models    # llama.cpp and the small model in two formats, into .cache/: about 2 GB with Python
 make tables    # the four tables, about 25 minutes on the M1 Pro
 make speed     # the price of one token at a time, 6 minutes there: run nothing else meanwhile
-make gate      # are the results complete, and the ones milestone 1 asks for?
+make gate      # are the results complete, and the ones milestones 1 and 5 ask for?
 ```
 
 Your numbers replace those in `results/mac` or `results/runner`. `git diff 'results/*.txt'` shows what changed, and
 `git checkout results` brings ours back. `make tables` takes the speed out of a table until `make speed` has run.
 
 Who is calculated together with whom depends on timing. So expect the counts of "together" and "too little memory" to move a
-little, and the speed too. Which answers change moves more: when we
-[measured a second time](docs/evidence/milestone-1-fresh-clone.txt) on the same Mac, 10 and 15 of the 48 answers asked
-together, and 22 of those with too little memory, had other tokens than before. Every answer of the other rows was the same. A row that says `REFUSED` has its reason below it, and the command ends with an error. Leave the
-lid of a laptop open. `make larger` makes the table of the larger model: a download of 3.4 GB, and half an hour in all
-on GitHub's machine.
+little, and the speed too. Which answers change moves more: when we [measured a second
+time](docs/evidence/milestone-1-fresh-clone.txt) on the same Mac, 10 and 15 of the 48 answers asked together, and 22 of those
+with too little memory, had other tokens than before. Every answer of the other rows was the same. A row that says `REFUSED` has
+its reason below it, and the command ends with an error. Leave the lid of a laptop open. `make larger` makes the table of the
+larger model: a download of 3.4 GB, and half an hour in all on GitHub's machine.
 
 For another llama.cpp server, the command itself (`.cache/bin/sametokens`, built by `make tables`) takes the server's
 command after `--`:
@@ -264,6 +318,136 @@ the low one must be too small for eight answers. llama.cpp must be from 2026-12-
 and rows are refused. This uses the graphics chip if there is one; add `--device none -ngl 0` for the processor alone.
 The questions are token numbers of SmolLM2. For another model, give a file in the form of `questions/48.json` with
 `-questions`.
+
+### vLLM
+
+[vLLM](https://github.com/vllm-project/vllm) v0.36.0, on the processor alone. `make second-server` installs the pinned
+packages and the model, and makes two tables: one in 32-bit (`float32`) and one in the format vLLM takes by itself
+(`auto`, for this model `bfloat16`). On a Mac it only says that it cannot. A table in `results/vllm` is **never made again**,
+so to make your own, move ours away first. A table with a refused row goes to `docs/evidence/vllm/`, and `make second-server`
+ends with 1.
+
+### How to read a table
+
+Each row is one situation. `changed` is how many answers have a token that differs from the same question asked alone.
+`changed at` is the earliest and the latest place where an answer first differed. `pushed out` is how often a request lost
+its memory. `requests per step`, or `tokens per step` for our engine, shows that requests really were together.
+
+The table of our engine has two columns more, `scores changed` and `at`: in how many answers a fingerprint of all scores
+differs. **llama.cpp and vLLM give no such fingerprint, so for them only tokens are compared.** A score can have changed
+where no token did.
+
+To print a table again from its file: `.cache/bin/sametokens show FILE`. To check all the files:
+`make gate`. For one part alone: `go run ./cmd/gate milestone-5 results` for our engine, `go run ./cmd/gate vllm results/vllm`
+for vLLM.
+
+### What was found
+
+The short version is at the top of this page. Want to guess the details first? Do it before you open a result.
+
+<details>
+<summary>Our engine, safe and fast path</summary>
+
+Answers out of 48 that differ from alone. An Apple M1 Pro and an AMD EPYC 7763 gave the same number in every cell.
+
+| Situation | Safe path: tokens | Safe path: scores | Fast path: tokens | Fast path: scores |
+|---|---|---|---|---|
+| Asked again, nobody else asking | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 |
+| Asked together with seven others | 0 and 0 of 48 | 0 and 0 of 48 | 0 and 0 of 48 | **48 and 48 of 48** |
+| Together, with too little memory for all | 0 of 48 | 0 of 48 | 0 of 48 | **48 of 48** |
+| Cut off, the rest asked as a new request | 0, 0 and 0 of 48 | 0, 0 and 0 of 48 | 0 of 48 | **48 of 48** |
+| The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | 0, 0 and 0 of 48 | 0 of 48 | **48 of 48** |
+
+The fast table cuts at 64 only, the safe one at 32, 64 and 96. The tables: M1 Pro [safe](results/engine-mac/safe.txt) and
+[fast](results/engine-mac/fast.txt), EPYC [safe](results/engine-runner/safe.txt) and [fast](results/engine-runner/fast.txt).
+The counts of steps that these tables rest on come from the engine itself
+([what the judge takes on trust](docs/milestones/5-interfaces.md)).
+
+</details>
+
+<details>
+<summary>vLLM, both formats</summary>
+
+Answers out of 48 with a token that differs from alone.
+
+| Situation | `float32` | `auto` (`bfloat16`) |
+|---|---|---|
+| Asked again, nobody else asking | 0 of 48 | 0 of 48 |
+| Asked together with seven others | 0 and 0 of 48 | **22 and 22 of 48** |
+| Together, with too little memory for all | 0 of 48 | **26 of 48** |
+| Cut off, the rest asked as a new request | 0, 0 and 0 of 48 | **7, 5 and 2 of 48** |
+| The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | **7, 5 and 2 of 48** |
+
+The tables: [`float32`](results/vllm/float32.txt) and [`auto`](results/vllm/auto.txt), both on an Intel Xeon Platinum 8573C and cut
+at 32, 64 and 96.
+
+- Asked together twice in `bfloat16`, the same 22 answers changed both times, to the same tokens.
+- **The kill is not to blame here either.** At each cut, the answers that changed after a kill are those that changed as a new
+  request without one, token for token.
+
+Our engine also calculates in 32-bit, so the tokens of its safe path and those of the `float32` table may be set side by side:
+on both sides none changed. The processors differ, and so do three of the 48 questions. vLLM's scores are not compared at all.
+
+**What these tables do not show,** or rest on less than the others:
+
+- Only tokens are compared.
+- There is no row "sent together, calculated apart": with one token a step vLLM takes one request at a time. So the tables
+  can show that answers change, not that sharing a step is why.
+- How many tokens a push-out lost comes from vLLM's log alone, because vLLM does not count them. No counter checks that
+  number. A log that is wrong in it could make the row "too little memory" count although no request had begun its answer. It
+  cannot change how many answers differ ([decision 6](docs/PRD.md#decisions)).
+- The two tables name the same processor, but the machine of `auto` offered instructions for `bfloat16` and AMX, and that of
+  `float32` did [not](docs/evidence/vllm/float32-asked.txt). So the format is not the only difference between them.
+- llama.cpp has no table in 32-bit here, so these do not compare the two servers in the same format.
+
+</details>
+
+**Refused tables.** A table is made again only after a named fault was mended, and the refused one stays.
+If one of our engine's two tables is refused, both stay, and we give the numbers of the other one too.
+
+Refused so far: none of our engine, **one of vLLM**. The first [`auto` table](docs/evidence/vllm/auto-refused-1.txt) was made on an AMD
+EPYC 7763. The server was not ready within 5 minutes, five times, so no question was asked. On that processor
+vLLM compiles one small program for about half an hour at its first start in `bfloat16`, and our tool stopped it each time before
+it was done.
+Now a start gets an hour ([how we know](docs/milestones/5-interfaces.md#its-run-v3)).
+
+Every run is in the list of
+[our engine's runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/engine-tables.yml) and of
+[vLLM's runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/vllm-table.yml). No check can show that we hid none.
+
+### The price of the safe path
+
+How much slower is an engine that keeps every bit? The rows below compare different things, so do not add them up or set one
+number against another.
+
+<details>
+<summary>Show the prices</summary>
+
+| Where | What is compared | How much faster the other way is |
+|---|---|---|
+| Our engine, [AMD EPYC 7763](results/engine-runner/price.txt) | the fast path that is wrong on purpose, against the safe path, both with 8 at once | 1.37 times (1.36 to 1.39) |
+| Our engine, [Apple M1 Pro](results/engine-mac/price.txt) | the same | 1.16 times (1.15 to 1.19) |
+| llama.cpp, M1 Pro, [8-bit](results/mac/q8_0-one.txt) | up to 512 tokens a step, against one token a step, which cannot combine | 3.79 times (3.61 to 4.28) |
+| llama.cpp, M1 Pro, [16-bit](results/mac/f16-one.txt) | the same | 2.78 times (2.74 to 3.17) |
+| llama.cpp, Intel Xeon 6973P-C, [8-bit](results/runner/q8_0-one.txt) | the same | 4.15 times (3.85 to 4.28) |
+| llama.cpp, Intel Xeon Platinum 8573C, [16-bit](results/runner/f16-one.txt) | the same | 3.47 times (3.38 to 3.59) |
+
+For our engine: each machine was measured once for this table, and the first measurement that counts is the result. The load
+before the first round was 1.92 on the M1 Pro and 1.36 on the EPYC. A second run on GitHub, only to compare, got another
+processor, an AMD EPYC 9V74: [1.35 times (1.34 to 1.36)](docs/evidence/price/runner-2.txt). This is the price of one fixed order
+of the sums inside this engine, in plain Go. The fast path is wrong on purpose and not tuned. It does not say what the promise
+costs in a tuned engine. Reading the questions is in the time, and only written tokens are counted.
+
+What others measured on GPUs, each in its own way:
+
+- [LLM-42](https://arxiv.org/html/2601.17768v1): SGLang's deterministic mode wrote 24 to 36% fewer tokens a second in its
+  tests of whole answers, and 56% fewer when one request of 11 asked for it.
+- [Detent](https://arxiv.org/abs/2611.10611): 1.04 to 1.17 times the time per token of the standard settings for its own way,
+  where the deterministic modes of vLLM and SGLang need 1.67 to 10.3 times.
+- [determinism-experiments](https://github.com/lokalniai/determinism-experiments/blob/HEAD/REPORT.md): vLLM's special mode
+  wrote 49, 86 and 173 tokens a second with 2, 4 and 8 at once, instead of 156, 264 and 512.
+
+</details>
 
 ## See it catch a lie
 
@@ -331,8 +515,8 @@ This is a busy area, and most of the pieces already exist.
 
 ## Who writes this
 
-All code in this repository is written and reviewed by Claude, an AI model. The owner decides what is built and
-keeps a notebook of predictions and explanations.
+All code in this repository is written and reviewed by Claude, an AI model. The owner decides what is built and keeps a
+[notebook](docs/NOTEBOOK.md). On 2026-12-26 the owner decided to make no predictions and to be told the results.
 
 ## Licence
 

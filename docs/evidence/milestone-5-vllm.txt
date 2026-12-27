@@ -1,4 +1,4 @@
-OWNER: write your prediction for milestone 5 into docs/NOTEBOOK.md before you read this.
+This file gives results away. To guess first, use docs/NOTEBOOK.md.
 
 The trial of vLLM v0.36.0 on a CPU, 2026-12-25. Throwaway scripts, not a result: no answer of the 48 questions together was compared with alone.
 Two runs of one job on GitHub's ubuntu-24.04 (amd64, 4 processors), SmolLM2-135M at commit 93efa2f097d58c2a74874c7e644dbc9b0cee75a2:

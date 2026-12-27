@@ -1,4 +1,4 @@
-OWNER: write your prediction for milestone 3 into docs/NOTEBOOK.md before you read this.
+This file gives results away. To guess first, use docs/NOTEBOOK.md.
 
 Throwaway tries for the design of milestone 3, 2026-12-24, M1 Pro, Go 1.26.2, GOMAXPROCS=2, load 11 to 45. Not results.
 Parts 1 to 6 come from the first design, where blocks were made when they were needed. Parts 7 to 10 came after the second
