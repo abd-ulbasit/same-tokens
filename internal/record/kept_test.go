@@ -66,17 +66,27 @@ func kept(root string) ([]string, error) {
 // before them, and must keep every byte.
 func TestCommittedFilesKeepTheirBytes(t *testing.T) {
 	files, err := kept("../..")
-	// 13 were there when the fields came; fewer would mean the walk missed some.
-	if err != nil || len(files) < 13 {
-		t.Fatalf("%d files, %v; want the 13 of results/ or more", len(files), err)
+	if err != nil {
+		t.Fatal(err)
 	}
+	seen := map[string]int{}
 	for _, path := range files {
+		seen[strings.TrimPrefix(filepath.ToSlash(filepath.Dir(path)), "../../")]++
 		data, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if got, err := again(path, data); err != nil || !bytes.Equal(got, data) {
 			t.Errorf("%s: written again it differs: %v", path, err)
+		}
+	}
+	// So many were there when milestone 5 ended. Fewer would mean that a file is gone or not looked at.
+	for folder, want := range map[string]int{
+		"results/mac": 6, "results/runner": 6, "results/larger": 1, "results/engine-mac": 3, "results/engine-runner": 3,
+		"results/vllm": 2, "docs/evidence/price": 1, "docs/evidence/vllm": 1,
+	} {
+		if seen[folder] < want {
+			t.Errorf("%d files of %s, want %d or more", seen[folder], folder, want)
 		}
 	}
 }
