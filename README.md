@@ -11,9 +11,12 @@ vLLM. The [engine](#the-engine) answers several questions at once, also over HTT
 
 **In short:** with an 8-bit file of a small model, llama.cpp changed 20 to 27 of 48 answers when others asked at the same time,
 on [two types of processor](results/README.md). With a 16-bit file it changed none [in these tables](#what-the-tool-found), and
-1 of 48 now and then in early runs with other questions. Our engine calculates in 32-bit and changed none [either](#what-was-found): **the two were not compared in the same
-format, so this does not say that one server is better.** What our engine adds is that its safe path kept every score the same
-too, and that the comparison can see it when that is not so: its fast path, wrong on purpose, changed scores in all 48 answers.
+1 of 48 now and then in early runs with other questions. In 32-bit [our engine and vLLM](#what-was-found) changed none.
+TODO(auto) one sentence for vLLM in `bfloat16`.
+**Only numbers in the same format may be set side by side:** those of our engine and of vLLM in 32-bit. llama.cpp has no table in
+32-bit, so nothing here says that one server is better than another. What our engine adds is that its safe path kept every score
+the same too, and that the comparison can see it when that is not so: its fast path, wrong on purpose, changed scores in all 48
+answers.
 
 ## What the tool found
 
@@ -388,8 +391,9 @@ on both sides none changed. The processors differ, and so do three of the 48 que
 If one of our engine's two tables is refused, both stay, and we give the numbers of the other one too.
 
 Refused so far: none of our engine, **one of vLLM**. The first [`auto` table](docs/evidence/vllm/auto-refused-1.txt) was made on an AMD
-EPYC 7763. The server was not ready within 5 minutes, five times, so no question was asked. On a processor without AVX-512
-vLLM compiles one small program for about half an hour at its first start, and our tool stopped it each time before it was done.
+EPYC 7763. The server was not ready within 5 minutes, five times, so no question was asked. On that processor
+vLLM compiles one small program for about half an hour at its first start in `bfloat16`, and our tool stopped it each time before
+it was done.
 Now a start gets an hour ([how we know](docs/milestones/5-interfaces.md#its-run-v3)).
 
 Every run is in the list of

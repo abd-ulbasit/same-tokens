@@ -25,6 +25,7 @@ answers had at least one different token; the lists show the first few as `[ques
 | `milestone-5-probes.txt` | Throwaway tries for the [design of milestone 5](../milestones/5.md): our engine with the tiny model in the tool's situations over HTTP, both paths, what its counters add up to, how little memory is too little. **It gives the results away. Want to guess first? Do it before you open it** |
 | `milestone-5-vllm.txt` | The trial of vLLM v0.36.0 on two GitHub machines: what its counters and its log say in 48 batches, how little memory is too little, three kills, what was installed. No answer of the 48 questions together was compared with alone. **It says what the tries gave. Want to guess first? Do it before you open it** |
 | `price/` | `make engine-price` measured again, only to compare. `runner-2` is a second [run on GitHub](https://github.com/abd-ulbasit/same-tokens/actions/runs/52024315598), on another processor. The first that counts on a machine is its result, and that is in [results/](../../results/README.md) |
+| `vllm/` | What the machine of each vLLM table said about itself (`*-asked.txt`), and the first `auto` table, which was refused: the server was not ready in time, so no question was asked. [Why, and what was mended](../milestones/5-interfaces.md#its-run-v3). The tables that count are in [results/](../../results/README.md) |
 
 ## Speed of our own engine
 
