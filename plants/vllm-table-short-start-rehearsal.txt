@@ -1,0 +1,6 @@
+# The rehearsal stops a start that the tables would wait for.
+file: scripts/vllm-table.sh
+old: -start-limit 1h
+new: -start-limit "$([[ $what == rehearsal ]] && echo 5m || echo 1h)"
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    each with an hour for a start
