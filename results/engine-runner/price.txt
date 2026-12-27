@@ -1,0 +1,14 @@
+Processor: AMD EPYC 7763 64-Core Processor
+System: linux amd64
+Threads: 4
+Load before the first round: 1.36
+
+safe path: 24.7 tokens a second, 7.6 tokens written per step
+fast path: 34.0 tokens a second, 7.6 tokens written per step
+fast path as a multiple of the safe path: 1.37 times (1.36 to 1.39)
+    The middle of eight ratios, with the lowest and the highest. The range is rounded outwards.
+
+This is the price of one fixed order of the sums inside this engine, in plain Go.
+The fast path is wrong on purpose and not tuned.
+It does not say what the promise costs in a tuned engine.
+Reading the questions is in the time, and only written tokens are counted.
