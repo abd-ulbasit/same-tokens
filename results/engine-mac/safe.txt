@@ -1,0 +1,23 @@
+Server build: program=8a67208272a981eb system=darwin/arm64
+Command: engine -serve 127.0.0.1:{port} -model model.safetensors -sizes smollm2 -together 8 -blocks {memory} -threads 4
+Processor: Apple M1 Pro
+Path: safe: no server says that it breaks a rule
+Compared: a fingerprint of all scores for every new token.
+
+48 questions, 128 tokens each           changed       changed at    scores changed    at            tokens per step            pushed out
+alone, again                            0 of 48       -             0 of 48           -             -                          0
+together, run 1                         0 of 48       -             0 of 48           -             7.8                        0
+together, run 2                         0 of 48       -             0 of 48           -             7.8                        0
+too little memory                       0 of 48       -             0 of 48           -             -                          6
+finished by a new request, cut 32       0 of 48       -             0 of 48           -             -                          0
+finished by a new request, cut 64       0 of 48       -             0 of 48           -             -                          0
+finished by a new request, cut 96       0 of 48       -             0 of 48           -             -                          0
+killed, cut 32                          0 of 48       -             0 of 48           -             -                          0
+killed, cut 64                          0 of 48       -             0 of 48           -             -                          0
+killed, cut 96                          0 of 48       -             0 of 48           -             -                          0
+
+Killed rows: the first half of a kill is checked less. A killed server never reports what it wrote. We only
+have the count inside each event, and that does not show other traffic.
+changed at, at: the earliest and the latest position at which an answer first differs, in tokens, then in scores.
+tokens per step: tokens written per step, a lower bound: a step may only read.
+This table is about what happened in these situations, for this model, on this type of processor.
