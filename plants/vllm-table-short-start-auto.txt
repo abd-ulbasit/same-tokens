@@ -1,0 +1,6 @@
+# The format that needs the long start does not get it.
+file: scripts/vllm-table.sh
+old: -start-limit 1h
+new: -start-limit "$([[ $1 == auto ]] && echo 5m || echo 1h)"
+run: scripts/vllm-table-test.sh tables
+says: FAIL    with an hour for a start

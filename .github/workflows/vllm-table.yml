@@ -112,7 +112,8 @@ jobs:
     # Also after a float32 table that is refused or was not made, and when float32 is not asked for.
     if: ${{ !cancelled() && (inputs.what == 'both' || inputs.what == 'auto') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 240
+    # On a processor without AVX-512 the first start alone took 37 minutes. GitHub ends every job after 360.
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,0 +1,6 @@
+# The tool gives up before vLLM has compiled what it needs, and every start begins that again.
+file: scripts/vllm-table.sh
+old: -start-limit 1h
+new: -start-limit 5m
+run: scripts/vllm-table-test.sh tables
+says: FAIL    the command is the design's
