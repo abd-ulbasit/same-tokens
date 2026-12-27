@@ -1,0 +1,6 @@
+# vLLM sends what it does to its makers.
+file: scripts/vllm-table.sh
+old: VLLM_NO_USAGE_STATS=1 VLLM_HOST_IP
+new: VLLM_HOST_IP
+run: scripts/vllm-table-test.sh tables
+says: FAIL    the server gets VLLM_NO_USAGE_STATS=1

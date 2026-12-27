@@ -1,0 +1,10 @@
+# The words of a refusal are not shown, and a rehearsal cannot say why.
+file: cmd/rowcodes/main.go
+old:
+|if refusal {
+|
+new:
+|if refusal && false {
+|
+run: go test ./cmd/rowcodes
+says: --- FAIL: TestARefusalOfTheServerIsShown

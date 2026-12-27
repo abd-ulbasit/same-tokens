@@ -1,0 +1,6 @@
+# All that the tool wrote into its logs folder is kept.
+file: scripts/vllm-table.sh
+old: -name 'server-*.log'
+new: -type f
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    and nothing else that it wrote

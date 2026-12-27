@@ -1,0 +1,6 @@
+# A reply with an answer and an "error" is shown.
+file: cmd/rowcodes/main.go
+old: refusal = refusal && !strings.Contains(said, answer)
+new: refusal = refusal || !strings.Contains(said, answer)
+run: go test ./cmd/rowcodes
+says: --- FAIL: TestWhatIsNoRefusalIsNotShown

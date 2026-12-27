@@ -1,0 +1,6 @@
+# Only what run says is asked.
+file: scripts/vllm-table.sh
+old: if ((ran || shown)); then
+new: if ((ran)); then
+run: scripts/vllm-table-test.sh refused
+says: FAIL    a table that show refuses is not published

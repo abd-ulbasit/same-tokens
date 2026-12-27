@@ -1,0 +1,6 @@
+# It starts to install on a Mac.
+file: scripts/vllm-table.sh
+old: [[ $machine == "Linux x86_64" ]] || stop
+new: [[ -n $machine ]] || stop
+run: scripts/vllm-table-test.sh start
+says: FAIL    on Darwin arm64 it says what it needs

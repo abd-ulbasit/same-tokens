@@ -1,0 +1,8 @@
+# A file that cannot be taken back is not named.
+file: scripts/vllm-table.sh
+old:
+| || left+=" $file"
+new:
+| || true
+run: scripts/vllm-table-test.sh broken
+says: FAIL    a file that cannot be taken back is named

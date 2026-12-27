@@ -1,0 +1,6 @@
+# Two quoted texts in one error are read as one refusal: the first can be an answer.
+file: cmd/rowcodes/main.go
+old: 		return fmt.Sprintf("(%d bytes, not shown)", len(piece)-2)
+new: 		said = piece[1 : len(piece)-1]
+run: go test ./cmd/rowcodes
+says: --- FAIL: TestAnAnswerIsNotTakenForARefusal

@@ -1,0 +1,6 @@
+# A refused rehearsal cannot say why.
+file: cmd/rowcodes/main.go
+old: for _, words := range problems(r) {
+new: for _, words := range problems(r)[:0] {
+run: go test ./cmd/rowcodes
+says: --- FAIL: TestARefusedRowGivesItsCodeAndWhy

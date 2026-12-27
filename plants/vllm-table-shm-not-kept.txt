@@ -1,0 +1,8 @@
+# Nobody sees how the RAM disk filled.
+file: scripts/vllm-table.sh
+old:
+|  shm_say "$records/shm.txt" after
+|
+new:
+run: scripts/vllm-table-test.sh tables
+says: FAIL    the space of the RAM disk before and after

@@ -1,0 +1,9 @@
+# The lock is given up while the servers still run.
+file: scripts/vllm-table.sh
+old:
+|  for left in $group $(jobs -p); do
+new:
+|  rm -f "${locked:?}"
+|  for left in $group $(jobs -p); do
+run: GUARD=20 scripts/vllm-table-test.sh signals
+says: FAIL    and the lock was held until each program was told to stop

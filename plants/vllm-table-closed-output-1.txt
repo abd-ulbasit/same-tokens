@@ -1,0 +1,6 @@
+# Closed output ends like a refusal.
+file: scripts/vllm-table.sh
+old: say() { echo "$@" || stop "writing to standard output failed"; }
+new: say() { echo "$@"; }
+run: scripts/vllm-table-test.sh broken
+says: FAIL    with standard output closed it ends with 2

@@ -1,0 +1,10 @@
+# The tool is killed before it can stop its servers.
+file: scripts/vllm-table.sh
+old:
+|      kill -TERM -- "-$left" 2>/dev/null || break
+|
+new:
+|      break
+|
+run: GUARD=20 scripts/vllm-table-test.sh signals
+says: FAIL    and was told with TERM

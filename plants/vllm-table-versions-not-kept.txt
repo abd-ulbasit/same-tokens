@@ -1,0 +1,8 @@
+# The versions of g++ and libnuma are not written down.
+file: scripts/vllm-table.sh
+old:
+|  g++ --version | head -n 1
+|
+new:
+run: scripts/vllm-table-test.sh tables
+says: FAIL    it is in results/vllm, with what

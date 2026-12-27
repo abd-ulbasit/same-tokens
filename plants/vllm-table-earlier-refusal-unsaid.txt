@@ -1,0 +1,8 @@
+# Nobody is told that this table was refused before.
+file: scripts/vllm-table.sh
+old:
+|    [[ ! -e $name ]] || say
+new:
+|    [[ -n x ]] || say
+run: scripts/vllm-table-test.sh refused
+says: FAIL    that one was refused before is said

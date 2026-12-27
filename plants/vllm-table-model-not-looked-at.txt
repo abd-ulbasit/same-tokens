@@ -1,0 +1,6 @@
+# Another model answers.
+file: scripts/vllm-table.sh
+old: [[ $got == "$want" ]] || stop
+new: true || stop
+run: scripts/vllm-table-test.sh install
+says: FAIL    a model with another sha256 stops it

@@ -1,0 +1,11 @@
+# A closed terminal is not heard, and the server goes on.
+file: scripts/vllm-table.sh
+old:
+|locked=$lock
+|trap 'exit 2' INT TERM HUP
+new:
+|locked=$lock
+|trap 'exit 2' INT TERM
+|trap '' HUP
+run: GUARD=20 scripts/vllm-table-test.sh signals
+says: FAIL    stopped with HUP

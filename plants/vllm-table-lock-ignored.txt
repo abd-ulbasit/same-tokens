@@ -1,0 +1,6 @@
+# Two calls at once share the folders.
+file: scripts/vllm-table.sh
+old: && set -C && : >"$lock"; }
+new: && : >>"$lock"; }
+run: scripts/vllm-table-test.sh lock
+says: FAIL    a lock that is a file is refused

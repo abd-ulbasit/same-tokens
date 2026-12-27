@@ -57,11 +57,12 @@ check-before: ## what lets main skip the long jobs says yes only for a tree that
 check-tables: ## scripts/llama-tables.sh removes old files first and keeps its exit codes (no model)
 	scripts/llama-tables-test.sh
 
-check-engine: ## engine.sh, together.sh and engine-tables.sh pass only what counts; no speed run is replaced (no download)
+check-engine: ## engine.sh, together.sh and the scripts of milestone 5's tables pass only what counts; no speed run is replaced (no download)
 	scripts/engine-test.sh
 	scripts/engine-speed-test.sh
 	scripts/together-test.sh
 	scripts/engine-tables-test.sh
+	scripts/vllm-table-test.sh
 
 check-python: ## format and lint the Python file
 	$(TOOL) ruff format --no-cache --check reference
@@ -119,6 +120,13 @@ engine-tables: ## our engine's two tables, safe and fast, in results/engine-mac 
 
 engine-price: ## the price of the safe path, sixteen rounds; leave the machine alone (needs make reference)
 	scripts/engine-tables.sh price
+
+# The second server: vLLM's two tables. The second is asked for also when the first is refused.
+.PHONY: second-server
+
+second-server: ## vLLM's two tables, on Linux, amd64, about two hours each; a table that is there is not made again
+	@first=0 second=0; scripts/vllm-table.sh float32 || first=$$?; [ $$first -le 1 ] || exit $$first; \
+	scripts/vllm-table.sh auto || second=$$?; exit $$((second > first ? second : first))
 
 # The real runs. Each removes the files it makes before it starts: see the script.
 .PHONY: check-tables models tables speed larger

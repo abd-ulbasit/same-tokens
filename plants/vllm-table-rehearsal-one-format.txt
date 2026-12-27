@@ -1,0 +1,6 @@
+# bfloat16 is not tried.
+file: scripts/vllm-table.sh
+old: for dtype in float32 auto; do
+new: for dtype in float32; do
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    of both formats

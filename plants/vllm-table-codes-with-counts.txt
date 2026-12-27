@@ -1,0 +1,6 @@
+# The line of a row carries how many answers changed.
+file: cmd/rowcodes/main.go
+old: "%s\t%s\n", name(row), code(row)
+new: "%s\t%s %d\n", name(row), code(row), row.Changed
+run: go test ./cmd/rowcodes
+says: --- FAIL: TestRowsThatCount

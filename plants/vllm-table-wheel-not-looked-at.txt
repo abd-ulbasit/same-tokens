@@ -1,0 +1,8 @@
+# A wheel with another content is installed.
+file: scripts/vllm-table.sh
+old:
+|  [[ $got == "$3" ]] || stop
+new:
+|  true || stop
+run: scripts/vllm-table-test.sh install
+says: FAIL    a vllm wheel with one changed byte stops it

@@ -1,0 +1,6 @@
+# vLLM fails after the install instead of before.
+file: scripts/vllm-table.sh
+old: [[ $libraries == *libnuma.so.1* ]] || stop
+new: true || stop
+run: scripts/vllm-table-test.sh start
+says: FAIL    without libnuma it does not start

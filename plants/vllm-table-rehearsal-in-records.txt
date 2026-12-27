@@ -1,0 +1,6 @@
+# The results file of the rehearsal is uploaded.
+file: scripts/vllm-table.sh
+old: "$secret/$dtype.json" "$secret/logs" "$secret/table.txt"
+new: "$records/$dtype.json" "$secret/logs" "$secret/table.txt"
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    a rehearsal ends with 0 when every row counts

@@ -1,0 +1,6 @@
+# A refused table ends like one that counts.
+file: scripts/vllm-table.sh
+old: exit "$refused"
+new: exit 0
+run: scripts/vllm-table-test.sh refused
+says: FAIL    a refused table ends with 1

@@ -1,0 +1,6 @@
+# A format that did not run is passed over.
+file: scripts/vllm-table.sh
+old: if ((status > 1)) || [[
+new: if ((status > 3)) || [[
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    a tool that ends with 3 stops the rehearsal

@@ -1,0 +1,8 @@
+# A wheel is fetched each time.
+file: scripts/vllm-table.sh
+old:
+|  if [[ ! -e $file ]]; then
+new:
+|  if true; then
+run: scripts/vllm-table-test.sh install
+says: FAIL    a wheel that is there is not fetched again

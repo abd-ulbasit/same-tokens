@@ -1,0 +1,6 @@
+# The table is shown before it is looked at.
+file: scripts/vllm-table.sh
+old: --num-gpu-blocks-override '{memory}' >"$5"
+new: --num-gpu-blocks-override '{memory}' | tee "$5"
+run: scripts/vllm-table-test.sh tables
+says: FAIL    no table is put on the screen

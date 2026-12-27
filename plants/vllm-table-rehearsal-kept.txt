@@ -1,0 +1,11 @@
+# The answers of the rehearsal stay on the disk.
+file: scripts/vllm-table.sh
+old:
+|    rm -rf "${secret:?}" || stop "removing $secret failed"
+|    secret=''
+|
+new:
+|    secret=''
+|
+run: scripts/vllm-table-test.sh rehearsal
+says: FAIL    and nothing that the tool wrote is left or shown

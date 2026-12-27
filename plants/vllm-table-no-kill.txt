@@ -1,0 +1,9 @@
+# A program that does not listen to TERM goes on.
+file: scripts/vllm-table.sh
+old:
+|    kill -KILL -- "-$left" 2>/dev/null || true
+|    wait
+new:
+|    wait
+run: GUARD=20 scripts/vllm-table-test.sh signals
+says: FAIL    without waiting for the program to end by itself

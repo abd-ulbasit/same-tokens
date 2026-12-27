@@ -1,0 +1,9 @@
+# A signal stops between the two files.
+file: scripts/vllm-table.sh
+old:
+|  trap 'halted=1' INT TERM HUP
+|  if ! cp
+new:
+|  if ! cp
+run: scripts/vllm-table-test.sh broken
+says: FAIL    after all of them are there
