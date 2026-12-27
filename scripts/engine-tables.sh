@@ -93,8 +93,8 @@ trap 'halted=1' INT TERM HUP
 # The process of $( ) itself ignores them: one in between would die of a signal to the whole group.
 if ! why=$({ trap '' INT TERM HUP && set -C && : >"$lock"; } 2>&1); then
   [[ -e $lock ]] || stop "making $lock failed: $why"
-  stop "$lock is there: a 'make engine-tables', 'make engine-price', 'make engine', 'make engine-speed', \
-'make together' or 'make kills' is running. If none is, remove it: rm -r $lock"
+  stop "$lock is there: one of 'make engine', 'make engine-speed', 'make engine-tables', \
+'make engine-price', 'make together', 'make kills' and 'make second-server' is running. If none is, remove it: rm -r $lock"
 fi
 locked=$lock
 [[ -z $halted ]] || stop "stopped by a signal."

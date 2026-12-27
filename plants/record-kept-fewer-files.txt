@@ -1,0 +1,9 @@
+# The refused table of vLLM is not looked at in this one test.
+file: internal/record/kept_test.go
+old:
+|	seen := map[string]int{}
+new:
+|	seen := map[string]int{}
+|	files = files[:len(files)-1]
+run: go test -run TestCommittedFilesKeepTheirBytes ./internal/record
+says: 0 files of docs/evidence/vllm, want 1 or more

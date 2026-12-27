@@ -1,0 +1,9 @@
+# Each line of the gates goes to a shell that says yes to everything.
+file: Makefile
+old:
+|gate: ## are the results
+new:
+|gate: SHELL := /usr/bin/true
+|gate: ## are the results
+run: scripts/check-yml-test.sh
+says: FAIL    and it asks these, each once

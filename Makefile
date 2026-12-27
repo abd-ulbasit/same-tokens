@@ -76,12 +76,14 @@ check-tokens: ## reference/tokens.json and the files in questions/ are well form
 
 # A folder that is not there fails: the evidence is all three, those from the
 # runner and of the larger model too. Every check runs, so one call shows all.
-gate: ## are the results of milestone 1 complete, and the ones it asks for
+gate: ## are the results complete, and the ones that milestones 1 and 5 ask for
 	@failed=0; \
 	go run ./cmd/gate milestone-1 results/mac || failed=1; \
 	go run ./cmd/gate evidence results/runner || failed=1; \
 	go run ./cmd/gate evidence results/larger || failed=1; \
 	go run ./cmd/gate tables results || failed=1; \
+	go run ./cmd/gate milestone-5 results || failed=1; \
+	go run ./cmd/gate vllm results/vllm || failed=1; \
 	exit $$failed
 
 specs: ## check the models in specs/ and their maps (needs Java and Node)
