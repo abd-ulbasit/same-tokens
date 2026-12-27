@@ -1,0 +1,6 @@
+# make check, and so GitHub, asks no gate.
+file: Makefile
+old: check-text check-tokens gate ##
+new: check-text check-tokens ## no gate here,
+run: scripts/check-yml-test.sh
+says: FAIL    make check-code asks the gates

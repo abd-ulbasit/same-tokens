@@ -1,0 +1,6 @@
+# The two folders of internal/record are passed over, and no other: with one more, three runs would not be read.
+file: internal/report/together_test.go
+old: 		return folder == "price" || folder == "vllm"
+new: 		return folder == "price" || folder == "vllm" || folder == "milestone-2-runs"
+run: go test -run TestKeptRunsAreWrittenBackByteForByte ./internal/report
+says: --- FAIL: TestKeptRunsAreWrittenBackByteForByte

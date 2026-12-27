@@ -1,0 +1,5 @@
+g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+	libnuma.so.1 (libc6,x86-64) => /lib/x86_64-linux-gnu/libnuma.so.1
+torch 2.14.0+cpu capability AVX512 avx512 True avx512_bf16 True amx True
+attention kernels for torch.float32 block 32, head 64: vec
+attention kernels for torch.bfloat16 block 32, head 64: amx

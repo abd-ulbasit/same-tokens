@@ -1,0 +1,6 @@
+# internal/report leaves the tables of vLLM to this package. Left out here too, nobody would read them.
+file: internal/record/kept_test.go
+old: []string{"price", "vllm"}
+new: []string{"price"}
+run: go test -run TestNoFileOfAnyKindIsLeftOut ./internal/record
+says: --- FAIL: TestNoFileOfAnyKindIsLeftOut

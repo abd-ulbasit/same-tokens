@@ -1,0 +1,6 @@
+# The second price is kept under another name than price.json: read as a table it would be refused, or nobody would read it.
+file: internal/record/kept_test.go
+old: 	case filepath.Base(path) == "price.json" || filepath.Base(filepath.Dir(path)) == "price":
+new: 	case filepath.Base(path) == "price.json":
+run: go test -run TestEachFileIsReadAsItsKind ./internal/record
+says: --- FAIL: TestEachFileIsReadAsItsKind

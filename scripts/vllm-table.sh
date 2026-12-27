@@ -110,7 +110,8 @@ halted=''
 trap 'halted=1' INT TERM HUP
 if ! why=$({ trap '' INT TERM HUP && set -C && : >"$lock"; } 2>&1); then
   [[ -e $lock ]] || stop "making $lock failed: $why"
-  stop "$lock is there: a 'make second-server' or one of the engine's targets is running. If none is, remove it: rm -r $lock"
+  stop "$lock is there: one of 'make engine', 'make engine-speed', 'make engine-tables', \
+'make engine-price', 'make together', 'make kills' and 'make second-server' is running. If none is, remove it: rm -r $lock"
 fi
 locked=$lock
 trap 'exit 2' INT TERM HUP

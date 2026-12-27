@@ -1,0 +1,11 @@
+# Another recipe for the same target takes the place of the one that is read. Make only warns.
+file: Makefile
+old:
+|specs: ## check the models
+new:
+|gate :
+|	@true
+|
+|specs: ## check the models
+run: scripts/check-yml-test.sh
+says: FAIL    and it asks these, each once

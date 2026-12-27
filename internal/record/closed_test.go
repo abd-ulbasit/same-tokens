@@ -2,9 +2,6 @@ package record
 
 import (
 	"bytes"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -231,42 +228,6 @@ func TestOurEnginesTableHasNoneOfThoseOfVLLM(t *testing.T) {
 		r.Speaks = "engine"
 		c.put(&r)
 		refusedTable(t, name+" of our engine", c.field, r)
-	}
-}
-
-// The new fields are left out when empty: the files in results/ were made before
-// them, and must keep every byte.
-func TestCommittedFilesKeepTheirBytes(t *testing.T) {
-	seen := 0
-	err := filepath.WalkDir("../../results", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || filepath.Ext(path) != ".json" {
-			return err
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		var again bytes.Buffer
-		if strings.HasSuffix(path, "-speed.json") {
-			var s Speed
-			if s, err = ReadSpeed(bytes.NewReader(data)); err == nil {
-				err = WriteSpeed(&again, s)
-			}
-		} else {
-			var r Record
-			if r, err = Read(bytes.NewReader(data)); err == nil {
-				err = Write(&again, r)
-			}
-		}
-		if err != nil || !bytes.Equal(again.Bytes(), data) {
-			t.Errorf("%s: written again it differs: %v", path, err)
-		}
-		seen++
-		return nil
-	})
-	// 13 were there when the fields came; fewer would mean the walk missed some.
-	if err != nil || seen < 13 {
-		t.Errorf("%d files read, %v; want the 13 of results/ or more", seen, err)
 	}
 }
 
