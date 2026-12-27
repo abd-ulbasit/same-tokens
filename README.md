@@ -12,13 +12,13 @@ What keeping every bit costs in speed is [measured too](#the-price-of-the-safe-p
 **In short.** The numbers are answers out of 48 that changed when others asked at the same time. A format says how the numbers
 of the model are stored: `f16` and `bfloat16` both take 16 bits, in different ways.
 
-- **llama.cpp** changed 20 to 27 with an 8-bit file of a small model, on [two types of processor](results/README.md). With a
-  16-bit file (`f16`) it changed none [in these tables](#what-the-tool-found), and 1 now and then in early runs with other
-  questions.
+- **llama.cpp** changed 20 to 27 with an 8-bit file of a small model, on an [Apple](results/mac/q8_0-normal.txt) and an
+  [Intel](results/runner/q8_0-normal.txt) processor. With a 16-bit file (`f16`) it changed none [in these
+  tables](#what-the-tool-found), and 1 now and then in [early runs](docs/evidence/README.md) with other questions.
 - **vLLM** changed 22 to 26 [in `bfloat16`](#what-was-found), the format it picks by itself for this model, and none in 32-bit.
 - **Our engine** calculates in 32-bit and changed none. For it we can compare the scores too: a score is the number that the
   model gives to each possible next token. On its [safe path](#several-at-once) every score stayed the same. On its fast path,
-  wrong on purpose, scores changed in all 48 answers. So the comparison can see it when something changes.
+  wrong on purpose, scores changed in [all 48 answers](#what-was-found). So the comparison can see it when something changes.
 
 **Only numbers in the same format may be set side by side:** those of our engine and of vLLM in 32-bit. llama.cpp has no table
 in 32-bit, so nothing here says that one server is better than another. "0 of 48" does not mean "never".
@@ -256,8 +256,8 @@ is refused, and with 2 when it could not run.
 
 | Server | Command | What must be there first | How long |
 |---|---|---|---|
-| Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 80 on a GitHub machine |
-| Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 33 on a GitHub machine, and up to 15 more until the machine is quiet |
+| Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 70 to 80 on a GitHub machine |
+| Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 24 to 33 on a GitHub machine, and up to 15 more until the machine is quiet |
 | llama.cpp | `make models`, then `make tables` and `make speed` | see below | about 25 and 6 minutes on an M1 Pro |
 | vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | a bit over two hours for `float32` on a GitHub machine, an hour and a half for `auto`. On an AMD EPYC 7763 `auto` takes up to five and a quarter hours, worked out and not run |
 
@@ -339,9 +339,10 @@ The table of our engine has two columns more, `scores changed` and `at`: in how 
 differs. **llama.cpp and vLLM give no such fingerprint, so for them only tokens are compared.** A score can have changed
 where no token did.
 
-To print a table again from its file: `.cache/bin/sametokens show FILE`. To check all the files:
-`make gate`. For one part alone: `go run ./cmd/gate milestone-5 results` for our engine, `go run ./cmd/gate vllm results/vllm`
-for vLLM.
+To print a table again from its file: `.cache/bin/sametokens show FILE`. The tables of llama.cpp with one token at a time end
+with a line about speed, which comes from another file: `show` leaves it out. What the fields of a file mean is said beside them in
+[internal/record](internal/record/record.go). To check all the files: `make gate`. For one part alone:
+`go run ./cmd/gate milestone-5 results` for our engine, `go run ./cmd/gate vllm results/vllm` for vLLM.
 
 ### What was found
 
@@ -361,7 +362,8 @@ Answers out of 48 that differ from alone. An Apple M1 Pro and an AMD EPYC 7763 g
 | The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | 0, 0 and 0 of 48 | 0 of 48 | **48 of 48** |
 
 The fast table cuts at 64 only, the safe one at 32, 64 and 96. The tables: M1 Pro [safe](results/engine-mac/safe.txt) and
-[fast](results/engine-mac/fast.txt), EPYC [safe](results/engine-runner/safe.txt) and [fast](results/engine-runner/fast.txt).
+[fast](results/engine-mac/fast.txt), EPYC [safe](results/engine-runner/safe.txt) and [fast](results/engine-runner/fast.txt),
+from [this run](https://github.com/abd-ulbasit/same-tokens/actions/runs/52011159795).
 The counts of steps that these tables rest on come from the engine itself
 ([what the judge takes on trust](docs/milestones/5-interfaces.md)).
 
@@ -380,8 +382,11 @@ Answers out of 48 with a token that differs from alone.
 | Cut off, the rest asked as a new request | 0, 0 and 0 of 48 | **7, 5 and 2 of 48** |
 | The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | **7, 5 and 2 of 48** |
 
-The tables: [`float32`](results/vllm/float32.txt) and [`auto`](results/vllm/auto.txt), both on an Intel Xeon Platinum 8573C and cut
-at 32, 64 and 96.
+The tables: [`float32`](results/vllm/float32.txt) from [this
+run](https://github.com/abd-ulbasit/same-tokens/actions/runs/52017959120), which GitHub shows as failed because its `auto` table
+was refused, and [`auto`](results/vllm/auto.txt) from [this
+one](https://github.com/abd-ulbasit/same-tokens/actions/runs/52052643716). Both on an Intel Xeon Platinum 8573C and cut at 32,
+64 and 96.
 
 - Asked together twice in `bfloat16`, the same 22 answers changed both times, to the same tokens.
 - **The kill is not to blame here either.** At each cut, the answers that changed after a kill are those that changed as a new
@@ -410,12 +415,12 @@ If one of our engine's two tables is refused, both stay, and we give the numbers
 Refused so far: none of our engine, **one of vLLM**. The first [`auto` table](docs/evidence/vllm/auto-refused-1.txt) was made on an AMD
 EPYC 7763. The server was not ready within 5 minutes, five times, so no question was asked. On that processor
 vLLM compiles one small program for about half an hour at its first start in `bfloat16`, and our tool stopped it each time before
-it was done.
-Now a start gets an hour ([how we know](docs/milestones/5-interfaces.md#its-run-v3)).
+it was done. Now a start gets an hour ([how we know](docs/milestones/5-interfaces.md#its-run-v3)).
 
-Every run is in the list of
-[our engine's runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/engine-tables.yml) and of
-[vLLM's runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/vllm-table.yml). No check can show that we hid none.
+Every official run on GitHub is in the list of [our engine's
+runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/engine-tables.yml) and of [vLLM's
+runs](https://github.com/abd-ulbasit/same-tokens/actions/workflows/vllm-table.yml). For the tables made on the Mac there are
+only the files. No check can show that we hid a run.
 
 ### The price of the safe path
 
@@ -427,18 +432,23 @@ number against another.
 
 | Where | What is compared | How much faster the other way is |
 |---|---|---|
-| Our engine, [AMD EPYC 7763](results/engine-runner/price.txt) | the fast path that is wrong on purpose, against the safe path, both with 8 at once | 1.37 times (1.36 to 1.39) |
+| Our engine, [AMD EPYC 7763](results/engine-runner/price.txt) ([run](https://github.com/abd-ulbasit/same-tokens/actions/runs/52011159795)) | the fast path that is wrong on purpose, against the safe path, both with 8 at once | 1.37 times (1.36 to 1.39) |
 | Our engine, [Apple M1 Pro](results/engine-mac/price.txt) | the same | 1.16 times (1.15 to 1.19) |
 | llama.cpp, M1 Pro, [8-bit](results/mac/q8_0-one.txt) | up to 512 tokens a step, against one token a step, which cannot combine | 3.79 times (3.61 to 4.28) |
 | llama.cpp, M1 Pro, [16-bit](results/mac/f16-one.txt) | the same | 2.78 times (2.74 to 3.17) |
 | llama.cpp, Intel Xeon 6973P-C, [8-bit](results/runner/q8_0-one.txt) | the same | 4.15 times (3.85 to 4.28) |
 | llama.cpp, Intel Xeon Platinum 8573C, [16-bit](results/runner/f16-one.txt) | the same | 3.47 times (3.38 to 3.59) |
 
-For our engine: each machine was measured once for this table, and the first measurement that counts is the result. The load
-before the first round was 1.92 on the M1 Pro and 1.36 on the EPYC. A second run on GitHub, only to compare, got another
-processor, an AMD EPYC 9V74: [1.35 times (1.34 to 1.36)](docs/evidence/price/runner-2.txt). This is the price of one fixed order
-of the sums inside this engine, in plain Go. The fast path is wrong on purpose and not tuned. It does not say what the promise
-costs in a tuned engine. Reading the questions is in the time, and only written tokens are counted.
+**The price depends on the processor.** Each machine in the table was measured once for it, and the first measurement that
+counts is the result. Two more on GitHub, only to compare, got other processors: [1.35 times (1.34 to
+1.36)](docs/evidence/price/runner-2.txt) on an AMD EPYC 9V74, and [1.10 times (1.10 to
+1.11)](docs/evidence/price/fresh-clone.txt) on an Intel Xeon 6975P-C, by the fresh clone. Why they lie so far apart we did not
+look into. `make engine-price` begins only when the load is under 2: it was 1.92 on the M1 Pro and 1.36 on the EPYC 7763. Later
+it is higher, with the engine's own four threads in it.
+
+This is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on purpose and not
+tuned. It does not say what the promise costs in a tuned engine. Reading the questions is in the time, and only written tokens
+are counted.
 
 What others measured on GPUs, each in its own way:
 
