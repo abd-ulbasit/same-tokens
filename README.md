@@ -4,7 +4,7 @@ Ask a language model the same question twice with randomness turned off. On a sh
 answer? This project asks when a model server's answer changes although the question did not, and builds a small engine
 made so that it does not. The plan is in [docs/PRD.md](docs/PRD.md).
 
-**Status: all 5 milestones are done.** TODO(close) The [tool](#sametokens-for-three-servers) measures llama.cpp, our engine and
+**Status: milestones 1 to 4 are done. The results of milestone 5 are in, and its check on a fresh clone is left.** The [tool](#sametokens-for-three-servers) measures llama.cpp, our engine and
 vLLM. The [engine](#the-engine) answers several questions at once, also over HTTP, and when it is killed,
 [another one finishes the answer](#a-killed-answer-is-carried-on). What keeping every bit costs in speed is
 [measured too](#the-price-of-the-safe-path).
@@ -12,7 +12,7 @@ vLLM. The [engine](#the-engine) answers several questions at once, also over HTT
 **In short:** with an 8-bit file of a small model, llama.cpp changed 20 to 27 of 48 answers when others asked at the same time,
 on [two types of processor](results/README.md). With a 16-bit file it changed none [in these tables](#what-the-tool-found), and
 1 of 48 now and then in early runs with other questions. In 32-bit [our engine and vLLM](#what-was-found) changed none.
-TODO(auto) one sentence for vLLM in `bfloat16`.
+In `bfloat16`, the format that vLLM picks by itself for this model, vLLM changed 22 to 26 of 48 when others asked at the same time.
 **Only numbers in the same format may be set side by side:** those of our engine and of vLLM in 32-bit. llama.cpp has no table in
 32-bit, so nothing here says that one server is better than another. What our engine adds is that its safe path kept every score
 the same too, and that the comparison can see it when that is not so: its fast path, wrong on purpose, changed scores in all 48
@@ -183,7 +183,7 @@ with the other engine's mark, and the router says where it left the first one.
 "No difference" means: in these situations, for this model, on this type of processor. That two types of processor always give
 the same bits is not promised. Nor is an answer whose router dies: it is one program, and it keeps nothing on disk. Nor an
 answer whose engine hangs: the router waits. No signal but 9 was measured, and the kills say nothing about speed. Nothing
-is shown about thousands of positions, other models, or what the promise costs in a tuned engine. TODO(close)
+is shown about thousands of positions, other models, or what the promise costs in a tuned engine.
 More ways to pass while being wrong are listed for
 [one question at a time](docs/milestones/2.md#how-this-could-pass-while-being-wrong),
 [many at once](docs/milestones/3.md#how-this-could-pass-while-being-wrong),
@@ -250,7 +250,7 @@ is refused, and with 2 when it could not run.
 | Our engine, both paths | `make engine-tables` | `make reference`, 4 processors | 35 minutes on an M1 Pro, 80 on a GitHub machine |
 | Our engine, the price | `make engine-price` | the same, and a quiet machine | 12 minutes on an M1 Pro, 33 on a GitHub machine, and up to 15 more until the machine is quiet |
 | llama.cpp | `make models`, then `make tables` and `make speed` | see below | about 25 and 6 minutes on an M1 Pro |
-| vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | a bit over two hours for `float32` on a GitHub machine, TODO(auto) for `auto` |
+| vLLM | `make second-server` | Linux on amd64 with `/dev/shm`, `uv`, `curl`, `go`, `g++` and `libnuma1` | a bit over two hours for `float32` on a GitHub machine, an hour and a half for `auto`. On an AMD EPYC 7763 `auto` takes over five hours, worked out and not run |
 
 Who is calculated together with whom depends on timing. So for llama.cpp and vLLM your counts can differ from ours. On the safe path of our engine they should not: every count is 0.
 
@@ -364,13 +364,19 @@ Answers out of 48 with a token that differs from alone.
 
 | Situation | `float32` | `auto` (`bfloat16`) |
 |---|---|---|
-| Asked again, nobody else asking | 0 of 48 | TODO(auto) |
-| Asked together with seven others | 0 and 0 of 48 | TODO(auto) |
-| Together, with too little memory for all | 0 of 48 | TODO(auto) |
-| Cut off, the rest asked as a new request | 0, 0 and 0 of 48 | TODO(auto) |
-| The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | TODO(auto) |
+| Asked again, nobody else asking | 0 of 48 | 0 of 48 |
+| Asked together with seven others | 0 and 0 of 48 | **22 and 22 of 48** |
+| Together, with too little memory for all | 0 of 48 | **26 of 48** |
+| Cut off, the rest asked as a new request | 0, 0 and 0 of 48 | **7, 5 and 2 of 48** |
+| The server killed, the rest asked of a new server | 0, 0 and 0 of 48 | **7, 5 and 2 of 48** |
 
-The tables: [`float32`](results/vllm/float32.txt), on an Intel Xeon Platinum 8573C, and TODO(auto). Both cut at 32, 64 and 96.
+The tables: [`float32`](results/vllm/float32.txt) and [`auto`](results/vllm/auto.txt), both on an Intel Xeon Platinum 8573C and cut
+at 32, 64 and 96.
+
+- Asked together twice in `bfloat16`, the same 22 answers changed both times, to the same tokens.
+- **The kill is not to blame here either.** At each cut, the answers that changed after a kill are those that changed as a new
+  request without one, token for token.
+
 Our engine also calculates in 32-bit, so the tokens of its safe path and those of the `float32` table may be set side by side:
 on both sides none changed. The processors differ, and so do three of the 48 questions. vLLM's scores are not compared at all.
 
@@ -382,7 +388,8 @@ on both sides none changed. The processors differ, and so do three of the 48 que
 - How many tokens a push-out lost comes from vLLM's log alone, because vLLM does not count them. No counter checks that
   number. A log that is wrong in it could make the row "too little memory" count although no request had begun its answer. It
   cannot change how many answers differ ([decision 6](docs/PRD.md#decisions)).
-- The two tables can come from two kinds of processor, so a difference between them is not the format's alone.
+- The two tables name the same processor, but the machine of `auto` offered instructions for `bfloat16` and AMX, and that of
+  `float32` did [not](docs/evidence/vllm/float32-asked.txt). So the format is not the only difference between them.
 - llama.cpp has no table in 32-bit here, so these do not compare the two servers in the same format.
 
 </details>
