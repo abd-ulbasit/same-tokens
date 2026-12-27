@@ -1,0 +1,6 @@
+# Without this no server in /usr/bin could be measured on Ubuntu 24.04 or Debian 13.
+file: internal/server/files.go
+old: 		if real == path || entry.Name() == loader {
+new: 		if real == path {
+run: go test -run TestFiles ./internal/server
+says: --- FAIL: TestFilesTakesTheLoaderFromItsOwnFolder

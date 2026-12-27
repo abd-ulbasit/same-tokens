@@ -22,6 +22,10 @@ import (
 // version. llama.cpp's backends, which it loads while running, are among them.
 var library = regexp.MustCompile(`\.dylib$|\.so(\.[0-9]+)*$`)
 
+// loader is the name under which Debian and Ubuntu link the loader of the system
+// into /usr/bin. It is no part of a server that is installed there.
+const loader = "ld.so"
+
 // Files lists the files that make up the server of command: the program, found
 // through PATH when needed, every file that an argument names, and every library
 // beside the program. A link is never hashed, only the file it leads to. A
@@ -84,7 +88,8 @@ func paths(command []string) (map[string]string, error) {
 
 // addLibraries skips links between libraries of the folder, because what they
 // lead to is listed anyway. A link that leads elsewhere would leave a library
-// out of the list without a word, so it is an error.
+// out of the list without a word, so it is an error. The loader alone may live
+// elsewhere: it is listed, and what lies beside it belongs to the system.
 func addLibraries(found map[string]string, folder string) error {
 	entries, err := os.ReadDir(folder)
 	if err != nil {
@@ -99,8 +104,8 @@ func addLibraries(found map[string]string, folder string) error {
 		if err != nil {
 			return fmt.Errorf("library %s: %w", path, err)
 		}
-		if real == path {
-			found[path] = entry.Name()
+		if real == path || entry.Name() == loader {
+			found[real] = entry.Name()
 		} else if filepath.Dir(real) != folder || !library.MatchString(real) {
 			return fmt.Errorf("library %s is a link to %s, which is not a library beside the program", path, real)
 		}

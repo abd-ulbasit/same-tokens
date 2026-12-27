@@ -93,6 +93,19 @@ func TestFilesFindsTheProgramAsTheShellDoes(t *testing.T) {
 	wantFiles(t, []string{"server", "{port}"}, listed("libx.so", "library"), listed("server", "program"))
 }
 
+// Debian and Ubuntu link the loader of the system into /usr/bin. A server that is
+// installed there is no worse for it, and the list says which loader it was.
+func TestFilesTakesTheLoaderFromItsOwnFolder(t *testing.T) {
+	dir := tree(t, map[string]string{
+		"usr/bin/server":          "program",
+		"usr/bin/ld.so":           "->../lib/ld-linux.so.2",
+		"usr/lib/ld-linux.so.2":   "loader",
+		"usr/lib/libnobodys.so.1": "not beside the program",
+	})
+	wantFiles(t, []string{filepath.Join(dir, "usr/bin/server"), "{port}"},
+		listed("ld.so", "loader"), listed("server", "program"))
+}
+
 func TestFilesAndNamesThatOccurTwice(t *testing.T) {
 	dir := tree(t, map[string]string{
 		"bin/server": "program", "bin/libx.so": "library",
