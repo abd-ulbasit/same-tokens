@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -136,7 +137,12 @@ func TestWriteRefusesBroken(t *testing.T) {
 // The runs kept in the repository were written before the new fields.
 func TestKeptRunsAreWrittenBackByteForByte(t *testing.T) {
 	files, err := filepath.Glob("../../docs/evidence/*/*.json")
-	if err != nil || len(files) < 6 {
+	// The prices and the tables of vLLM there are files of internal/record, and its test reads them.
+	files = slices.DeleteFunc(files, func(name string) bool {
+		folder := filepath.Base(filepath.Dir(name))
+		return folder == "price" || folder == "vllm"
+	})
+	if err != nil || len(files) < 9 {
 		t.Fatalf("found %d kept runs: %v", len(files), err)
 	}
 	for _, name := range files {
