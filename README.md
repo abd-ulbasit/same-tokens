@@ -14,7 +14,7 @@ of the model are stored: `f16` and `bfloat16` both take 16 bits, in different wa
 
 - **llama.cpp** changed 20 to 27 with an 8-bit file of a small model, on an [Apple](results/mac/q8_0-normal.txt) and an
   [Intel](results/runner/q8_0-normal.txt) processor. With a 16-bit file (`f16`) it changed none [in these
-  tables](#what-the-tool-found), and 1 now and then in [early runs](docs/evidence/README.md) with other questions.
+  tables](#what-the-tool-found), and 1 now and then in [early runs](docs/evidence/llama-cpp-cause.txt) with other questions.
 - **vLLM** changed 22 to 26 [in `bfloat16`](#what-was-found), the format it picks by itself for this model, and none in 32-bit.
 - **Our engine** calculates in 32-bit and changed none. For it we can compare the scores too: a score is the number that the
   model gives to each possible next token. On its [safe path](#several-at-once) every score stayed the same. On its fast path,
@@ -339,10 +339,12 @@ The table of our engine has two columns more, `scores changed` and `at`: in how 
 differs. **llama.cpp and vLLM give no such fingerprint, so for them only tokens are compared.** A score can have changed
 where no token did.
 
-To print a table again from its file: `.cache/bin/sametokens show FILE`. The tables of llama.cpp with one token at a time end
-with a line about speed, which comes from another file: `show` leaves it out. What the fields of a file mean is said beside them in
-[internal/record](internal/record/record.go). To check all the files: `make gate`. For one part alone:
-`go run ./cmd/gate milestone-5 results` for our engine, `go run ./cmd/gate vllm results/vllm` for vLLM.
+To print a table again from its file: `.cache/bin/sametokens show FILE`. The tables of llama.cpp with one token at a time have
+two lines about speed, which come from another file: `show` leaves them out. What most fields of a file mean is said beside them
+in [internal/record](internal/record/record.go), and where the counters come from in the designs, for
+[llama.cpp](docs/milestones/1-interfaces.md) and for [the other two](docs/milestones/5-interfaces.md). To check all the files:
+`make gate`. For one part alone: `go run ./cmd/gate milestone-5 results` for our engine, `go run ./cmd/gate vllm results/vllm`
+for vLLM.
 
 ### What was found
 
@@ -442,9 +444,11 @@ number against another.
 **The price depends on the processor.** Each machine in the table was measured once for it, and the first measurement that
 counts is the result. Two more on GitHub, only to compare, got other processors: [1.35 times (1.34 to
 1.36)](docs/evidence/price/runner-2.txt) on an AMD EPYC 9V74, and [1.10 times (1.10 to
-1.11)](docs/evidence/price/fresh-clone.txt) on an Intel Xeon 6975P-C, by the fresh clone. Why they lie so far apart we did not
-look into. `make engine-price` begins only when the load is under 2: it was 1.92 on the M1 Pro and 1.36 on the EPYC 7763. Later
-it is higher, with the engine's own four threads in it.
+1.11)](docs/evidence/price/fresh-clone.txt) on an Intel Xeon 6975P-C. The last one was measured by the fresh clone, with the
+same code but built with Go 1.26.11 instead of 1.26.12. We did not look into why the numbers lie so far apart.
+
+`make engine-price` begins only when the load is under 2: it was 1.92 on the M1 Pro and 1.36 on the EPYC 7763. Later it is
+higher, with the engine's own four threads in it.
 
 This is the price of one fixed order of the sums inside this engine, in plain Go. The fast path is wrong on purpose and not
 tuned. It does not say what the promise costs in a tuned engine. Reading the questions is in the time, and only written tokens
