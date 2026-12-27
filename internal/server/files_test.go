@@ -104,6 +104,10 @@ func TestFilesTakesTheLoaderFromItsOwnFolder(t *testing.T) {
 	})
 	wantFiles(t, []string{filepath.Join(dir, "usr/bin/server"), "{port}"},
 		listed("ld.so", "loader"), listed("server", "program"))
+
+	// In the folder of the server it is a library like any other.
+	dir = tree(t, map[string]string{"server": "program", "ld.so": "->ld-2.so", "ld-2.so": "loader"})
+	wantFiles(t, []string{filepath.Join(dir, "server")}, listed("ld-2.so", "loader"), listed("server", "program"))
 }
 
 func TestFilesAndNamesThatOccurTwice(t *testing.T) {
@@ -126,6 +130,8 @@ func TestFilesRefusesWhatItCannotSay(t *testing.T) {
 		"other/libx.so":  "another library",
 		"leads/server":   "program",
 		"leads/liby.so":  "->../other/libx.so",
+		"near/server":    "program",
+		"near/ldx.so":    "->../other/libx.so",
 		"broken/server":  "program",
 		"broken/libz.so": "->nothing",
 		"locked/model":   "model",
@@ -142,6 +148,7 @@ func TestFilesRefusesWhatItCannotSay(t *testing.T) {
 		"no program":                 {[]string{at("nothing")}, "nothing"},
 		"two files, one name":        {[]string{at("bin/server"), at("other/libx.so")}, "libx.so"},
 		"library from elsewhere":     {[]string{at("leads/server")}, "liby.so"},
+		"nearly the loader's name":   {[]string{at("near/server")}, "ldx.so"},
 		"library that leads nowhere": {[]string{at("broken/server")}, "libz.so"},
 		"a file nobody may read":     {[]string{at("bin/server"), at("locked/model")}, "model"},
 	}

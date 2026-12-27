@@ -33,7 +33,9 @@ const loader = "ld.so"
 // sorted. It is an error when one name would stand for two different files.
 //
 // The program is the one the command names. For a wrapper script the list holds
-// the script and what lies beside it, not the real program or its libraries.
+// the script and what lies beside it, not the real program or its libraries. A
+// server that is installed for the whole system often has its libraries in
+// another folder: they are not in the list, and nothing says so.
 func Files(command []string) ([]record.File, error) {
 	paths, err := paths(command)
 	if err != nil {
@@ -88,8 +90,8 @@ func paths(command []string) (map[string]string, error) {
 
 // addLibraries skips links between libraries of the folder, because what they
 // lead to is listed anyway. A link that leads elsewhere would leave a library
-// out of the list without a word, so it is an error. The loader alone may live
-// elsewhere: it is listed, and what lies beside it belongs to the system.
+// out of the list without a word, so it is an error. The loader of the system
+// alone may live elsewhere. It is listed too.
 func addLibraries(found map[string]string, folder string) error {
 	entries, err := os.ReadDir(folder)
 	if err != nil {
@@ -104,9 +106,14 @@ func addLibraries(found map[string]string, folder string) error {
 		if err != nil {
 			return fmt.Errorf("library %s: %w", path, err)
 		}
-		if real == path || entry.Name() == loader {
-			found[real] = entry.Name()
-		} else if filepath.Dir(real) != folder || !library.MatchString(real) {
+		switch {
+		case real == path:
+			found[path] = entry.Name()
+		case filepath.Dir(real) == folder && library.MatchString(real):
+			// The loop comes to it by itself.
+		case entry.Name() == loader:
+			found[real] = loader
+		default:
 			return fmt.Errorf("library %s is a link to %s, which is not a library beside the program", path, real)
 		}
 	}

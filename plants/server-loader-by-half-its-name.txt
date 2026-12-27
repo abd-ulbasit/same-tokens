@@ -1,6 +1,6 @@
 # The loader is the one exception. Another library that lives elsewhere can bring neighbours that nobody lists.
 file: internal/server/files.go
-old: 		if real == path || entry.Name() == loader {
-new: 		if real == path || library.MatchString(real) {
+old: 		case entry.Name() == loader:
+new: 		case strings.HasPrefix(entry.Name(), "ld"):
 run: go test -run TestFiles ./internal/server
-says: --- FAIL: TestFilesRefusesWhatItCannotSay
+says: nearly the loader's name: Files = 
