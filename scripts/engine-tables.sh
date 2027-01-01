@@ -66,6 +66,7 @@ child() {
 # shellcheck disable=SC2329 # the trap calls it
 leave() {
   local status=$? left i
+  [[ $status != 0 || ${ended-} ]] || status=2 # stopped half way
   trap '' INT TERM HUP PIPE # a second Ctrl-C must not end this before the engines and the lock are gone
   # jobs -p: a signal can come when a program is running and its number is not kept yet.
   for left in $group $(jobs -p); do
@@ -239,4 +240,5 @@ else
   fi
 fi
 say "== done, $(date +%H:%M:%S)"
+ended=1
 exit "$refused"

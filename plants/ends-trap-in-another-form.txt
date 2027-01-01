@@ -1,0 +1,6 @@
+# A trap for more than EXIT, which a look for lines that end with EXIT passes over.
+file: scripts/check-go.sh
+old: [[ ${ended-} ]] || exit 1' EXIT
+new: true' EXIT INT
+run: scripts/check-ends.sh
+says: FAIL    scripts/check-go.sh may end with 0 half way, with this trap:

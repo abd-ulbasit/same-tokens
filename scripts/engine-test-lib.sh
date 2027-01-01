@@ -7,10 +7,10 @@
 only=${1:-} parts=0
 part() { [[ -z $only || $only == "$1" ]] && parts=$((parts + 1)); }
 # A name that no part has must not pass.
-finish() { ((parts)) || { echo "FAIL    there is no part '$only'"; failed=1; }; exit "$failed"; }
+finish() { ((parts)) || { echo "FAIL    there is no part '$only'"; failed=1; }; ended=1; exit "$failed"; }
 here=$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 tmp=$(mktemp -d)
-trap 'rm -rf "${tmp:?}"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "${tmp:?}"; [[ ${ended-} ]] || exit 1' EXIT
 failed=0
 
 mkdir -p "$tmp/bin"

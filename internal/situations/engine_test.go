@@ -48,6 +48,8 @@ func serveQuickEngine(args []string) error {
 	holdAfter := flags.Int("hold-after", -1, "starts before the first engine that is killed")
 	holdLength := flags.Int("hold-length", 0, "the length of an answer that will be killed")
 	slow := flags.Duration("slow-first", 0, "how long the first request of the first start waits")
+	var meeting fake.Meeting
+	flags.Var(&meeting, "meet", "which questions wait for each other")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -59,6 +61,7 @@ func serveQuickEngine(args []string) error {
 	if err != nil {
 		return err
 	}
+	engine = meeting.Hold(start, engine)
 	holds := *holdAfter >= 0 && start > *holdAfter
 	fmt.Fprintf(os.Stderr, "arguments %q\n", args)
 	var once sync.Once
@@ -169,7 +172,9 @@ func TestTheHonestEngineGivesARecordThatTheJudgeCounts(t *testing.T) {
 	t.Parallel()
 	// 7 engines before the kills: alone, again, together twice, little memory and
 	// the two cuts. Answers have 32 tokens.
-	p, pids := quickPlan(t, "-hold-after", "7", "-hold-length", "32")
+	// Three questions meet on the third to the fifth: together and little memory.
+	p, pids := quickPlan(t, "-hold-after", "7", "-hold-length", "32",
+		"-meet", fake.Meeting{First: 3, Last: 5, Size: 3}.String())
 	got := engineRun(t, p, pids)
 	rows := judge.Table(got)
 	// Again, together twice, little memory, and two cuts each finished and killed.

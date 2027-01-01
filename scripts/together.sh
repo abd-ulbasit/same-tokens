@@ -43,7 +43,7 @@ if ! why=$( (set -C && : >"$lock") 2>&1); then
   stop "$lock is there: one of 'make engine', 'make engine-speed', 'make engine-tables', \
 'make engine-price', 'make together', 'make kills' and 'make second-server' is running. If none is, remove it: rm -r $lock"
 fi
-trap 'rm "$lock"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm "$lock"; [[ ${ended-} ]] || exit 1' EXIT
 # The trap waits for the program in front to end, so the lock is not given up while an engine still runs.
 trap 'exit 2' INT TERM HUP
 
@@ -131,4 +131,5 @@ fi
 # The worse of the two.
 result=$((safe > fast ? safe : fast))
 ((result)) || say "together: passed: the safe path changes no bit, and the fast path is caught"
+ended=1
 exit "$result"

@@ -48,8 +48,9 @@ check-kills: check-yml ## kills of processes with the tiny model: the right vers
 	scripts/kills-test.sh
 	scripts/kills.sh processes
 
-check-shell: ## shellcheck every shell script
+check-shell: ## shellcheck every shell script, and none may end with 0 when it stops half way
 	$(TOOL) shellcheck $$(git ls-files --cached --others --exclude-standard "*.sh")
+	scripts/check-ends.sh
 
 check-before: ## what lets main skip the long jobs says yes only for a tree that passed them (no network)
 	scripts/already-checked-test.sh

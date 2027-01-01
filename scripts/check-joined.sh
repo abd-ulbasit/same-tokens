@@ -30,7 +30,7 @@ unset GOFLAGS GOCOMPILEDEBUG
 
 module=$(go list -m) || die "reading the module name in $PWD"
 listing=$(mktemp "${TMPDIR:-/tmp}/check-joined.XXXXXX")
-trap 'rm -f "$listing"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -f "$listing"; [[ ${ended-} ]] || exit 1' EXIT
 
 looked=()
 for p in $packages; do
@@ -107,3 +107,4 @@ done
 
 [ "$failed" -eq 0 ] || exit 1
 echo "ok      no joined multiplication in ${looked[*]} (arm64, amd64 v3)"
+ended=1

@@ -6,7 +6,7 @@ set -euo pipefail
 scripts=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$scripts")
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "$tmp"; [[ ${ended-} ]] || exit 1' EXIT
 failed=0
 
 # module NAME: a good module in $tmp/NAME, which the case then spoils. Sets $m.
@@ -197,4 +197,5 @@ with_jobs "internal/judge 2/2" "internal/gate 1/1" "internal/judge 1/2"
 mutants fail "a.go Over: >= becomes > in: return n >= 5" internal/judge
 
 [ "$failed" -eq 0 ] && echo "ok      the Go checks fail when they should"
+ended=1
 exit "$failed"

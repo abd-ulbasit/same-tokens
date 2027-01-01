@@ -51,6 +51,11 @@ is "go is told to read no settings file and to use no C" \
 fi
 
 if part start; then
+# An unset variable ends a script with 0 in the bash of macOS. "exit 0" stands for it: every bash knows that.
+tiny
+sed 's/^trap leave EXIT$/&; exit 0/' "$here/scripts/engine-tables.sh" >"$repo/scripts/engine-tables.sh"
+run
+is "a script that stops half way is no pass" test "$status" = 2
 for args in "" "both" "tables a b"; do
   # shellcheck disable=SC2086
   tiny && status=0 && { "$repo/scripts/engine-tables.sh" $args >"$tmp/out" 2>&1 || status=$?; }

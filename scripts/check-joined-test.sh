@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 check=$PWD/scripts/check-joined.sh
 own=$(mktemp -d "${TMPDIR:-/tmp}/check-joined-test.XXXXXX")
-trap 'rm -rf "$own"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "$own"; [[ ${ended-} ]] || exit 1' EXIT
 failed=0
 
 # package NAME CODE: writes internal/NAME of the sample module.
@@ -201,4 +201,5 @@ REAL_GO=$(command -v go) PATH="$own/bin:$PATH" expect "names of vector instructi
   'V4FMSUBPS in internal/sums' 'V4FNMADDSS in internal/sums' 'V4FNMSUBSS in internal/sums'
 
 [ "$failed" -eq 0 ] && echo "ok      check-joined.sh fails when it must"
+ended=1
 exit "$failed"

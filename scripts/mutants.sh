@@ -64,7 +64,7 @@ fi
 # each run. One folder for that and for all temporary files, removed at the end,
 # keeps the disk free.
 own=$(mktemp -d)
-trap 'rm -rf "$own"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "$own"; [[ ${ended-} ]] || exit 1' EXIT
 export GOCACHE="$own/cache" TMPDIR="$own"
 
 # A listed folder that is gone makes this fail.
@@ -72,4 +72,5 @@ failed=0
 for package in $packages; do
   go run ./internal/tools/mutate ${part:+-part "$part"} "$package" || failed=1
 done
+ended=1
 exit "$failed"

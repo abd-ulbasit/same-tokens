@@ -7,7 +7,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "$tmp"; [[ ${ended-} ]] || exit 1' EXIT
 case $(uname -s) in Darwin) machine=mac ;; *) machine=runner ;; esac
 repo=$tmp/repo out=$tmp/repo/results/$machine failed=0
 server=.cache/llama/bin/llama-b13647/llama-server
@@ -274,4 +274,5 @@ is "and touches nothing under results" says old "$out/q8_0-one.txt"
 is "and says the gate refuses it" says "The gate refuses" "$tmp/out"
 fresh && TRY=yes run tables
 is "a mistyped TRY starts nothing" test "$status $(grep -c . "$CALLS")" = "2 0"
+ended=1
 exit "$failed"

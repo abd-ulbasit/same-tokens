@@ -45,6 +45,8 @@ func serveEngine(args []string) error {
 	port := flags.Int("port", 0, "")
 	holdAfter := flags.Int("hold-after", -1, "starts before the first engine that is killed")
 	holdLength := flags.Int("hold-length", 0, "the length of an answer that will be killed")
+	var meeting fake.Meeting
+	flags.Var(&meeting, "meet", "which questions wait for each other")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -56,6 +58,7 @@ func serveEngine(args []string) error {
 	if err != nil {
 		return err
 	}
+	engine = meeting.Hold(int(starts), engine)
 	holds := *holdAfter >= 0 && starts > int64(*holdAfter)
 	held := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)

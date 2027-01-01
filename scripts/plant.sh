@@ -96,7 +96,7 @@ fi
 own=$(mktemp -d "${TMPDIR:-/tmp}/plant.XXXXXX")
 # A second Ctrl-C must not end this before the folder is gone. jobs -p: a signal can come
 # when a worker is running and its number is not in the list yet.
-trap 'trap "" INT TERM HUP; started+=($(jobs -p)); stop; rm -rf "$own"' EXIT
+trap '[[ $? == 0 ]] || ended=1; trap "" INT TERM HUP; started+=($(jobs -p)); stop; rm -rf "$own"; [[ ${ended-} ]] || exit 1' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
@@ -304,3 +304,4 @@ if [ "$failed" -ne 0 ]; then
   echo "plant: $failed of ${#plants[@]} plants were not caught" >&2
   exit 1
 fi
+ended=1

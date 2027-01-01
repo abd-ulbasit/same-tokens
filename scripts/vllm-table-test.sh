@@ -281,6 +281,11 @@ is "a rehearsal does not mind" test "$status" = 0
 fi
 
 if part start; then
+# An unset variable ends a script with 0 in the bash of macOS. "exit 0" stands for it: every bash knows that.
+tiny
+sed 's/^trap leave EXIT$/&; exit 0/' "$tmp/vllm-table.sh" >"$repo/scripts/vllm-table.sh"
+run
+is "a script that stops half way is no pass" test "$status" = 2
 for args in "" "both" "float32 auto"; do
   # shellcheck disable=SC2086
   tiny && status=0 && { "$repo/scripts/vllm-table.sh" $args >"$tmp/out" 2>&1 || status=$?; }

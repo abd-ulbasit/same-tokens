@@ -28,12 +28,12 @@ java=$(java -version 2>&1 | sed -n 's/.* version "\([0-9]*\).*/\1/p') || java=
 [ "${java:-0}" -ge 21 ] || { echo "Java 21 or newer is needed. On a Mac: export PATH=/opt/homebrew/opt/openjdk/bin:\$PATH" >&2; exit 2; }
 [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --silent
 out=$(mktemp -d)
-trap 'rm -rf "$out" _apalache-out blocks.map.new rescue.map.new' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "$out" _apalache-out blocks.map.new rescue.map.new; [[ ${ended-} ]] || exit 1' EXIT
 port=$((20000 + $$ % 20000)) # the checker talks to a helper on this port; two runs must not share one
 echo '{"maxHeap": "-Xmx1G"}' >"$out/tlc.json" # quint's own default is 8 GB, too much for a small machine
 
 # quint runs the checker it downloads without checking it, so fetch and check it here first.
-APALACHE=0.62.4 # the version quint 0.35.0 asks for; change both together
+APALACHE=0.62.4 # the version quint 0.35.1 asks for; change both together
 SHA256=8ac8488422c30d552735bae11b92a2d014d8e02e8608702acc08f9a2d8a9abb2
 dist=${QUINT_HOME:-$HOME/.quint}/apalache-dist-$APALACHE
 if [ ! -d "$dist/apalache" ]; then
@@ -107,6 +107,7 @@ if [ "${1:-}" = --write-map ]; then
     mv "$MAP.new" "$MAP"
     echo "wrote specs/$MAP"
   done
+  ended=1
   exit 0
 fi
 
@@ -119,8 +120,9 @@ if [ $# -gt 0 ]; then
     case $1 in counts_again | forgets_last | trusts_engine | hears_old | takes_half) use rescue ;; esac
   fi
   got=$(verify "$1" "$PROMISE") || exit 2 # a misspelled name is an error, not a pass
-  [ "$got" = broken ] || { echo "$1: the promise holds, so there is no story"; exit 0; }
+  [ "$got" = broken ] || { echo "$1: the promise holds, so there is no story"; ended=1; exit 0; }
   story "$1"
+  ended=1
   exit 0
 fi
 
@@ -135,4 +137,5 @@ for m in "${MODELS[@]}"; do
   for b in "${BREAKS[@]}"; do expect broken "$b" "$PROMISE" "planted break is caught" || failed=1; done
   check_map || failed=1
 done
+ended=1
 exit $failed

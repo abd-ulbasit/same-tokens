@@ -196,7 +196,7 @@ main() {
   lock=$ROOT/.cache/get-llama.lock work=$ROOT/.cache/get-llama.work
   take_lock || return 1
   # The work folder first: once the lock is gone, the folder can be the next run's.
-  trap 'rm -rf "$work" && rm "$lock"' EXIT
+  trap '[[ $? == 0 ]] || ended=1; rm -rf "$work" && rm "$lock"; [[ ${ended-} ]] || exit 1' EXIT
   # Without this, bash drops a Ctrl-C when the running command handles it and exits by itself.
   trap 'exit 130' INT
 
@@ -207,6 +207,9 @@ main() {
   unpack_program "$llama/dl/$asset" "$llama/bin/llama-$TAG" || return 1
 
   if [[ $which == larger ]]; then larger_model; else small_models; fi
+  local result=$?
+  ended=1
+  return "$result"
 }
 
 # get-llama-test.sh loads the functions without running anything.

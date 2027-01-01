@@ -9,7 +9,7 @@
 set -euo pipefail
 here=$(CDPATH='' cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 tmp=$(mktemp -d)
-trap 'rm -rf "${tmp:?}"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "${tmp:?}"; [[ ${ended-} ]] || exit 1' EXIT
 repo=$tmp/repo failed=0 status=0 only=${1:-} parts=0
 part() { [[ -z $only || $only == "$1" ]] && parts=$((parts + 1)); }
 export CALLS=$tmp/calls CODES=$tmp/codes STUB=$tmp/stub
@@ -186,6 +186,11 @@ is "which is ended" all_gone
 fi
 
 if part calls; then
+# An unset variable ends a script with 0 in the bash of macOS. "exit 0" stands for it: every bash knows that.
+copy
+sed 's/^trap leave EXIT$/&; exit 0/' "$here/scripts/kills.sh" >"$repo/scripts/kills.sh"
+call processes
+is "a script that stops half way is no pass" test "$status" = 2
 for words in "" "processes more" "processes right" "pods half" "pods right wrong"; do
   copy
   # shellcheck disable=SC2086 # the words are the arguments
@@ -233,4 +238,5 @@ fi
 
 # A name that no part has must not pass.
 ((parts)) || { echo "FAIL    there is no part '$only'"; failed=1; }
+ended=1
 exit "$failed"

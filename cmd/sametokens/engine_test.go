@@ -146,7 +146,7 @@ func TestAWholeRunOfTheEngine(t *testing.T) {
 		// 6 engines before the kills: alone, again, together twice, little memory
 		// and one cut.
 		"--", b.path("engine.sh"), "-state", b.folder, "-together", "8", "-blocks", "{memory}", "--port", "{port}",
-		"-hold-after", "6", "-hold-length", "96")
+		"-hold-after", "6", "-hold-length", "96", "-meet", askedTogether(3))
 	want(t, got, 0, "3 questions, 96 tokens each", b.path("out.json"))
 	// Again, together twice, little memory, finished and killed.
 	if strings.Contains(got.stdout, "REFUSED") || strings.Count(got.stdout, "0 of 3") != 12 {

@@ -1,0 +1,6 @@
+# On a Mac this script would end with 0 after an unset variable, as if all had passed.
+file: scripts/check-joined.sh
+old: [[ ${ended-} ]] || exit 1' EXIT
+new: true' EXIT
+run: scripts/check-ends.sh
+says: FAIL    scripts/check-joined.sh may end with 0 half way, with this trap:

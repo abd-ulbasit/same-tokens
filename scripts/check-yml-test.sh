@@ -132,7 +132,7 @@ is "which is the test of the script, then the script" diff <(recipe check-kills)
 is "make check-code asks the gates" grep -qE '^check-code: [^#]* gate( |$)' Makefile
 is "a file called gate does not stand in for them" grep -qE '^\.PHONY: [^#]* gate( |$)' Makefile
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "$tmp"; [[ ${ended-} ]] || exit 1' EXIT
 printf '%s\n' '#!/bin/sh' 'echo "$*" >>"$ASKED"' '[ "$(grep -c . "$ASKED")" != "$FAILS" ]' >"$tmp/go"
 chmod +x "$tmp/go"
 gates() { # gates N: make gate, where the call number N fails
@@ -153,4 +153,5 @@ for ((i = 1; i <= 6; i++)); do
 done
 # Either of the two makes a failed command of a recipe count for nothing, or not run at all.
 is "no recipe of the Makefile may fail unseen" eval '! grep -qE "\.IGNORE|MAKEFLAGS" Makefile'
+ended=1
 exit "$failed"

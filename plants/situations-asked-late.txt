@@ -1,0 +1,8 @@
+# The tool lets time pass between its questions. Questions that meet hide that, so a server without a meeting must see it.
+file: internal/situations/ask.go
+old: 	for range atOnce {
+new:
+|	for range atOnce {
+|		time.Sleep(150 * time.Millisecond)
+run: go test ./internal/situations -run TestTheHonestFakeGivesTheExpectedRecord
+says: run 2 was not together

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/abd-ulbasit/same-tokens/internal/fake"
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
@@ -109,7 +110,10 @@ func timedPart(t *testing.T, log string) time.Duration {
 func TestThePriceTimesSixteenRoundsEachOnANewEngine(t *testing.T) {
 	t.Parallel()
 	// The first warm-up of the first engine takes a second.
-	p, pids := pricePlan(t, "-slow-first", "1s")
+	// Of the 10 questions after the 8 of a warm-up, 4 are asked at once: they meet
+	// twice. Then the last 2 may be served alone, and the judge still counts it.
+	p, pids := pricePlan(t, "-slow-first", "1s",
+		"-meet", fake.Meeting{First: 1, Last: 16, After: 8, Size: 4, Again: 1}.String())
 	var sawAtLoad []int
 	load := func() (float64, error) {
 		sawAtLoad = append(sawAtLoad, started(pids))
