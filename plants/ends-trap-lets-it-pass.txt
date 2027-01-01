@@ -3,4 +3,4 @@ file: scripts/check-joined.sh
 old: [[ ${ended-} ]] || exit 1' EXIT
 new: true' EXIT
 run: scripts/check-ends.sh
-says: FAIL    the trap for EXIT in scripts/check-joined.sh lets it end with 0 half way
+says: FAIL    scripts/check-joined.sh may end with 0 half way, with this trap:

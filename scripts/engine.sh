@@ -113,4 +113,3 @@ if [[ $what == check ]]; then
 fi
 
 speed_runs
-ended=1

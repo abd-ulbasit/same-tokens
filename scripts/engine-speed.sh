@@ -136,5 +136,7 @@ speed_runs() {
   list_stopped $((runs + todo))
   # Status 0 is "fast enough", the only answer that needs the row.
   ((status != 0)) || in_a_row $((runs + todo)) || status=1
+  # shellcheck disable=SC2034 # the trap of engine.sh reads it
+  ended=1
   exit "$status"
 }

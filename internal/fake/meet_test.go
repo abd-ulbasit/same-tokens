@@ -36,7 +36,7 @@ func nobody(t *testing.T, in chan string) {
 	t.Helper()
 	select {
 	case name := <-in:
-		t.Errorf("%s was let in before all were here", name)
+		t.Fatalf("%s was let in before all were here", name)
 	case <-time.After(200 * time.Millisecond):
 	}
 }
@@ -68,6 +68,20 @@ func TestQuestionsThatMeetGoInTogether(t *testing.T) {
 	}
 }
 
+func TestTheNextQuestionsMeetAgain(t *testing.T) {
+	t.Parallel()
+	ask, in := meeting(t, Meeting{First: 1, Last: 1, Size: 2, Again: 1}, 1)
+	for range 2 {
+		go ask(t.Context(), "POST/a")
+		nobody(t, in)
+		ask(t.Context(), "POST/b")
+		<-in
+		<-in
+	}
+	ask(t.Context(), "POST/later")
+	<-in
+}
+
 func TestNobodyMeetsOnAnotherStart(t *testing.T) {
 	t.Parallel()
 	for _, start := range []int{1, 4} {
@@ -88,12 +102,12 @@ func TestAMeetingDropsAQuestionWhoseSenderIsGone(t *testing.T) {
 
 func TestAMeetingIsReadAsItIsWritten(t *testing.T) {
 	t.Parallel()
-	want := Meeting{First: 4, Last: 5, After: 8, Size: 3, Late: 100 * time.Millisecond}
+	want := Meeting{First: 4, Last: 5, After: 8, Size: 3, Again: 2, Late: 100 * time.Millisecond}
 	var got Meeting
 	if err := got.Set(want.String()); err != nil || got != want {
 		t.Errorf("%q gives %+v, %v", want, got, err)
 	}
-	for _, words := range []string{"", "starts 4 to 5", "starts 4 to 5, after 8: 3 meet, late soon"} {
+	for _, words := range []string{"", "starts 4 to 5", "starts 4 to 5, after 8: 3 meet, again 0 times, late soon"} {
 		if err := new(Meeting).Set(words); err == nil {
 			t.Errorf("%q was read", words)
 		}
