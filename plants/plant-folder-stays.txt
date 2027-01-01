@@ -1,6 +1,6 @@
 # After a signal the folder stays.
 file: scripts/plant.sh
-old: stop; rm -rf "$own"' EXIT
-new: stop' EXIT
+old: stop; rm -rf "$own"; [[ ${ended-} ]] || exit 1' EXIT
+new: stop; [[ ${ended-} ]] || exit 1' EXIT
 run: scripts/plant-test.sh signals
 says: FAIL    INT -: no temporary folder is left

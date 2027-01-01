@@ -43,6 +43,10 @@ func (m *Meeting) Set(words string) error {
 	return err
 }
 
+// meetLimit is how long a question waits for the others. Without a limit a tool
+// that does not ask together would hang here, and no test could say why.
+const meetLimit = 10 * time.Second
+
 // group is the questions that wait for each other: how many are here, and all is
 // closed when none is missing.
 type group struct {
@@ -51,7 +55,7 @@ type group struct {
 }
 
 // Hold gives next the questions of this start, and those that meet only when all
-// are here. One whose sender has gone is dropped.
+// are here. One that waits too long is refused, one whose sender has gone is dropped.
 func (m Meeting) Hold(start int, next http.Handler) http.Handler {
 	if start < m.First || start > m.Last {
 		return next
@@ -74,6 +78,10 @@ func (m Meeting) Hold(start int, next http.Handler) http.Handler {
 			}
 			select {
 			case <-mine.all:
+			case <-time.After(meetLimit):
+				http.Error(w, fmt.Sprintf("only %d of %d questions came within %v: they were not asked together",
+					mine.here.Load(), m.Size, meetLimit), http.StatusServiceUnavailable)
+				return
 			case <-r.Context().Done():
 				return
 			}

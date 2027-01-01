@@ -1,6 +1,6 @@
 # After a signal the workers go on.
 file: scripts/plant.sh
-old: stop; rm -rf "$own"' EXIT
-new: rm -rf "$own"' EXIT
+old: stop; rm -rf "$own"; [[ ${ended-} ]] || exit 1' EXIT
+new: rm -rf "$own"; [[ ${ended-} ]] || exit 1' EXIT
 run: scripts/plant-test.sh signals
 says: FAIL    INT -: nothing goes on running

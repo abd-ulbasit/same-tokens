@@ -2,6 +2,7 @@
 file: scripts/vllm-table.sh
 old:
 |    say "vllm-table: results/vllm/$what.json and .txt are there. A table that counts is not made again."
+|    ended=1
 |    exit 0
 |
 new:

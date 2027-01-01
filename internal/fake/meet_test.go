@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -98,6 +99,23 @@ func TestAMeetingDropsAQuestionWhoseSenderIsGone(t *testing.T) {
 	defer leave()
 	ask(ctx, "POST/a")
 	nobody(t, in)
+}
+
+// The clock in the bubble jumps, so this takes no ten seconds.
+func TestAQuestionThatWaitsTooLongIsRefused(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		meeting := Meeting{First: 1, Last: 1, Size: 3}.Hold(1, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			t.Error("it was let in")
+		}))
+		begun, reply := time.Now(), httptest.NewRecorder()
+		meeting.ServeHTTP(reply, httptest.NewRequest(http.MethodPost, "/", nil))
+		if reply.Code != http.StatusServiceUnavailable || !strings.Contains(reply.Body.String(), "only 1 of 3 questions came") {
+			t.Errorf("status %d, %q", reply.Code, reply.Body)
+		}
+		if took := time.Since(begun); took != meetLimit {
+			t.Errorf("refused after %v", took)
+		}
+	})
 }
 
 func TestAMeetingIsReadAsItIsWritten(t *testing.T) {

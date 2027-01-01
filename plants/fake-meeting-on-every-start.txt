@@ -1,4 +1,4 @@
-# Questions that are asked one at a time would wait for each other for ever.
+# Questions that are asked one at a time would wait for each other, and then be refused.
 file: internal/fake/meet.go
 old: 	if start < m.First || start > m.Last {
 new: 	if start < m.First {
