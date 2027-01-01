@@ -11,7 +11,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/abd-ulbasit/same-tokens/internal/fake"
 	"github.com/abd-ulbasit/same-tokens/internal/gate"
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
@@ -25,7 +27,10 @@ func priceArgs(t *testing.T, b bench, more ...string) []string {
 	b.engineScript("")
 	args := []string{"price", "-server", "engine", "-o", b.path("price.json"), "-questions", b.path("three.json"),
 		"-logs", b.path("logs"), "-length", "32", "-at-once", "4", "-memory", "64", "-switch=-break-rule-1"}
-	return append(append(args, more...), "--", b.path("engine.sh"), "-threads", "1",
+	// After the warm-up of 8 questions the three of a round must be served
+	// together, all sixteen times.
+	meeting := fake.Meeting{First: 1, Last: 16, After: 8, Size: 3, Late: 60 * time.Millisecond}
+	return append(append(args, more...), "--", b.path("engine.sh"), "-meet", meeting.String(), "-threads", "1",
 		"-state", b.folder, "-together", "8", "-blocks", "{memory}", "--port", "{port}")
 }
 

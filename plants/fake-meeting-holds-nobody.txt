@@ -1,0 +1,6 @@
+# The questions do not wait for each other. One that comes late, as on a busy machine, is then served alone.
+file: internal/fake/meet.go
+old: 			if int(here.Add(1)) == m.Size {
+new: 			if int(here.Add(1)) == 1 {
+run: go test ./cmd/sametokens -run TestPriceWritesItsFileAndPrintsWhatTheJudgeMakesOfIt
+says: the requests were not served together

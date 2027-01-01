@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abd-ulbasit/same-tokens/internal/fake"
 	"github.com/abd-ulbasit/same-tokens/internal/judge"
 	"github.com/abd-ulbasit/same-tokens/internal/record"
 )
@@ -25,8 +26,14 @@ func (b bench) runEngine(questions string, more, served []string) result {
 		"-start-limit", "2m", "-answer-limit", "2m"}
 	args = append(args, more...)
 	args = append(args, "--", b.path("engine.sh"), "-state", b.folder, "-together", "8", "-blocks", "{memory}",
-		"--port", "{port}")
+		"--port", "{port}", "-meet", askedTogether(strings.Count(questions, `"number"`)))
 	return b.call(append(args, served...)...)
+}
+
+// askedTogether makes the first questions of the third to the fifth engine wait
+// for each other: together twice, and too little memory. 4 are asked at once.
+func askedTogether(questions int) string {
+	return fake.Meeting{First: 3, Last: 5, Size: min(4, questions)}.String()
 }
 
 // held makes the answers that will be killed wait for the kill.

@@ -1,0 +1,6 @@
+# Questions that are asked one at a time would wait for each other for ever.
+file: internal/fake/meet.go
+old: 	if start < m.First || start > m.Last {
+new: 	if start < m.First {
+run: go test -timeout 20s ./internal/fake -run TestNobodyMeetsOnAnotherStart
+says: panic: test timed out after 20s
