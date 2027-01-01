@@ -52,7 +52,7 @@ if ! why=$( (set -C && : >"$lock") 2>&1); then
   stop "$lock is there: one of 'make engine', 'make engine-speed', 'make engine-tables', \
 'make engine-price', 'make together', 'make kills' and 'make second-server' is running. If none is, remove it: rm -r $lock"
 fi
-trap 'rm "$lock"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm "$lock"; [[ ${ended-} ]] || exit 1' EXIT
 # The trap waits for the program in front to end, so the lock is not given up while an engine still runs.
 trap 'exit 2' INT TERM HUP
 
@@ -108,7 +108,9 @@ if [[ $what == check ]]; then
     kept=0
   fi
   # The worse of the two.
+  ended=1
   exit $((status > kept ? status : kept))
 fi
 
 speed_runs
+ended=1

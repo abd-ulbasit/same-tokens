@@ -1,0 +1,6 @@
+# The words are in every script, but they let a 0 through that nobody meant.
+file: scripts/check-ends.sh
+old: $first $last' EXIT; $2"
+new: $first true' EXIT; $2"
+run: scripts/check-ends.sh
+says: FAIL    a script that runs 'exit 0' ends with 0, want 1

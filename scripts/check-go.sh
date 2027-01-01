@@ -39,7 +39,7 @@ go vet ./... || fail "go vet found a problem"
 
 profile=$(mktemp)
 log=$(mktemp)
-trap 'rm -f "$profile" "$log"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -f "$profile" "$log"; [[ ${ended-} ]] || exit 1' EXIT
 # -count=1: some tests build a command and start it. The go command does not know
 # that, and would show a kept "ok" after that command has changed.
 # -short=false: with GOFLAGS=-short in the environment, TestStories and others
@@ -84,3 +84,4 @@ while read -r name path tests outside; do
 done <<<"$packages"
 [ "$failed" -eq 0 ] || fail "a package has too little coverage or no tests"
 echo "ok      gofmt, go vet, go test -race, coverage"
+ended=1

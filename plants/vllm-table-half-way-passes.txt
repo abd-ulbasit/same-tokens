@@ -1,0 +1,6 @@
+# The script stops before its end, and that looks like a run in which all was well.
+file: scripts/vllm-table.sh
+old:   [[ $status != 0 || ${ended-} ]] || status=2
+new:   [[ $status != 0 || ${ended-} ]] || status=0
+run: scripts/vllm-table-test.sh start
+says: FAIL    a script that stops half way is no pass

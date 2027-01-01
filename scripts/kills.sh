@@ -107,6 +107,7 @@ remove_made() {
 # shellcheck disable=SC2329 # the trap calls it
 leave() {
   local status=$? left i
+  [[ $status != 0 || ${ended-} ]] || status=2 # stopped half way
   trap '' INT TERM HUP PIPE # a second Ctrl-C must not end this before the cluster and the folder are gone
   # jobs -p: a signal can come when a program is running and its number is not kept yet.
   for left in $group $(jobs -p); do
@@ -327,4 +328,5 @@ if ((!worst)) && [[ -z $part ]]; then
   fi
 fi
 say "kills: the records and what was said are in $records"
+ended=1
 exit "$worst"

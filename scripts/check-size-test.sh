@@ -6,7 +6,7 @@ set -euo pipefail
 here=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 check=$here/scripts/check-size.sh
 own=$(mktemp -d "${TMPDIR:-/tmp}/check-size-test.XXXXXX")
-trap 'rm -rf "${own:?}"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "${own:?}"; [[ ${ended-} ]] || exit 1' EXIT
 failed=0
 m=$own/m
 
@@ -141,4 +141,5 @@ if [ "$got" = 0 ] && grep -qF 'engine size: 13 of' "$own/out"; then echo "pass  
   failed=1
 fi
 
+ended=1
 exit "$failed"

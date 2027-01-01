@@ -18,7 +18,7 @@ esac
 part() { [[ -z $only || $only == "$1" ]]; }
 
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "$tmp"; [[ ${ended-} ]] || exit 1' EXIT
 repo=$tmp/repo failed=0 status=0
 mkdir -p "$repo/scripts" "$repo/a" "$repo/b" "$repo/c" "$repo/cmd/tool" "$repo/.cache" "$tmp/own" "$tmp/outside"
 cp "$here/plant.sh" "$here/plant-workers.sh" "$repo/scripts/"
@@ -229,4 +229,5 @@ fi
 . "$here/plant-test-parts.sh"
 
 [ "$failed" -eq 0 ] && echo "ok      plants are judged as they should be"
+ended=1
 exit "$failed"

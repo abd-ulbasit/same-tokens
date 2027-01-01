@@ -7,7 +7,7 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
-trap 'rm -rf "${tmp:?}"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "${tmp:?}"; [[ ${ended-} ]] || exit 1' EXIT
 repo=$tmp/repo failed=0
 mkdir -p "$repo/scripts" "$repo/.github/workflows" "$tmp/bin" "$tmp/answers"
 cp "$here/already-checked.sh" "$repo/scripts/"
@@ -136,4 +136,5 @@ printf '          - {run: "c", name: "other form"}\n' >>"$repo/.github/workflows
 says no "a matrix entry in a form that is not understood"
 
 [ "$failed" -eq 0 ] && echo "ok      main skips only what has passed"
+ended=1
 exit "$failed"

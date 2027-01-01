@@ -1,0 +1,9 @@
+# The script would end with 1 although all was well.
+file: scripts/check-joined.sh
+old:
+|(arm64, amd64 v3)"
+|ended=1
+new:
+|(arm64, amd64 v3)"
+run: scripts/check-ends.sh
+says: FAIL    scripts/check-joined.sh never says that it is through

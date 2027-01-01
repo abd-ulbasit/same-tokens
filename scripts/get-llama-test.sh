@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 source ./get-llama.sh
 
 tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
+trap '[[ $? == 0 ]] || ended=1; rm -rf "$tmp"; [[ ${ended-} ]] || exit 1' EXIT
 work=$tmp/work # where fetch and produce put half files
 mkdir "$work"
 failed=0
@@ -237,4 +237,5 @@ unset -f uname
 as_script() ( uname() { echo other; }; export -f uname; ./get-llama.sh "$@"; )
 expect "the script hands its word to main" fail "usage: get-llama.sh [larger]" as_script large
 
+ended=1
 exit "$failed"
